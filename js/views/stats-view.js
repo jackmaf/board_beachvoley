@@ -42,6 +42,8 @@
     let filters = stats.createDefaultFilters();
     let timelineTimer = null;
     let el = {};
+    /** Capa SVG de las trayectorias golpe → caída (js/ui/trajectory.js). */
+    let trajectoryLayer = null;
 
     // =====================================================================
     // FUENTE DE DATOS (partido en curso o historial)
@@ -265,6 +267,7 @@
         el.fame.innerHTML = '';
         el.pro.innerHTML = empty('stats.noPro');
         el.heatmap.innerHTML = '';
+        renderTrajectories([], {});
         el.logBody.innerHTML = `<tr><td colspan="7" class="text-body-secondary py-3">${escapeHtml(t('stats.noLog'))}</td></tr>`;
         el.timelineValue.textContent = t('stats.wholeMatch');
     }
@@ -354,6 +357,37 @@
                     title="${escapeHtml(title)}">${p.pointNumber}</span>`;
             })
             .join('');
+    }
+
+    /**
+     * Trayectorias golpe → caída de las jugadas visibles (con los filtros activos).
+     * Sólo las tienen los rallies anotados en Swipe: sin ellas se explica dónde se registran.
+     * Cada flecha lleva la inicial de quien golpeó y la leyenda dice quién es quién.
+     * @param {Array} visible Jugadas tras aplicar los filtros.
+     * @param {Object} config Configuración del partido (nombres de jugadores).
+     */
+    function renderTrajectories(visible, config) {
+        const shots = visible.filter((p) => p.origen);
+        el.trajectoryEmpty.hidden = shots.length > 0;
+        el.trajectoryBody.hidden = shots.length === 0;
+        el.trajectoryKey.hidden = shots.length === 0;
+        const labels = VP.swipeScout.playerLabels(config);
+        trajectoryLayer.setShots(shots, { labels });
+        if (!shots.length) return;
+
+        const players = PLAYER_IDS.map((id) => ({ id, count: shots.filter((p) => p.jugadorId === id).length })).filter((p) => p.count > 0);
+        const playerItems = players.map(
+            ({ id, count }) => `
+            <li class="trajectory-key__item">
+                <span class="trajectory-key__badge trajectory-key__badge--${id.charAt(0).toLowerCase()}">${escapeHtml(labels[id])}</span>
+                <span>${escapeHtml(config[`p${id}`] || id)} <small class="text-body-secondary">· ${escapeHtml(t('stats.trajShots', { count }))}</small></span>
+            </li>`
+        );
+        el.trajectoryKey.innerHTML = [
+            ...playerItems,
+            `<li class="trajectory-key__item"><span class="trajectory-key__line"></span>${escapeHtml(t('actions.point'))}</li>`,
+            `<li class="trajectory-key__item"><span class="trajectory-key__line trajectory-key__line--error"></span>${escapeHtml(t('actions.error'))}</li>`
+        ].join('');
     }
 
     /**
@@ -900,6 +934,7 @@
         renderProIndicators(bySet, match.config);
         renderFame(stats.computeAwards(totalsBySet));
         renderHeatmap(visible, totalsBySet);
+        renderTrajectories(visible, match.config);
         renderLog(bySet, visible, totalsBySet, match.config);
     }
 
@@ -972,6 +1007,9 @@
             fame: byId('gamification-container'),
             pro: byId('pro-indicators'),
             heatmap: byId('heatmap-points'),
+            trajectoryBody: byId('trajectory-body'),
+            trajectoryEmpty: byId('trajectory-empty'),
+            trajectoryKey: byId('trajectory-key'),
             logBody: byId('global-table-body'),
             logSection: byId('global-log-section'),
             filterPlayers: byId('filter-players'),
@@ -996,6 +1034,9 @@
             tournamentBody: byId('stats-tournament-body'),
             matchSections: [...document.querySelectorAll(`#${VIEW_ID} .stats__match-only`)]
         };
+
+        trajectoryLayer = VP.trajectory.createLayer('stats');
+        byId('trajectory-court').append(trajectoryLayer.svg);
 
         // Selector «Partido | Torneo»
         [el.modeMatch, el.modeTournament].forEach((radio) =>

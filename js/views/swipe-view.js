@@ -21,7 +21,7 @@
     const { byId, qs, delegate, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
     const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, MAX_TIMEOUTS_PER_SET, ACTION } = VP.constants;
+    const { SKILLS, MAX_TIMEOUTS_PER_SET } = VP.constants;
     const { toast } = VP.feedback;
     const swipe = VP.swipeScout;
     const store = VP.matchStore;
@@ -37,9 +37,12 @@
      * arrastrar fuera de la zona; más allá de esto ya no es un sitio realista.
      */
     const LIMIT = { minX: -30, maxX: 130, minY: -20, maxY: 120 };
-    const SVG_NS = 'http://www.w3.org/2000/svg';
+    /** Pasos del scroll con las flechas de los carriles: fracción del alto de la pantalla. */
+    const SCROLL_STEP = 0.6;
 
     let el = {};
+    /** Capa SVG de trayectorias sobre la cancha (js/ui/trajectory.js). */
+    let layer = null;
     /** Gesto en curso: { pointerId, start, end } mientras el dedo está apoyado. */
     let drag = null;
     /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail }. */
@@ -60,56 +63,13 @@
         };
     }
 
-    /** Elemento SVG con sus atributos. El viewBox es 100 × 200: y se duplica. */
-    function svg(tag, attrs) {
-        const node = document.createElementNS(SVG_NS, tag);
-        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
-        return node;
-    }
-
-    /**
-     * Flecha de `from` a `to` con un punto en el origen.
-     * @param {'a'|'b'|'live'} modifier Color: equipo o gesto en curso.
-     * @param {boolean} [isError] Los errores se dibujan discontinuos.
-     */
-    function arrow(from, to, modifier, isError = false) {
-        const marker = `swipe-head-${modifier}`;
-        const group = svg('g', { class: 'trajectory__shot' });
-        group.append(
-            svg('circle', { class: `trajectory__origin trajectory__origin--${modifier}`, cx: from.x, cy: from.y * 2, r: 2.2 }),
-            svg('line', {
-                class: `trajectory__line trajectory__line--${modifier}${isError ? ' trajectory__line--error' : ''}`,
-                x1: from.x,
-                y1: from.y * 2,
-                x2: to.x,
-                y2: to.y * 2,
-                'marker-end': `url(#${marker})`
-            })
-        );
-        return group;
-    }
-
-    /** Pinta la flecha del gesto en curso o del rally pendiente. */
-    function drawLive(start, end) {
-        el.live.replaceChildren(arrow(start, end, 'live'));
-    }
-
-    const clearLive = () => el.live.replaceChildren();
-
-    /** Últimas trayectorias del set en juego, más tenues cuanto más antiguas. */
+    /** Últimas trayectorias del set en juego, con la inicial de quien golpeó; más tenues cuanto más antiguas. */
     function drawHistory() {
-        const { points, currentSetIndex } = store.getState();
+        const { points, currentSetIndex, config } = store.getState();
         const shots = points
             .filter((p) => p.origen && (p.setNumber || 1) === currentSetIndex + 1)
             .slice(-HISTORY_SIZE);
-        el.history.replaceChildren(
-            ...shots.map((p, i) => {
-                const node = arrow(p.origen, p.coordenadas, p.equipo.toLowerCase(), p.tipoAccion === ACTION.ERROR);
-                // La más reciente casi opaca; las anteriores se van apagando
-                node.style.opacity = String(0.25 + (0.55 * (i + 1)) / shots.length);
-                return node;
-            })
-        );
+        layer.setShots(shots, { labels: swipe.playerLabels(config), fade: true });
     }
 
     // ---------------------------------------------------------------------
@@ -181,7 +141,7 @@
         pending = null;
         el.sheet.hidden = true;
         el.hint.hidden = false;
-        clearLive();
+        layer.clearLive();
     }
 
     /** Toque en un jugador: registra el rally con lo que haya en la hoja. */
@@ -215,13 +175,13 @@
         el.zone.setPointerCapture(event.pointerId);
         const start = toCourtPercent(event);
         drag = { pointerId: event.pointerId, start, end: start };
-        drawLive(start, start);
+        layer.setLive(start, start);
     }
 
     function handlePointerMove(event) {
         if (!drag || event.pointerId !== drag.pointerId) return;
         drag.end = toCourtPercent(event);
-        drawLive(drag.start, drag.end);
+        layer.setLive(drag.start, drag.end);
     }
 
     function handlePointerUp(event) {
@@ -231,7 +191,7 @@
         const suggestion = swipe.suggest(start, end);
         if (!suggestion.isSwipe) {
             // Un toque no dice de dónde a dónde fue el balón: se recuerda cómo se usa
-            clearLive();
+            layer.clearLive();
             toast(t('swipe.tapHint'), { type: 'info' });
             return;
         }
@@ -241,7 +201,7 @@
     function handlePointerCancel(event) {
         if (!drag || event.pointerId !== drag.pointerId) return;
         drag = null;
-        clearLive();
+        layer.clearLive();
     }
 
     // ---------------------------------------------------------------------
@@ -303,10 +263,9 @@
 
     function init() {
         el = {
+            stage: qs('.swipe-stage', byId('vista-swipe')),
             zone: byId('swipe-zone'),
             court: byId('swipe-court'),
-            history: byId('swipe-history'),
-            live: byId('swipe-live'),
             hint: byId('swipe-hint'),
             sheet: byId('swipe-sheet'),
             sheetTitle: byId('swipe-sheet-title'),
@@ -331,6 +290,14 @@
             undo: byId('swipe-undo'),
             finish: byId('swipe-finish')
         };
+
+        layer = VP.trajectory.createLayer('swipe');
+        el.court.append(layer.svg);
+
+        // Flechas de los carriles: desplazan la pantalla (con el dedo basta arrastrar sobre el carril)
+        delegate(el.stage, 'click', '[data-scroll]', (_event, button) => {
+            window.scrollBy({ top: Number(button.dataset.scroll) * window.innerHeight * SCROLL_STEP, behavior: 'smooth' });
+        });
 
         el.zone.addEventListener('pointerdown', handlePointerDown);
         el.zone.addEventListener('pointermove', handlePointerMove);

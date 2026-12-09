@@ -1,6 +1,6 @@
 /* =========================================================================
    SCOUT POR GESTO («Swipe»)
-   Bloques: swipe-scout, swipe-score, swipe-zone, trajectory, swipe-sheet.
+   Bloques: swipe-scout, swipe-score, swipe-stage (carriles + zona de gesto), swipe-sheet.
    La cancha, la red y los botones de jugador/tiempo muerto se reutilizan de
    court.css y match.css; aquí sólo va lo propio de esta vista.
    ========================================================================= */
@@ -95,10 +95,76 @@
    ------------------------------------------------------------------------- */
 .swipe-zone {
     /* Arriba y abajo hay más margen: ahí empiezan los saques (detrás de la línea de fondo) */
-    padding: 3rem 1.5rem;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    padding: 3rem 1rem;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+}
+
+/* -------------------------------------------------------------------------
+   Bloque: swipe-stage (carril | zona de gesto | carril)
+   La zona de gesto bloquea el scroll del navegador (si no, el dedo mueve la
+   página en vez de dibujar la flecha). Los carriles de los lados sí lo permiten:
+   arrastrar sobre ellos desplaza la pantalla, y sus flechas lo hacen con un toque.
+   ------------------------------------------------------------------------- */
+.swipe-stage {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.swipe-rail {
+    display: flex;
+    flex: 0 0 2.5rem;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-1) 0;
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-glass);
+    color: var(--color-text-muted);
+    touch-action: pan-y;
+}
+
+/* Se queda a la vista aunque se desplace la pantalla (sin pisar la cabecera ni la barra inferior) */
+.swipe-rail__nav {
+    position: sticky;
+    top: var(--space-2);
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.swipe-rail__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-heading);
+    font-size: 1rem;
+    touch-action: manipulation;
+}
+
+.swipe-rail__btn:active {
+    background: var(--color-border-soft);
+}
+
+/* Franja con rayas: indica que ahí se arrastra para desplazar */
+.swipe-rail__grip {
+    flex: 1 1 auto;
+    width: 0.6rem;
+    margin: var(--space-1) 0;
+    background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 8px);
+    opacity: 0.4;
 }
 
 /*
@@ -109,58 +175,6 @@
 .court--fit {
     max-width: min(320px, calc((100dvh - 28.5rem) / 2));
     min-width: 150px;
-}
-
-/* -------------------------------------------------------------------------
-   Bloque: trajectory (SVG con las flechas golpe → caída)
-   viewBox 100 × 200: las unidades son % del ancho de la cancha.
-   ------------------------------------------------------------------------- */
-.trajectory {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    width: 100%;
-    height: 100%;
-    overflow: visible; /* las flechas pueden salir a la zona libre */
-    pointer-events: none;
-}
-
-.trajectory__line {
-    stroke-width: 1.4;
-    stroke-linecap: round;
-}
-
-.trajectory__line--a {
-    stroke: var(--color-team-a);
-}
-
-.trajectory__line--b {
-    stroke: var(--color-team-b);
-}
-
-.trajectory__line--live {
-    stroke: var(--color-court-line);
-    stroke-width: 2.4;
-    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
-}
-
-.trajectory__line--error {
-    stroke-dasharray: 3 2.5;
-}
-
-.trajectory__origin--a,
-.trajectory__head--a {
-    fill: var(--color-team-a);
-}
-
-.trajectory__origin--b,
-.trajectory__head--b {
-    fill: var(--color-team-b);
-}
-
-.trajectory__origin--live,
-.trajectory__head--live {
-    fill: var(--color-court-line);
 }
 
 /* -------------------------------------------------------------------------

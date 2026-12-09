@@ -41,7 +41,8 @@ voley playa/
 │   ├── layout.css             app-header, app-main, view, bottom-nav
 │   ├── components.css         Modificadores BEM de Bootstrap (btn--pulse, card--glass…) y
 │   │                          bloques propios: app-dialog, avatar, kpi, zone-bar, toast-stack…
-│   ├── court.css              court, court-zone, court-marker, heat-dot, legend
+│   ├── court.css              court, court-zone, court-marker, heat-dot, legend,
+│   │                          trajectory (flechas golpe → caída), trajectory-key
 │   ├── tournaments.css        tournament-card, team-row, match-card, bracket, manual-set
 │   ├── kotc.css               kotc: pista Queen & King (trono, retador, cola, tabla, historial)
 │   ├── match.css              team-form, sets-tracker, match-clock, scoreboard,
@@ -50,7 +51,7 @@ voley playa/
 │   │                          timeline, player-dash, skill-tile, export-btn
 │   ├── prizes.css             prize-settings, prize-preview, prize-kpi, prize-pool,
 │   │                          prize-award, payment-row
-│   └── swipe.css              swipe-scout, swipe-score, swipe-zone, trajectory, swipe-sheet
+│   └── swipe.css              swipe-scout, swipe-score, swipe-stage (carriles + zona), swipe-sheet
 ├── js/
 │   ├── core/                  ⚙️ PURO: sin DOM ni storage → testeable en Node
 │   │   ├── constants.js       Reglas por defecto, claves de storage, gestos técnicos…
@@ -77,6 +78,7 @@ voley playa/
 │   │   ├── photo-picker.js    Selector 📷 que se engancha a un input de nombre
 │   │   ├── router.js          Navegación entre vistas
 │   │   ├── line-chart.js      Gráfica SVG de líneas escalonadas (evolución de puntos)
+│   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
 │   │   ├── match-actions.js   Deshacer / finalizar / anunciar (compartido Scout + Vivo)
@@ -354,7 +356,13 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
 - Guarda lo mismo que el Scout clásico (Stats funciona igual) más `origen` (`registerAction({ …, origin })`).
   No pide calidad de recepción.
 - La cancha se dimensiona con el alto de pantalla (`.court--fit`) para que quepa entera sin scroll; el gesto usa
-  Pointer Events con `touch-action: none`. Se dibujan las 6 últimas trayectorias del set (discontinuas = error).
+  Pointer Events con `touch-action: none`, así que la página no se desplaza si se empieza el arrastre sobre la cancha.
+- **Carriles de scroll:** a izquierda y derecha de la cancha (`.swipe-rail`, `touch-action: pan-y`) se arrastra con el dedo
+  para desplazar la pantalla; sus flechas ▲▼ (`position: sticky`, siempre a la vista) lo hacen con un toque. Mientras la hoja
+  de confirmación está abierta cubre los carriles.
+- **Quién hizo cada flecha:** cada trayectoria parte de un círculo con la inicial del jugador (`swipeScout.playerLabels`: «Ana» → «A»;
+  si dos comparten inicial, todas pasan a 2 letras; con nombres idénticos se usa «A1»). Se dibujan las 6 últimas del set,
+  atenuadas según su antigüedad (discontinuas = error). El dibujo es de `ui/trajectory.js`, compartido con Stats.
 
 ### 6.2 Motor de reglas
 
@@ -457,6 +465,9 @@ flowchart LR
 - **Análisis por set:** con 2+ sets jugados, la tarjeta superior de Stats muestra «Todo el partido | Set 1 · 21-18 | …»
   (`stats-view.renderSetPicker` + `statsEngine.summarizeSets`). Acota todas las secciones del partido; el set se
   aplica **antes** que la línea de tiempo para que el «Play» recorra sólo ese set. «Limpiar filtros» no lo quita.
+- **Trayectorias:** tarjeta «Trayectorias (golpe → caída)» tras el mapa de calor (`stats-view.renderTrajectories`): dibuja las flechas
+  de las jugadas **visibles** (respeta set, jugador, gesto y minutos) con la inicial de quien golpeó y una leyenda
+  «A Ana · 2 jugadas». Sólo las tienen los rallies anotados en Swipe (`origen`); sin ellos explica dónde se registran.
 
 ### 6.7 Estadísticas por torneo
 
@@ -565,7 +576,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 71 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
+npm test          # 73 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
 ```
 
 Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless (Puppeteer, fuera del repo) con 56 comprobaciones: partidos completos, deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro, móvil sin scroll horizontal, migración de datos v1, backup y descargas PDF/CSV/JSON.

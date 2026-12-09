@@ -23,6 +23,9 @@
     /** Un desplazamiento menor que esto (en metros reales) es un toque, no un gesto. */
     const MIN_SWIPE_METERS = 0.75;
 
+    /** Letras máximas de la etiqueta de un jugador antes de rendirse y usar «A1». */
+    const MAX_LABEL_LENGTH = 3;
+
     /** Gesto que se propone cuando el golpe sale de detrás de la línea de fondo. */
     const SERVE_SKILL = 'Saque';
 
@@ -87,7 +90,27 @@
         };
     }
 
-    VP.swipeScout = Object.freeze({ MIN_SWIPE_METERS, suggest, distanceMeters });
+    /**
+     * Etiqueta corta de cada jugador para marcar quién hizo cada trayectoria:
+     * la inicial de su nombre («Ana» → «A»). Si dos jugadores comparten inicial
+     * se alargan todas las etiquetas lo justo para distinguirlos («An» / «Al»);
+     * con nombres idénticos o vacíos se usa el identificador («A1»).
+     * @param {Object} config Configuración del partido (pA1, pA2, pB1, pB2).
+     * @returns {Record<string, string>} { A1: 'A', A2: 'B', B1: 'C', B2: 'D' }
+     */
+    function playerLabels(config) {
+        const ids = ['A1', 'A2', 'B1', 'B2'];
+        const letters = ids.map((id) =>
+            Array.from(String((config || {})[`p${id}`] || '').toUpperCase()).filter((ch) => /[\p{L}\p{N}]/u.test(ch))
+        );
+        for (let length = 1; length <= MAX_LABEL_LENGTH; length++) {
+            const labels = letters.map((chars, i) => (chars.length ? chars.slice(0, length).join('') : ids[i]));
+            if (new Set(labels).size === ids.length) return Object.fromEntries(ids.map((id, i) => [id, labels[i]]));
+        }
+        return Object.fromEntries(ids.map((id) => [id, id]));
+    }
+
+    VP.swipeScout = Object.freeze({ MIN_SWIPE_METERS, suggest, distanceMeters, playerLabels });
 
     if (typeof module !== 'undefined' && module.exports) module.exports = VP.swipeScout;
 })(typeof window !== 'undefined' ? window : globalThis);

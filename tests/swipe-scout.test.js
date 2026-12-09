@@ -48,3 +48,22 @@ test('la distancia se mide en metros reales (8 × 16 m) y un toque corto no es g
     assert.equal(swipeScout.distanceMeters({ x: 0, y: 0 }, { x: 0, y: 100 }), 16);
     assert.equal(swipeScout.suggest({ x: 50, y: 30 }, { x: 52, y: 31 }).isSwipe, false);
 });
+
+test('playerLabels usa la inicial y la alarga sólo cuando hay coincidencias', () => {
+    assert.deepEqual(
+        swipeScout.playerLabels({ pA1: 'Ana', pA2: 'bea', pB1: 'Carlos', pB2: 'Dani' }),
+        { A1: 'A', A2: 'B', B1: 'C', B2: 'D' }
+    );
+    assert.deepEqual(
+        swipeScout.playerLabels({ pA1: 'Ana', pA2: 'Bea', pB1: 'Alberto', pB2: 'Dani' }),
+        { A1: 'AN', A2: 'BE', B1: 'AL', B2: 'DA' },
+        'Ana y Alberto comparten inicial: todas pasan a 2 letras'
+    );
+});
+
+test('playerLabels recurre al identificador con nombres idénticos o vacíos', () => {
+    const same = swipeScout.playerLabels({ pA1: 'Juan', pA2: 'Juan', pB1: 'Eva', pB2: 'Zoe' });
+    assert.deepEqual(same, { A1: 'A1', A2: 'A2', B1: 'B1', B2: 'B2' });
+    const empty = swipeScout.playerLabels({ pA1: '', pB1: '  ' });
+    assert.deepEqual(empty, { A1: 'A1', A2: 'A2', B1: 'B1', B2: 'B2' });
+});

@@ -436,33 +436,37 @@
                 </div>
 
                 <div class="court-area swipe-scout__court-area">
-                    <!-- La zona libre recoge balones fuera y saques desde detrás de la línea -->
-                    <div class="court-zone swipe-zone" id="swipe-zone">
-                        <div class="court court--fit" id="swipe-court">
-                            <div class="court__half court__half--a"></div>
-                            <div class="court__net"></div>
-                            <div class="court__center-line"></div>
-                            <div class="court__half court__half--b"></div>
-                            <!-- Trayectorias: últimas jugadas del set + la que se está dibujando.
-                                 viewBox 100×200 = proporción real de la cancha (8 × 16 m) -->
-                            <svg class="trajectory" id="swipe-svg" viewBox="0 0 100 200" aria-hidden="true">
-                                <defs>
-                                    <marker id="swipe-head-a" viewBox="0 0 10 10" refX="7" refY="5"
-                                        markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
-                                        <path class="trajectory__head trajectory__head--a" d="M0,0 L10,5 L0,10 z"/>
-                                    </marker>
-                                    <marker id="swipe-head-b" viewBox="0 0 10 10" refX="7" refY="5"
-                                        markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
-                                        <path class="trajectory__head trajectory__head--b" d="M0,0 L10,5 L0,10 z"/>
-                                    </marker>
-                                    <marker id="swipe-head-live" viewBox="0 0 10 10" refX="7" refY="5"
-                                        markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
-                                        <path class="trajectory__head trajectory__head--live" d="M0,0 L10,5 L0,10 z"/>
-                                    </marker>
-                                </defs>
-                                <g id="swipe-history"></g>
-                                <g id="swipe-live"></g>
-                            </svg>
+                    <!-- Los carriles de los lados dejan desplazar la pantalla (la zona de gesto no) -->
+                    <div class="swipe-stage">
+                        <div class="swipe-rail">
+                            <!-- Fijas mientras se desplaza: la flecha de bajar no puede quedar fuera de pantalla -->
+                            <div class="swipe-rail__nav">
+                                <button type="button" class="swipe-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:swipe.scrollUp">▲</button>
+                                <button type="button" class="swipe-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:swipe.scrollDown">▼</button>
+                            </div>
+                            <span class="swipe-rail__grip" aria-hidden="true"></span>
+                        </div>
+                        <!-- La "zona libre" alrededor de la cancha recoge balones fuera y saques desde detrás de la línea -->
+                        <div class="court-zone swipe-zone" id="swipe-zone">
+                            <div class="court court--fit" id="swipe-court">
+                                <div class="court__half court__half--a"></div>
+                                <div class="court__net"></div>
+                                <div class="court__center-line"></div>
+                                <div class="court__half court__half--b"></div>
+                                <!-- Las trayectorias (SVG) las monta js/ui/trajectory.js al arrancar -->
+                            </div>
+                        </div>
+                        <div class="swipe-rail">
+                            <!-- Fijas mientras se desplaza: la flecha de bajar no puede quedar fuera de pantalla -->
+                            <div class="swipe-rail__nav">
+                                <button type="button" class="swipe-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:swipe.scrollUp">▲</button>
+                                <button type="button" class="swipe-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:swipe.scrollDown">▼</button>
+                            </div>
+                            <span class="swipe-rail__grip" aria-hidden="true"></span>
                         </div>
                     </div>
                     <p class="swipe-scout__hint" id="swipe-hint" data-i18n="swipe.hint">👆 Desliza desde donde se golpeó hasta donde cayó el balón</p>
@@ -745,6 +749,32 @@
                                             <div class="court__center-line"></div>
                                             <div class="court__half court__half--b"></div>
                                             <div id="heatmap-points" class="court__layer"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Trayectorias golpe → caída (partidos anotados en Swipe); las pinta stats-view.js → renderTrajectories() -->
+                    <div class="col-12 stats__match-only">
+                        <div class="card card--glass">
+                            <div class="card-body vstack gap-3">
+                                <h2 class="section-title" data-i18n="stats.trajTitle">Trayectorias (golpe → caída)</h2>
+                                <p class="small text-body-secondary text-center mb-0" data-i18n="stats.trajHint">
+                                    Cada flecha va de donde se golpeó el balón a donde cayó, con la inicial de quien lo golpeó. Respeta los filtros de arriba.
+                                </p>
+                                <ul class="trajectory-key" id="trajectory-key"></ul>
+                                <p class="text-center text-body-secondary py-3 mb-0" id="trajectory-empty" data-i18n="stats.trajNone" hidden>
+                                    Aún no hay trayectorias: se registran en la pestaña «Swipe».
+                                </p>
+                                <div class="d-flex justify-content-center" id="trajectory-body">
+                                    <div class="court-zone court-zone--compact court-zone--static">
+                                        <div class="court" id="trajectory-court">
+                                            <div class="court__half court__half--a"></div>
+                                            <div class="court__net"></div>
+                                            <div class="court__center-line"></div>
+                                            <div class="court__half court__half--b"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -1472,6 +1502,7 @@
     <script src="js/ui/router.js" defer></script>
     <script src="js/ui/language.js" defer></script>
     <script src="js/ui/line-chart.js" defer></script>
+    <script src="js/ui/trajectory.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>
