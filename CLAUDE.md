@@ -424,11 +424,15 @@ necesita la secuencia entera. En partidos antiguos sin `firstServer` se asume qu
 
 ```mermaid
 flowchart LR
-    P["points[]"] --> T["① línea de tiempo"] --> S["② set"]
-    S --> SUM[Resumen] & FAME[Salón de la Fama] & DASH[Dashboard]
-    S --> F["③ sin timeouts ④ minutos ⑤ jugador ⑥ acción ⑦ gesto"]
+    P["points[]"] --> S["① set (alcance)"] --> T["② línea de tiempo"]
+    T --> SUM[Resumen] & PRO[Indicadores pro] & FAME[Salón de la Fama] & DASH[Dashboard]
+    T --> F["③ sin timeouts ④ minutos ⑤ jugador ⑥ acción ⑦ gesto"]
     F --> HM[Heatmap] & TAB[Tabla jugadores] & LOG["Bitácora (+ timeouts sin filtros)"]
 ```
+
+- **Análisis por set:** con 2+ sets jugados, la tarjeta superior de Stats muestra «Todo el partido | Set 1 · 21-18 | …»
+  (`stats-view.renderSetPicker` + `statsEngine.summarizeSets`). Acota todas las secciones del partido; el set se
+  aplica **antes** que la línea de tiempo para que el «Play» recorra sólo ese set. «Limpiar filtros» no lo quita.
 
 ### 6.7 Estadísticas por torneo
 
@@ -537,7 +541,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 65 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
+npm test          # 66 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
 ```
 
 Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless (Puppeteer, fuera del repo) con 56 comprobaciones: partidos completos, deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro, móvil sin scroll horizontal, migración de datos v1, backup y descargas PDF/CSV/JSON.

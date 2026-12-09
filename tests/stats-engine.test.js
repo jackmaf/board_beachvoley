@@ -28,7 +28,7 @@ const points = [
     point({ jugadorId: 'A1', actionDetail: 'Saque', coordenadas: { x: 75, y: 80 }, marcadorMomento: '15-10', setNumber: 2, pointNumber: 3, matchSecond: 130 })
 ];
 
-test('selectPoints aplica línea de tiempo, set y filtros visuales en cascada', () => {
+test('selectPoints aplica set, línea de tiempo y filtros visuales en cascada', () => {
     const filters = stats.createDefaultFilters();
     const all = stats.selectPoints(points, filters);
     assert.equal(all.bySet.length, 4);
@@ -38,13 +38,31 @@ test('selectPoints aplica línea de tiempo, set y filtros visuales en cascada', 
     assert.equal(set2.bySet.length, 1);
 
     const half = stats.selectPoints(points, { ...filters, timelinePct: 50 });
-    assert.equal(half.timeline.length, 2);
+    assert.equal(half.bySet.length, 2);
+    assert.equal(half.scope.length, 4);
+
+    // La línea de tiempo recorre el set elegido, no el partido entero
+    const set1Half = stats.selectPoints(points, { ...filters, set: 1, timelinePct: 34 });
+    assert.equal(set1Half.scope.length, 3);
+    assert.deepEqual(set1Half.bySet.map((p) => p.pointNumber), [1]);
+    const set2Half = stats.selectPoints(points, { ...filters, set: 2, timelinePct: 50 });
+    assert.equal(set2Half.bySet.length, 0, 'el 50 % de un set de 1 jugada aún no la muestra');
 
     const minute2 = stats.selectPoints(points, { ...filters, minMinute: 2, maxMinute: 2 });
     assert.deepEqual(minute2.visible.map((p) => p.pointNumber), [2]);
 
     const saques = stats.selectPoints(points, { ...filters, actionDetail: 'Saque' });
     assert.equal(saques.visible.length, 1);
+});
+
+test('summarizeSets da el parcial de cada set jugado, en orden', () => {
+    const sets = stats.summarizeSets([points[3], ...points.slice(0, 3)]);
+    assert.deepEqual(sets.map((s) => s.set), [1, 2]);
+    assert.deepEqual(sets[0].score, { A: 2, B: 0 }, 'el error de B suma a A');
+    assert.equal(sets[0].rallies, 2, 'el tiempo muerto no cuenta como jugada');
+    assert.equal(sets[0].seconds, 60);
+    assert.deepEqual(sets[1].score, { A: 1, B: 0 });
+    assert.deepEqual(stats.summarizeSets([]), []);
 });
 
 test('computeScore asigna los errores al rival', () => {

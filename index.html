@@ -468,6 +468,13 @@
                                     <label class="source-picker__label" for="stats-source" data-i18n="tStats.matchPicker">Partido</label>
                                     <select id="stats-source" class="form-select source-picker__select"></select>
                                 </div>
+                                <!-- Alcance: todo el partido o un set. Las pills (con el parcial de cada set)
+                                     las genera stats-view.js → renderSetPicker(); sólo aparece con 2+ sets jugados -->
+                                <div class="d-flex flex-wrap align-items-center gap-3" id="stats-set-picker" hidden>
+                                    <span class="source-picker__label" id="label-stats-sets" data-i18n="stats.setPicker">Set</span>
+                                    <div class="d-flex flex-wrap gap-2" id="stats-sets" role="group"
+                                        aria-labelledby="label-stats-sets"></div>
+                                </div>
                                 <div class="d-flex flex-wrap align-items-center gap-3" id="stats-tournament-picker" hidden>
                                     <label class="source-picker__label" for="stats-tournament" data-i18n="tStats.tournamentPicker">Torneo</label>
                                     <select id="stats-tournament" class="form-select source-picker__select"></select>
@@ -484,7 +491,8 @@
                     <div class="col-12 col-md-6 stats__match-only">
                         <div class="card card--glass h-100">
                             <div class="card-body vstack gap-3">
-                                <h2 class="section-title" data-i18n="stats.summaryTitle">Resumen del partido</h2>
+                                <!-- Sin data-i18n: el título cambia con el set elegido (lo pinta stats-view.js) -->
+                                <h2 class="section-title" id="summary-title">Resumen del partido</h2>
                                 <div class="vstack gap-2 text-center">
                                     <div class="d-flex align-items-center justify-content-center gap-3 mb-2"
                                         id="final-score"></div>
@@ -566,12 +574,6 @@
                                         <span class="filters__label" id="label-filter-details" data-i18n="common.skill">Gesto técnico</span>
                                         <div class="d-flex flex-wrap gap-2" id="filter-details" role="group"
                                             aria-labelledby="label-filter-details"></div>
-                                    </div>
-
-                                    <div class="col-12 vstack gap-2" id="filter-sets-container">
-                                        <span class="filters__label" id="label-filter-sets">Set</span>
-                                        <div class="d-flex flex-wrap gap-2" id="filter-sets" role="group"
-                                            aria-labelledby="label-filter-sets"></div>
                                     </div>
 
                                     <div class="col-12 vstack gap-2">
