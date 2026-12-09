@@ -23,6 +23,7 @@
             config: 'Setup',
             live: 'Scoreboard',
             scout: 'Scout',
+            swipe: 'Swipe',
             stats: 'Stats'
         },
         common: {
@@ -390,6 +391,29 @@
             timeoutLimit: '{{team}} has no timeouts left in this set.',
             undo: '↩️ Undo last action',
             finish: 'Finish and save match'
+        },
+        // Swipe scouting («Swipe» view)
+        swipe: {
+            viewLabel: 'Swipe scouting',
+            hint: '👆 Swipe from where the ball was hit to where it landed',
+            tapHint: 'Drag your finger from where the ball was hit to where it landed.',
+            timer: 'Start or pause the clock',
+            setLabel: 'Set {{set}} · Sets {{a}}-{{b}}',
+            matchWon: '🏆 {{team}} wins {{a}}-{{b}}',
+            result: 'Result',
+            point: '✔ Point',
+            error: '✖ Error',
+            whoHit: 'Who hit it? · {{team}}',
+            switchTeam: '⇄ It was the other team',
+            reasonLine: '📍 {{reason}} · {{meters}} m',
+            reason: {
+                'in-opponent': 'Landed in the opponent court',
+                out: 'Landed out',
+                'own-side': 'Did not cross the net'
+            },
+            undo: '↩️ Undo',
+            timeout: 'Timeout',
+            finish: '🏁 Finish'
         },
         live: {
             viewLabel: 'Live scoreboard',

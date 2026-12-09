@@ -31,6 +31,7 @@
             config: 'Config',
             live: 'Marcador',
             scout: 'Scout',
+            swipe: 'Swipe',
             stats: 'Stats'
         },
         common: {
@@ -398,6 +399,29 @@
             timeoutLimit: '{{team}} ya no tiene tiempos muertos en este set.',
             undo: '↩️ Deshacer última acción',
             finish: 'Finalizar y guardar partido'
+        },
+        // Scout por gesto (vista «Swipe»)
+        swipe: {
+            viewLabel: 'Scout por gesto',
+            hint: '👆 Desliza desde donde se golpeó hasta donde cayó el balón',
+            tapHint: 'Desliza el dedo desde donde se golpeó el balón hasta donde cayó.',
+            timer: 'Iniciar o pausar el cronómetro',
+            setLabel: 'Set {{set}} · Sets {{a}}-{{b}}',
+            matchWon: '🏆 {{team}} gana {{a}}-{{b}}',
+            result: 'Resultado',
+            point: '✔ Punto',
+            error: '✖ Error',
+            whoHit: '¿Quién golpeó? · {{team}}',
+            switchTeam: '⇄ Fue el otro equipo',
+            reasonLine: '📍 {{reason}} · {{meters}} m',
+            reason: {
+                'in-opponent': 'Cayó dentro del campo rival',
+                out: 'Cayó fuera',
+                'own-side': 'No pasó la red'
+            },
+            undo: '↩️ Deshacer',
+            timeout: 'Tiempo muerto',
+            finish: '🏁 Finalizar'
         },
         live: {
             viewLabel: 'Marcador en vivo',

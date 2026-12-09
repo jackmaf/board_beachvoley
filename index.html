@@ -35,6 +35,7 @@
     <link rel="stylesheet" href="css/kotc.css">
     <link rel="stylesheet" href="css/match.css">
     <link rel="stylesheet" href="css/stats.css">
+    <link rel="stylesheet" href="css/swipe.css">
     <link rel="stylesheet" href="css/prizes.css">
 </head>
 
@@ -395,6 +396,117 @@
                     <button type="button" class="btn btn-danger w-100" id="btn-end-match" data-i18n="scout.finish">
                         Finalizar y guardar partido
                     </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================
+             VISTA: SCOUT POR GESTO («Swipe»)
+             Se desliza desde donde se golpeó hasta donde cayó; la app propone
+             equipo, punto/error y gesto, y un toque en el jugador lo registra.
+             Lógica de las propuestas: js/core/swipe-scout.js
+             ============================================================= -->
+        <section id="vista-swipe" class="view px-3 py-3" aria-label="Scout por gesto"
+            data-i18n-attr="aria-label:swipe.viewLabel">
+            <div class="swipe-scout vstack gap-2">
+                <!-- Marcador compacto: deja casi toda la pantalla para la cancha -->
+                <div class="swipe-score">
+                    <div class="swipe-score__team swipe-score__team--a">
+                        <img class="avatar avatar--sm avatar--team-a" id="swipe-logo-a" src="" alt="">
+                        <span class="swipe-score__name text-truncate" id="swipe-name-a">Equipo A</span>
+                        <span class="swipe-score__serve" id="swipe-serve-a" title="Tiene el saque"
+                            data-i18n-attr="title:common.hasServe" hidden>🏐</span>
+                    </div>
+                    <output class="swipe-score__points" id="swipe-score-a" aria-live="polite">0</output>
+                    <span class="swipe-score__divider" aria-hidden="true">-</span>
+                    <output class="swipe-score__points" id="swipe-score-b" aria-live="polite">0</output>
+                    <div class="swipe-score__team swipe-score__team--b">
+                        <span class="swipe-score__serve" id="swipe-serve-b" title="Tiene el saque"
+                            data-i18n-attr="title:common.hasServe" hidden>🏐</span>
+                        <span class="swipe-score__name text-truncate" id="swipe-name-b">Equipo B</span>
+                        <img class="avatar avatar--sm avatar--team-b" id="swipe-logo-b" src="" alt="">
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-center gap-2">
+                    <span class="swipe-scout__meta" id="swipe-set-label">Set 1</span>
+                    <time class="swipe-scout__meta swipe-scout__clock" id="swipe-stopwatch">00:00</time>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-timer"
+                        aria-label="Iniciar o pausar el cronómetro" data-i18n-attr="aria-label:swipe.timer">⏯️</button>
+                </div>
+
+                <div class="court-area swipe-scout__court-area">
+                    <!-- La zona libre recoge balones fuera y saques desde detrás de la línea -->
+                    <div class="court-zone swipe-zone" id="swipe-zone">
+                        <div class="court court--fit" id="swipe-court">
+                            <div class="court__half court__half--a"></div>
+                            <div class="court__net"></div>
+                            <div class="court__center-line"></div>
+                            <div class="court__half court__half--b"></div>
+                            <!-- Trayectorias: últimas jugadas del set + la que se está dibujando.
+                                 viewBox 100×200 = proporción real de la cancha (8 × 16 m) -->
+                            <svg class="trajectory" id="swipe-svg" viewBox="0 0 100 200" aria-hidden="true">
+                                <defs>
+                                    <marker id="swipe-head-a" viewBox="0 0 10 10" refX="7" refY="5"
+                                        markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+                                        <path class="trajectory__head trajectory__head--a" d="M0,0 L10,5 L0,10 z"/>
+                                    </marker>
+                                    <marker id="swipe-head-b" viewBox="0 0 10 10" refX="7" refY="5"
+                                        markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+                                        <path class="trajectory__head trajectory__head--b" d="M0,0 L10,5 L0,10 z"/>
+                                    </marker>
+                                    <marker id="swipe-head-live" viewBox="0 0 10 10" refX="7" refY="5"
+                                        markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+                                        <path class="trajectory__head trajectory__head--live" d="M0,0 L10,5 L0,10 z"/>
+                                    </marker>
+                                </defs>
+                                <g id="swipe-history"></g>
+                                <g id="swipe-live"></g>
+                            </svg>
+                        </div>
+                    </div>
+                    <p class="swipe-scout__hint" id="swipe-hint" data-i18n="swipe.hint">👆 Desliza desde donde se golpeó hasta donde cayó el balón</p>
+
+                    <!-- Confirmación: todo viene propuesto; un toque en el jugador registra -->
+                    <div class="swipe-sheet vstack gap-3" id="swipe-sheet" role="dialog"
+                        aria-labelledby="swipe-sheet-title" hidden>
+                        <p class="swipe-sheet__reason" id="swipe-reason"></p>
+
+                        <div class="d-flex gap-2" role="radiogroup" aria-label="Resultado"
+                            data-i18n-attr="aria-label:swipe.result">
+                            <input class="btn-check" type="radio" name="swipeResult" id="swipe-result-point"
+                                value="punto" autocomplete="off" checked>
+                            <label class="btn btn-outline-success flex-fill swipe-sheet__result" for="swipe-result-point"
+                                data-i18n="swipe.point">✔ Punto</label>
+                            <input class="btn-check" type="radio" name="swipeResult" id="swipe-result-error"
+                                value="error" autocomplete="off">
+                            <label class="btn btn-outline-danger flex-fill swipe-sheet__result" for="swipe-result-error"
+                                data-i18n="swipe.error">✖ Error</label>
+                        </div>
+
+                        <!-- Gestos técnicos: generados desde VP.constants.SKILLS -->
+                        <div class="swipe-sheet__skills d-flex gap-2" id="swipe-skills" role="radiogroup"
+                            aria-label="Gesto técnico" data-i18n-attr="aria-label:common.skill"></div>
+
+                        <h3 class="swipe-sheet__title" id="swipe-sheet-title"></h3>
+                        <div class="row g-2" id="swipe-players"></div>
+
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="swipe-switch-team"
+                                data-i18n="swipe.switchTeam">⇄ Fue el otro equipo</button>
+                            <button type="button" class="btn btn-light btn-sm flex-fill" id="swipe-cancel"
+                                data-i18n="common.cancel">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-warning flex-fill" id="swipe-undo" data-i18n="swipe.undo">↩️ Deshacer</button>
+                    <button type="button" class="timeout-btn timeout-btn--a swipe-scout__timeout" id="swipe-timeout-a"
+                        title="Tiempo muerto" data-i18n-attr="title:swipe.timeout">⏱️ <span id="swipe-to-a">0/1</span></button>
+                    <button type="button" class="timeout-btn timeout-btn--b swipe-scout__timeout" id="swipe-timeout-b"
+                        title="Tiempo muerto" data-i18n-attr="title:swipe.timeout">⏱️ <span id="swipe-to-b">0/1</span></button>
+                    <button type="button" class="btn btn-danger flex-fill" id="swipe-finish" data-i18n="swipe.finish">🏁 Finalizar</button>
                 </div>
             </div>
         </section>
@@ -803,6 +915,10 @@
         <button type="button" class="bottom-nav__item" data-view="vista-registro" disabled>
             <span class="bottom-nav__icon" aria-hidden="true">📊</span>
             <span data-i18n="nav.scout">Scout</span>
+        </button>
+        <button type="button" class="bottom-nav__item" data-view="vista-swipe" disabled>
+            <span class="bottom-nav__icon" aria-hidden="true">👆</span>
+            <span data-i18n="nav.swipe">Swipe</span>
         </button>
         <button type="button" class="bottom-nav__item" data-view="vista-estadisticas">
             <span class="bottom-nav__icon" aria-hidden="true">📈</span>
@@ -1337,6 +1453,7 @@
     <script src="js/core/tournament-engine.js" defer></script>
     <script src="js/core/prize-engine.js" defer></script>
     <script src="js/core/stats-engine.js" defer></script>
+    <script src="js/core/swipe-scout.js" defer></script>
     <script src="js/core/tournament-stats.js" defer></script>
 
     <!-- 2. Diccionarios, servicios y estado -->
@@ -1363,6 +1480,7 @@
     <script src="js/views/kotc-view.js" defer></script>
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
+    <script src="js/views/swipe-view.js" defer></script>
     <script src="js/views/live-view.js" defer></script>
     <script src="js/views/player-dashboard.js" defer></script>
     <script src="js/views/stats-view.js" defer></script>

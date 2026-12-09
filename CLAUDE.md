@@ -48,8 +48,9 @@ voley playa/
 │   │                          action-menu, player-btn, timeout-btn, live-board
 │   ├── stats.css              stats, summary, player-stat, fame-card, filters,
 │   │                          timeline, player-dash, skill-tile, export-btn
-│   └── prizes.css             prize-settings, prize-preview, prize-kpi, prize-pool,
-│                              prize-award, payment-row
+│   ├── prizes.css             prize-settings, prize-preview, prize-kpi, prize-pool,
+│   │                          prize-award, payment-row
+│   └── swipe.css              swipe-scout, swipe-score, swipe-zone, trajectory, swipe-sheet
 ├── js/
 │   ├── core/                  ⚙️ PURO: sin DOM ni storage → testeable en Node
 │   │   ├── constants.js       Reglas por defecto, claves de storage, gestos técnicos…
@@ -60,7 +61,8 @@ voley playa/
 │   │   ├── tournament-engine.js  Generación de llaves, BYE, resultados, clasificación
 │   │   ├── prize-engine.js    Premios: pagos, bolsa, administración, reparto y puestos
 │   │   ├── stats-engine.js    Filtros, marcador, totales, premios, perfil de jugador
-│   │   └── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos
+│   │   ├── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos
+│   │   └── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
 │   │   ├── storage.js         ÚNICO acceso a localStorage + backup
@@ -83,6 +85,7 @@ voley playa/
 │   │   ├── kotc-view.js       Pista en vivo de Queen & King of the Court
 │   │   ├── config-view.js
 │   │   ├── scout-view.js
+│   │   ├── swipe-view.js      Scout por gesto («Swipe»): deslizar golpe → caída + un toque
 │   │   ├── live-view.js
 │   │   ├── player-dashboard.js
 │   │   └── stats-view.js
@@ -201,6 +204,7 @@ stateDiagram-v2
 | Config | `vista-configuracion` | Partido, tema, backup, borrado total |
 | Marcador | `vista-marcador-vivo` | Habilitada sólo con partido en curso |
 | Scout | `vista-registro` | Habilitada sólo con partido en curso |
+| Swipe | `vista-swipe` | Scout por gesto (prueba, convive con el clásico). Habilitada sólo con partido en curso |
 | Stats | `vista-estadisticas` | Siempre disponible (historial) |
 
 ---
@@ -271,7 +275,8 @@ erDiagram
         string actionDetail
         string servingTeam "quién sacó el rally"
         object reception "playerId + grade 0-3 (opcional)"
-        object coordenadas "% de la cancha"
+        object coordenadas "% de la cancha (donde cayó)"
+        object origen "% de la cancha, donde se golpeó (sólo Swipe)"
         string marcadorMomento
         int setNumber
         int matchSecond
@@ -331,6 +336,25 @@ sequenceDiagram
     ST-->>SV: PointOutcome
     SV->>MA: announceOutcome → callout / toast
 ```
+
+### 6.1 bis Scout por gesto («Swipe»)
+
+Alternativa al Scout clásico, en su propia vista (`vista-swipe`), para registrar un rally con **gesto + un toque**:
+se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.js` → `suggest(start, end)` propone:
+
+| Dato | Regla (A juega arriba, y < 50) |
+|---|---|
+| Equipo que ejecuta | Mitad donde empieza el gesto |
+| Punto / error | Cae dentro del campo rival → punto · fuera → error · en su propio campo (red) → error |
+| Gesto técnico | Empieza detrás de su línea de fondo → Saque · si no, Ataque |
+| ¿Es gesto? | Menos de 0,75 m (`MIN_SWIPE_METERS`) es un toque y no registra nada |
+
+- La hoja de confirmación sale con todo preseleccionado; se corrige con un toque (punto/error, gesto, «Fue el otro equipo») y
+  **tocar al jugador registra**. Se coloca en la mitad contraria a la caída para no taparla.
+- Guarda lo mismo que el Scout clásico (Stats funciona igual) más `origen` (`registerAction({ …, origin })`).
+  No pide calidad de recepción.
+- La cancha se dimensiona con el alto de pantalla (`.court--fit`) para que quepa entera sin scroll; el gesto usa
+  Pointer Events con `touch-action: none`. Se dibujan las 6 últimas trayectorias del set (discontinuas = error).
 
 ### 6.2 Motor de reglas
 
@@ -541,7 +565,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 66 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
+npm test          # 71 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
 ```
 
 Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless (Puppeteer, fuera del repo) con 56 comprobaciones: partidos completos, deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro, móvil sin scroll horizontal, migración de datos v1, backup y descargas PDF/CSV/JSON.
@@ -567,6 +591,7 @@ Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless
 | Cambiar persistencia (p. ej. backend) | Sólo `js/services/storage.js` |
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
+| Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 
 ---
