@@ -300,12 +300,13 @@
      * @param {string} action.playerId    'A1'…'B2'
      * @param {'punto'|'error'} action.actionType
      * @param {string} action.actionDetail Gesto técnico.
-     * @param {{x:number,y:number}} action.coords Posición en % de la cancha.
+     * @param {{x:number,y:number}} action.coords Posición en % de la cancha (donde cayó).
+     * @param {{x:number,y:number}} [action.origin] Donde se golpeó (Scout por gesto); se guarda en `origen`.
      * @param {{playerId:string, grade:number}} [action.reception] Recepción del rally
      *        (opcional): quién recibió el saque y con qué calidad (0-3).
      * @returns {PointOutcome}
      */
-    function registerAction({ team, playerId, actionType, actionDetail, coords, reception }) {
+    function registerAction({ team, playerId, actionType, actionDetail, coords, origin, reception }) {
         const point = {
             equipo: team,
             jugadorId: playerId,
@@ -313,6 +314,8 @@
             actionDetail,
             coordenadas: { x: coords.x, y: coords.y }
         };
+        // Scout por gesto: también se sabe desde dónde se golpeó (trayectoria origen → coordenadas)
+        if (origin) point.origen = { x: origin.x, y: origin.y };
         if (reception) point.reception = { playerId: reception.playerId, grade: reception.grade };
         return applyPoint(point);
     }

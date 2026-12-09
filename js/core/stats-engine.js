@@ -44,23 +44,28 @@
     /**
      * Aplica los filtros en cascada y devuelve las tres "capas" de datos:
      *
-     *   points ──① línea de tiempo──▶ timeline ──② set──▶ bySet ──③-⑦──▶ visible
+     *   points ──① set──▶ scope ──② línea de tiempo──▶ bySet ──③-⑦──▶ visible
      *
+     *  - `scope`: todo el partido o el set elegido completo (el «alcance»).
      *  - `bySet`: alimenta el resumen, el Salón de la Fama y el dashboard
      *    (ignoran los filtros de jugador/acción para no quedar vacíos).
      *  - `visible`: alimenta el heatmap, la tabla por jugador y la bitácora.
+     *
+     * El set va ANTES que la línea de tiempo para que, al analizar un set,
+     * el slider y el «Play» recorran ese set de principio a fin (no un
+     * porcentaje del partido entero, que lo dejaría a medias o vacío).
      *
      * @param {Array} points
      * @param {StatsFilters} filters
      */
     function selectPoints(points, filters) {
         const all = points || [];
-        // ① Línea de tiempo: se corta por número de jugadas (no por minutos)
-        const cut = Math.floor((all.length * filters.timelinePct) / 100);
-        const timeline = all.slice(0, cut);
+        // ① Set
+        const scope = filters.set === 'all' ? all : all.filter((p) => (p.setNumber || 1) === filters.set);
 
-        // ② Set
-        const bySet = filters.set === 'all' ? timeline : timeline.filter((p) => (p.setNumber || 1) === filters.set);
+        // ② Línea de tiempo: se corta por número de jugadas (no por minutos)
+        const cut = Math.floor((scope.length * filters.timelinePct) / 100);
+        const bySet = scope.slice(0, cut);
 
         // ③-⑦ Filtros visuales
         const visible = bySet.filter((p) => {
@@ -74,7 +79,33 @@
             return true;
         });
 
-        return { timeline, bySet, visible };
+        return { scope, bySet, visible };
+    }
+
+    /**
+     * Parciales de cada set con jugadas, en orden: es lo que ofrece el
+     * selector de set de Stats («Set 2 · 15-21»).
+     * @param {Array} points Bitácora completa del partido.
+     * @returns {Array<{set: number, score: {A: number, B: number}, rallies: number, seconds: number}>}
+     */
+    function summarizeSets(points) {
+        const groups = new Map();
+        for (const p of points || []) {
+            const set = p.setNumber || 1;
+            if (!groups.has(set)) groups.set(set, []);
+            groups.get(set).push(p);
+        }
+        return [...groups.keys()]
+            .sort((a, b) => a - b)
+            .map((set) => {
+                const list = groups.get(set);
+                return {
+                    set,
+                    score: computeScore(list),
+                    rallies: list.filter((p) => !isTimeout(p)).length,
+                    seconds: computeSpanSeconds(list)
+                };
+            });
     }
 
     /** Marcador acumulado (puntos, no sets) de una lista de registros. */
@@ -398,6 +429,7 @@
         computeProIndicators,
         createDefaultFilters,
         selectPoints,
+        summarizeSets,
         computeScore,
         computeSpanSeconds,
         computePlayerTotals,

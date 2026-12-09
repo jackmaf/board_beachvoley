@@ -5,6 +5,8 @@
  * Dos modos (selector «Partido | Torneo»):
  *  - Partido: resumen, desglose por jugador, indicadores profesionales, Salón
  *    de la Fama, filtros, heatmap y bitácora. Cálculos en `core/stats-engine.js`.
+ *    Con dos o más sets jugados, el selector «Todo el partido | Set N» acota
+ *    TODAS esas secciones (y la línea de tiempo) a un set concreto.
  *  - Torneo: resumen del torneo y, según el formato,
  *      · Queen & King: evolución de puntos (gráfica), destacados y rendimiento
  *        en el trono/retando (`core/tournament-stats.js` → computeKotcAnalytics).
@@ -137,7 +139,7 @@
     // FILTROS
     // =====================================================================
 
-    /** Genera las "pills" que dependen del partido (nombres y número de sets). */
+    /** Genera las "pills" de filtros que dependen del partido (nombres de jugadores). */
     function renderFilterPills(match) {
         const config = match?.config || {};
         el.filterPlayers.innerHTML = [
@@ -153,14 +155,32 @@
             ...SKILLS.map((s) => `<button type="button" class="btn btn-sm rounded-pill btn-outline-secondary" data-value="${s.key}">${s.emoji} ${escapeHtml(i18n.skill(s.key))}</button>`)
         ].join('');
 
-        const maxSets = VP.rules.normalizeRules(config).maxSets;
-        el.filterSetsContainer.hidden = maxSets <= 1;
-        el.filterSets.innerHTML = [
-            `<button type="button" class="btn btn-sm rounded-pill btn-outline-secondary" data-value="all">${escapeHtml(t('stats.allSets'))}</button>`,
-            ...Array.from({ length: maxSets }, (_, i) => `<button type="button" class="btn btn-sm rounded-pill btn-outline-secondary" data-value="${i + 1}">Set ${i + 1}</button>`)
-        ].join('');
-
         syncFilterControls();
+    }
+
+    /**
+     * Selector de alcance «Todo el partido | Set 1 · 21-18 | …» de la tarjeta
+     * superior. Se genera en cada pintado porque los parciales cambian en vivo
+     * con el partido en curso. Sólo aparece con dos o más sets jugados.
+     * @param {Array} points Bitácora COMPLETA (los parciales no dependen de los filtros).
+     */
+    function renderSetPicker(points) {
+        const sets = stats.summarizeSets(points);
+        // Un set que ya no existe (p. ej. se deshizo su primer punto) vuelve a todo el partido
+        if (filters.set !== 'all' && !sets.some((s) => s.set === filters.set)) filters.set = 'all';
+
+        el.setPicker.hidden = sets.length < 2;
+        if (el.setPicker.hidden) return;
+
+        const pill = (value, label, score = '') =>
+            `<button type="button" class="btn btn-sm rounded-pill btn-outline-secondary" data-value="${value}">${escapeHtml(label)}${
+                score ? ` <small class="opacity-75">${escapeHtml(score)}</small>` : ''
+            }</button>`;
+        el.sets.innerHTML = [
+            pill('all', t('stats.wholeMatch')),
+            ...sets.map((s) => pill(s.set, t('stats.setLabel', { set: s.set }), `${s.score.A}-${s.score.B}`))
+        ].join('');
+        setActivePill(el.sets, filters.set);
     }
 
     /** Refleja el objeto `filters` en los controles (pills, inputs, slider). */
@@ -168,15 +188,25 @@
         setActivePill(el.filterPlayers, filters.player);
         setActivePill(el.filterActions, filters.action);
         setActivePill(el.filterDetails, filters.actionDetail);
-        setActivePill(el.filterSets, filters.set);
+        setActivePill(el.sets, filters.set);
         el.timeMin.value = filters.minMinute ?? '';
         el.timeMax.value = filters.maxMinute ?? '';
         el.timeline.value = filters.timelinePct;
     }
 
+    /** «Limpiar filtros» limpia los del mapa de calor, pero sigue en el set elegido. */
     function resetFilters() {
         stopTimeline();
-        filters = stats.createDefaultFilters();
+        filters = { ...stats.createDefaultFilters(), set: filters.set };
+        syncFilterControls();
+        render();
+    }
+
+    /** Cambia el alcance (todo el partido o un set) y vuelve a mostrarlo entero. */
+    function selectSet(value) {
+        stopTimeline();
+        filters.set = value === 'all' ? 'all' : toInt(value, 'all');
+        filters.timelinePct = 100;
         syncFilterControls();
         render();
     }
@@ -226,6 +256,8 @@
 
     function renderEmpty() {
         const empty = (key) => `<p class="text-center text-body-secondary py-3 mb-0">${escapeHtml(t(key))}</p>`;
+        el.setPicker.hidden = true;
+        el.summaryTitle.textContent = t('stats.summaryTitle');
         el.finalScore.innerHTML = empty('stats.noData');
         el.duration.textContent = '00:00';
         el.totalPoints.textContent = '0';
@@ -242,6 +274,7 @@
         const score = stats.computeScore(bySet);
         const won = VP.rules.countSetsWon(match.sets || [], match.config);
         const subtitle = filters.set === 'all' ? `Sets ${won.A} - ${won.B}` : t('stats.setPoints', { set: filters.set });
+        el.summaryTitle.textContent = filters.set === 'all' ? t('stats.summaryTitle') : t('stats.setSummaryTitle', { set: filters.set });
 
         const teamHtml = (name, team) => `
             <div class="summary__team summary__team--${team}">
@@ -838,6 +871,7 @@
         el.modeMatch.checked = !isTournament;
         el.modeTournament.checked = isTournament;
         el.matchPicker.hidden = isTournament;
+        if (isTournament) el.setPicker.hidden = true; // en modo partido lo decide renderSetPicker()
         el.tournamentPicker.hidden = !isTournament;
         el.tournamentSections.hidden = !isTournament;
         el.matchSections.forEach((section) => (section.hidden = isTournament));
@@ -852,12 +886,14 @@
             return;
         }
 
-        const { timeline, bySet, visible } = stats.selectPoints(getAnnotatedPoints(match), filters);
+        renderSetPicker(match.points); // antes de filtrar: puede devolver `filters.set` a 'all'
+        const { scope, bySet, visible } = stats.selectPoints(getAnnotatedPoints(match), filters);
         const totalsVisible = stats.computePlayerTotals(visible, match.config);
         const totalsBySet = stats.computePlayerTotals(bySet, match.config);
 
+        const wholeLabel = filters.set === 'all' ? t('stats.wholeMatch') : t('stats.wholeSet', { set: filters.set });
         el.timelineValue.textContent =
-            filters.timelinePct === 100 ? t('stats.wholeMatch') : t('stats.playOf', { current: timeline.length, total: match.points.length });
+            filters.timelinePct === 100 ? wholeLabel : t('stats.playOf', { current: bySet.length, total: scope.length });
 
         renderSummary(match, bySet);
         renderPlayers(totalsVisible);
@@ -941,8 +977,10 @@
             filterPlayers: byId('filter-players'),
             filterActions: byId('filter-actions'),
             filterDetails: byId('filter-details'),
-            filterSets: byId('filter-sets'),
-            filterSetsContainer: byId('filter-sets-container'),
+            // Alcance: todo el partido o un set
+            setPicker: byId('stats-set-picker'),
+            sets: byId('stats-sets'),
+            summaryTitle: byId('summary-title'),
             timeMin: byId('filter-time-min'),
             timeMax: byId('filter-time-max'),
             timeline: byId('filter-timeline'),
@@ -996,7 +1034,7 @@
         bindPillGroup(el.filterPlayers, 'player');
         bindPillGroup(el.filterActions, 'action');
         bindPillGroup(el.filterDetails, 'actionDetail');
-        bindPillGroup(el.filterSets, 'set', (value) => toInt(value, 'all'));
+        delegate(el.sets, 'click', '[data-value]', (_event, pill) => selectSet(pill.dataset.value));
 
         // Los inputs de minutos recalculan con "debounce" para no repintar en cada tecla
         const onMinuteChange = debounce(() => {

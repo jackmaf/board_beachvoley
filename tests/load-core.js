@@ -10,5 +10,6 @@ require('../js/core/kotc-engine.js');
 require('../js/core/tournament-engine.js');
 require('../js/core/prize-engine.js');
 require('../js/core/stats-engine.js');
+require('../js/core/swipe-scout.js');
 
 module.exports = globalThis.VP;

@@ -15,7 +15,7 @@
     const { qsa, byId } = VP.dom;
 
     /** Vistas que sólo tienen sentido con un partido en curso. */
-    const MATCH_VIEWS = ['vista-marcador-vivo', 'vista-registro'];
+    const MATCH_VIEWS = ['vista-marcador-vivo', 'vista-registro', 'vista-swipe'];
 
     /** @type {Map<string, {onEnter?: Function}>} */
     const routes = new Map();
