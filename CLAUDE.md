@@ -421,6 +421,9 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
   y `3·2·1·0` cada uno (`.reception` + `swipe-reception`, botones `reception__grade--sm`). Un toque guarda
   `reception: { playerId, grade }` (igual que el Scout clásico) y otro toque lo quita. Se oculta con «Saque + Error»
   (nadie recibió); un ace sí la muestra (recepción 0). Si no caben los dos receptores, cada uno baja a su línea.
+  El equipo que recibe se propone como el contrario al que saca (`pending.receivingTeam`) y se corrige con
+  **«⇄ Recibió el otro equipo»** (también en el menú de Scout), que borra la recepción elegida. Es independiente de
+  «Fue el otro equipo», que cambia quién **golpeó**. Ver 6.5: la recepción fija el `servingTeam` del punto.
 - La cancha se dimensiona con el alto de pantalla (`.court--fit`) para que quepa entera sin scroll; el gesto usa
   Pointer Events con `touch-action: none`, así que la página no se desplaza si se empieza el arrastre sobre la cancha.
 - **Carriles de scroll:** a izquierda y derecha de la cancha (`.scroll-rail`, `touch-action: pan-y`) se arrastra con el dedo
@@ -517,6 +520,9 @@ flowchart LR
 Cada rally guarda **quién sacó** (`servingTeam`, calculado por `rules.getServingTeam`: saca quien ganó el
 rally anterior; el primer rally de cada set lo saca el equipo que toca por alternancia según
 `config.firstServer`) y, opcionalmente, **la recepción** (`reception: { playerId, grade }`, escala 0-3).
+Si el rally trae recepción, `match-store.registerAction` guarda como `servingTeam` el **contrario al receptor**: así,
+cuando el usuario corrige el equipo receptor («⇄ Recibió el otro equipo»), side-out y break point siguen cuadrando. El
+saque del rally siguiente no cambia: lo sigue decidiendo quién ganó este.
 
 ```mermaid
 flowchart LR

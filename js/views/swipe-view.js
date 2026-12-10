@@ -46,7 +46,7 @@
     let layer = null;
     /** Gesto en curso: { pointerId, start, end } mientras el dedo está apoyado. */
     let drag = null;
-    /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail, reception }. */
+    /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail, receivingTeam, reception }. */
     let pending = null;
     /** Modo «cancha grande» (js/ui/court-focus.js). */
     let focus = null;
@@ -116,15 +116,19 @@
     const hasReception = () => !(pending.actionDetail === 'Saque' && pending.actionType === 'error');
 
     /**
-     * Recepción en una sola línea: los dos jugadores del equipo que RECIBE (el
-     * contrario al que saca) con 3·2·1·0 cada uno. Un toque guarda quién recibió
-     * y con qué calidad; tocar el mismo botón lo quita. Mismos datos que el Scout clásico.
+     * Recepción en una sola línea: los dos jugadores del equipo que RECIBE con
+     * 3·2·1·0 cada uno. Un toque guarda quién recibió y con qué calidad; tocar el
+     * mismo botón lo quita. Mismos datos que el Scout clásico.
+     *
+     * Por defecto recibe el contrario al que saca (`pending.receivingTeam`); si la
+     * app se equivocó, «⇄ Recibió el otro equipo» lo cambia. Es independiente de
+     * «Fue el otro equipo», que cambia quién GOLPEÓ, no quién recibió el saque.
      */
     function renderReception() {
         el.reception.hidden = !hasReception();
         if (el.reception.hidden) return;
         const { config } = store.getState();
-        const receivingTeam = VP.rules.opponentOf(store.getServingTeam());
+        const { receivingTeam } = pending;
         el.receptionTeam.textContent = store.getTeamName(receivingTeam);
         el.receptionRows.innerHTML = [1, 2]
             .map((n) => {
@@ -169,6 +173,7 @@
             team: suggestion.team,
             actionType: suggestion.actionType,
             actionDetail: suggestion.actionDetail,
+            receivingTeam: VP.rules.opponentOf(store.getServingTeam()),
             reception: null
         };
         renderSheet();
@@ -372,6 +377,12 @@
             const choice = { playerId: button.dataset.player, grade: Number(button.dataset.grade) };
             const isSame = pending.reception?.playerId === choice.playerId && pending.reception.grade === choice.grade;
             pending.reception = isSame ? null : choice;
+            renderReception();
+        });
+        byId('swipe-reception-switch').addEventListener('click', () => {
+            if (!pending) return;
+            pending.receivingTeam = VP.rules.opponentOf(pending.receivingTeam);
+            pending.reception = null; // la elegida era de un jugador del otro equipo
             renderReception();
         });
         delegate(el.players, 'click', '[data-player]', (_event, button) => commit(button.dataset.player));

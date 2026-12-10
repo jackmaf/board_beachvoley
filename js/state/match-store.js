@@ -251,8 +251,8 @@
 
         const set = getCurrentSet();
         const setIndex = state.currentSetIndex;
-        // Quién sacó este rally: se calcula ANTES de sumar el punto
-        const point = { ...partialPoint, servingTeam: getServingTeam() };
+        // Quién sacó este rally: se calcula ANTES de sumar el punto (salvo que la recepción lo diga)
+        const point = { ...partialPoint, servingTeam: partialPoint.servingTeam || getServingTeam() };
         const pointWinner = rules.getPointWinner(point);
 
         if (pointWinner === 'A') set.scoreA++;
@@ -316,7 +316,12 @@
         };
         // Scout por gesto: también se sabe desde dónde se golpeó (trayectoria origen → coordenadas)
         if (origin) point.origen = { x: origin.x, y: origin.y };
-        if (reception) point.reception = { playerId: reception.playerId, grade: reception.grade };
+        if (reception) {
+            point.reception = { playerId: reception.playerId, grade: reception.grade };
+            // Quien recibe no saca: si el usuario corrigió el equipo receptor («⇄ Recibió el otro
+            // equipo»), el saque de este rally fue del otro. Así side-out y break point cuadran.
+            point.servingTeam = rules.opponentOf(reception.playerId.charAt(0));
+        }
         return applyPoint(point);
     }
 

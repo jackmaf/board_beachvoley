@@ -447,6 +447,7 @@ Match data (JSON):
             receptionOf: 'Reception by',
             receptionQuality: 'Reception quality of {{name}}',
             receptionLegend: '3 perfect · 2 good · 1 poor · 0 error/ace',
+            receptionSwitch: '⇄ The other team received',
             timeoutLabel: '⏱️ T.O. {{team}}',
             timeoutTaken: 'Timeout: {{team}}. Timer paused.',
             timeoutLimit: '{{team}} has no timeouts left in this set.',

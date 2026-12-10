@@ -319,6 +319,11 @@
     font-size: 0.75rem;
 }
 
+/* «⇄ Recibió el otro equipo» (mix con .btn): centrado, sin estirarse a lo ancho */
+.reception__switch {
+    align-self: center;
+}
+
 .reception__row {
     flex-wrap: wrap;
     row-gap: var(--space-1);

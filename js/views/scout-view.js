@@ -32,6 +32,8 @@
     let pendingMarker = null;
     /** Recepción elegida para el rally pendiente: { playerId, grade } o null. */
     let pendingReception = null;
+    /** Equipo que recibe en el rally pendiente: el contrario al que saca, salvo que se corrija con ⇄. */
+    let pendingReceivingTeam = null;
 
     // ---------------------------------------------------------------------
     // Pintado
@@ -57,10 +59,11 @@
      * Fila de recepción del menú: los dos jugadores del equipo que RECIBE
      * (el contrario al que saca) con botones 3·2·1·0. Un solo toque registra
      * quién recibió y con qué calidad; tocar de nuevo lo deselecciona.
+     * Si la app se equivocó de equipo, «⇄ Recibió el otro equipo» lo cambia.
      */
     function renderReceptionChoices() {
         const { config } = store.getState();
-        const receivingTeam = VP.rules.opponentOf(store.getServingTeam());
+        const receivingTeam = pendingReceivingTeam || VP.rules.opponentOf(store.getServingTeam());
         el.receptionTeam.textContent = store.getTeamName(receivingTeam);
 
         el.receptionRows.innerHTML = [1, 2]
@@ -228,6 +231,7 @@
         // Cada punto nuevo empieza como "Punto (winner)" y sin recepción; el gesto se mantiene
         qs('input[name="actionType"][value="punto"]', el.menu).checked = true;
         pendingReception = null;
+        pendingReceivingTeam = VP.rules.opponentOf(store.getServingTeam());
         renderReceptionChoices();
         el.menu.hidden = false;
         qs('.player-btn', el.menu).focus({ preventScroll: true });
@@ -238,6 +242,7 @@
         pendingMarker = null;
         pendingCoords = null;
         pendingReception = null;
+        pendingReceivingTeam = null;
         el.menu.hidden = true;
     }
 
@@ -325,6 +330,12 @@
             const choice = { playerId: button.dataset.player, grade: Number(button.dataset.grade) };
             const isSame = pendingReception?.playerId === choice.playerId && pendingReception.grade === choice.grade;
             pendingReception = isSame ? null : choice;
+            renderReceptionChoices();
+        });
+        byId('reception-switch').addEventListener('click', () => {
+            if (!pendingCoords) return;
+            pendingReceivingTeam = VP.rules.opponentOf(pendingReceivingTeam || VP.rules.opponentOf(store.getServingTeam()));
+            pendingReception = null; // la elegida era de un jugador del otro equipo
             renderReceptionChoices();
         });
         document.addEventListener('keydown', (event) => {

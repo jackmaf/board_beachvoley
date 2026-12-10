@@ -454,6 +454,7 @@ Datos del partido (JSON):
             receptionOf: 'Recepción de',
             receptionQuality: 'Calidad de recepción de {{name}}',
             receptionLegend: '3 perfecta · 2 buena · 1 mala · 0 error/ace',
+            receptionSwitch: '⇄ Recibió el otro equipo',
             timeoutLabel: '⏱️ T. {{team}}',
             timeoutTaken: 'Tiempo muerto: {{team}}. Cronómetro en pausa.',
             timeoutLimit: '{{team}} ya no tiene tiempos muertos en este set.',
