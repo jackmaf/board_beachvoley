@@ -18,7 +18,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Carriles de scroll** a los lados de la cancha en Scout, Swipe y Pizarra: la página se desplaza sin tocar la cancha.
 - **Marcador Vivo**: marcador grande tipo TV, con atajos de teclado.
 - **Estadísticas**: partido en curso o cualquiera del historial, **análisis por set**, filtros, línea de tiempo animada,
-  heatmap de puntos, **trayectorias golpe → caída**,
+  heatmap de puntos, **mapa de calor por zonas de 1 m² (desde dónde se golpea / dónde cae)**, **trayectorias golpe → caída**,
   indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON).
   Modo **Torneo**: clasificación y rendimiento por dupla/jugador de un torneo y, en Queen & King, gráfica de evolución de puntos y destacados.
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
@@ -52,7 +52,7 @@ voley playa/
 │   ├── court.css              court, court-zone, court-marker, heat-dot, legend,
 │   │                          court-stage + scroll-rail (carriles de scroll compartidos),
 │   │                          trajectory (flechas golpe → caída), trajectory-key,
-│   │                          court-svg (cancha SVG a escala)
+│   │                          court-svg (cancha SVG a escala), heat-grid / heat-scale / heat-map
 │   ├── tournaments.css        tournament-card, team-row, match-card, bracket, manual-set
 │   ├── kotc.css               kotc: pista Queen & King (trono, retador, cola, tabla, historial)
 │   ├── match.css              team-form, sets-tracker, match-clock, scoreboard,
@@ -91,7 +91,8 @@ voley playa/
 │   │   ├── router.js          Navegación entre vistas
 │   │   ├── line-chart.js      Gráfica SVG de líneas escalonadas (evolución de puntos)
 │   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)
-│   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), la usa la Pizarra
+│   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), compartida por Pizarra y mapa de zonas
+│   │   ├── heat-grid.js       Mapa de calor por zonas de 1 m² (celdas, <title>, toque → detalle)
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
 │   │   ├── match-actions.js   Deshacer / finalizar / anunciar (compartido Scout + Vivo)
@@ -146,7 +147,7 @@ flowchart TB
         ROUTER[router]
         FB["feedback<br/>toast · confirm · callout"]
         DOM["dom<br/>delegate · modales · carriles"]
-        SVG["trajectory · court-svg<br/>line-chart"]
+        SVG["trajectory · court-svg<br/>heat-grid · line-chart"]
         PICK[photo-picker]
     end
 
@@ -507,6 +508,14 @@ flowchart LR
 - **Análisis por set:** con 2+ sets jugados, la tarjeta superior de Stats muestra «Todo el partido | Set 1 · 21-18 | …»
   (`stats-view.renderSetPicker` + `statsEngine.summarizeSets`). Acota todas las secciones del partido; el set se
   aplica **antes** que la línea de tiempo para que el «Play» recorra sólo ese set. «Limpiar filtros» no lo quita.
+- **Mapa de calor por zonas:** tarjeta con dos mapas a escala, «🏐 Dónde se golpea» (`origen`, sólo Swipe) y «🎯 Dónde cae»
+  (`coordenadas` reales). `statsEngine.computeHeatGrid(visible, getCoord)` cuenta jugadas en celdas de 1 m sobre la cancha
+  más 2 m de zona libre (12 × 20 celdas; lo que cae más lejos va al borde) con puntos/errores y 5 niveles por intervalos
+  iguales sobre 1..máx. `ui/heat-grid.js` lo pinta sobre `ui/court-svg.js`: un tono por mapa (violeta = golpe, verde
+  azulado = caída; nunca rojo/azul, que son los equipos), tokens `--heat-origin-1…5` / `--heat-landing-1…5` con pasos
+  propios en tema oscuro y alto contraste (validados para daltonismo), celdas vacías sin pintar, leyenda «Menos ■■■■■ Más ·
+  N jugadas · máx. M por m²», `<title>` por celda y, al tocarla, el detalle («Campo de X: 2 jugadas · ✔ 2 · ✖ 0») en un
+  lector `aria-live` (en móvil no hay hover). Respeta set, línea de tiempo y filtros.
 - **Trayectorias:** tarjeta «Trayectorias (golpe → caída)» tras el mapa de calor (`stats-view.renderTrajectories`): dibuja las flechas
   de las jugadas **visibles** (respeta set, jugador, gesto y minutos) con la inicial de quien golpeó y una leyenda
   «A Ana · 2 jugadas». Sólo las tienen los rallies anotados en Swipe (`origen`); sin ellos explica dónde se registran.
@@ -576,7 +585,8 @@ flowchart LR
 ```
 
 - **Coordenadas** (`core/board.js`): unidades de pizarra, 10 = 1 m. Superficie 12 × 20 m (cancha de 8 × 16 m + 2 m de zona
-  libre) → `viewBox 0 0 120 200`, cancha de (20, 20) a (100, 180), red en y = 100, el equipo A arriba.
+  libre) → `viewBox 0 0 120 200`, cancha de (20, 20) a (100, 180), red en y = 100, el equipo A arriba. El mapa de calor
+  por zonas usa la misma rejilla (`ui/court-svg.js` dibuja la cancha para los dos).
 - **Colores:** tinta, equipo A, equipo B y rotulador (grueso y translúcido). Son tokens, así que funcionan en los 3 temas.
 - **Fichas:** A1, A2, B1, B2 y balón, en una posición de recepción de partida («🔄 Recolocar fichas»). Con un partido en
   curso llevan la inicial de cada jugador (`swipeScout.playerLabels`); si no, «A1»…
@@ -651,14 +661,14 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 79 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas,
+npm test          # 81 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe, pizarra, avatares) + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
 Además, durante el desarrollo se usan pruebas end-to-end con Chrome headless (por CDP, fuera del repo): partidos completos,
 deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro,
 migración de datos v1, backup y descargas; Swipe (gesto, propuesta, etiquetas, carriles); pizarra (dibujar, flecha, goma,
-fichas, deshacer, guardado, PNG); y **cada vista a 320, 360,
+fichas, deshacer, guardado, PNG); mapas por zonas (celdas, niveles, filtros, tema oscuro); y **cada vista a 320, 360,
 375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
 táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 
@@ -685,6 +695,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
 | Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
 | Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
+| Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 

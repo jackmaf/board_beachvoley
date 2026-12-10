@@ -155,3 +155,35 @@ test('calidad de recepción: media, positivas y side-out por calidad', () => {
     assert.equal(pro.players.B1.count, 0);
     assert.equal(pro.players.B1.average, null, 'sin muestra → null (se muestra "—")');
 });
+
+test('el mapa de calor por zonas cubre la cancha y 2 m de zona libre en celdas de 1 m', () => {
+    const grid = stats.computeHeatGrid([], (p) => p.coordenadas);
+    assert.equal(grid.cols, 12);
+    assert.equal(grid.rows, 20);
+    assert.equal(grid.cells.length, 240);
+    assert.equal(grid.max, 0);
+    assert.equal(grid.total, 0);
+});
+
+test('el mapa de calor cuenta por celda, separa puntos y errores y lleva lo lejano al borde', () => {
+    const play = (x, y, tipoAccion = 'punto') => ({ tipoAccion, coordenadas: { x, y } });
+    const grid = stats.computeHeatGrid(
+        [
+            play(0, 0),               // esquina de la cancha → celda (2, 2)
+            play(1, 1, 'error'),      // misma celda
+            play(50, 50),             // centro: x 4 m + 2 → col 6, y 8 m + 2 → fila 10
+            play(-300, 400),          // muy fuera: esquina inferior izquierda
+            { tipoAccion: 'punto' }   // sin posición: no cuenta
+        ],
+        (p) => p.coordenadas
+    );
+    const at = (col, row) => grid.cells[row * grid.cols + col];
+    assert.deepEqual(at(2, 2), { count: 2, points: 1, errors: 1, level: 5 });
+    assert.equal(at(6, 10).count, 1);
+    assert.equal(at(0, 19).count, 1);
+    assert.equal(grid.total, 4);
+    assert.equal(grid.max, 2);
+    // 1 de máximo 2 → mitad de la escala (redondeando hacia arriba)
+    assert.equal(at(6, 10).level, 3);
+    assert.equal(at(5, 5).level, 0);
+});

@@ -468,3 +468,138 @@
     stroke-linecap: round;
 }
 
+/* -------------------------------------------------------------------------
+   Bloque: heat-grid (mapa de calor por zonas de 1 m²: js/ui/heat-grid.js)
+   Escala secuencial de un tono (5 pasos): la pone el bloque heat-scale de un ancestro.
+   Las celdas vacías no se pintan; la separación de 2 px entre celdas es el trazo.
+   ------------------------------------------------------------------------- */
+.heat-grid {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 5;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+}
+
+/* Bloque: heat-scale — reparte la paleta (--heat-1…5) a un mapa y a su leyenda.
+   --origin (violeta): desde dónde se golpea · --landing (verde azulado): dónde cae. */
+.heat-scale--origin {
+    --heat-1: var(--heat-origin-1);
+    --heat-2: var(--heat-origin-2);
+    --heat-3: var(--heat-origin-3);
+    --heat-4: var(--heat-origin-4);
+    --heat-5: var(--heat-origin-5);
+}
+
+.heat-scale--landing {
+    --heat-1: var(--heat-landing-1);
+    --heat-2: var(--heat-landing-2);
+    --heat-3: var(--heat-landing-3);
+    --heat-4: var(--heat-landing-4);
+    --heat-5: var(--heat-landing-5);
+}
+
+.heat-grid__cell {
+    stroke: var(--color-surface);
+    stroke-width: 0.6;
+    cursor: pointer;
+}
+
+.heat-grid__cell--1 {
+    fill: var(--heat-1);
+}
+
+.heat-grid__cell--2 {
+    fill: var(--heat-2);
+}
+
+.heat-grid__cell--3 {
+    fill: var(--heat-3);
+}
+
+.heat-grid__cell--4 {
+    fill: var(--heat-4);
+}
+
+.heat-grid__cell--5 {
+    fill: var(--heat-5);
+}
+
+/* Celda tocada: aro con el color del texto, encima de todo */
+.heat-grid__selected {
+    fill: none;
+    stroke: var(--color-heading);
+    stroke-width: 1.2;
+    pointer-events: none;
+}
+
+/* -------------------------------------------------------------------------
+   Bloque: heat-map (tarjeta de un mapa: título, mapa, leyenda y lector)
+   ------------------------------------------------------------------------- */
+.heat-map {
+    min-width: 0;
+}
+
+.heat-map__title {
+    color: var(--color-heading);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.heat-map__frame {
+    width: 100%;
+    max-width: 240px;
+    margin-inline: auto;
+}
+
+.heat-map__empty,
+.heat-map__readout {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.heat-map__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.heat-map__ramp {
+    display: flex;
+    gap: 2px;
+}
+
+.heat-map__swatch {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 3px;
+}
+
+.heat-map__swatch--1 {
+    background: var(--heat-1);
+}
+
+.heat-map__swatch--2 {
+    background: var(--heat-2);
+}
+
+.heat-map__swatch--3 {
+    background: var(--heat-3);
+}
+
+.heat-map__swatch--4 {
+    background: var(--heat-4);
+}
+
+.heat-map__swatch--5 {
+    background: var(--heat-5);
+}

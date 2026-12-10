@@ -19,7 +19,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { ACTION, PLAYER_IDS, SKILLS, DEFAULT_SKILL, POSITIVE_RECEPTION_MIN } = VP.constants;
+    const { ACTION, PLAYER_IDS, SKILLS, DEFAULT_SKILL, POSITIVE_RECEPTION_MIN, COURT_METERS } = VP.constants;
     const { getPointWinner, getSetFirstServer, opponentOf } = VP.rules;
     const { toMatchMinute, percentToMeters } = VP.utils;
 
@@ -424,6 +424,69 @@
         };
     }
 
+    // ---------------------------------------------------------------------
+    // Mapa de calor por zonas (origen del golpe / caída del balón)
+    // ---------------------------------------------------------------------
+
+    /**
+     * Rejilla del mapa de calor: celdas de 1 m sobre la cancha (8 × 16 m) más 2 m
+     * de zona libre a cada lado → 12 × 20 celdas. Así entran los saques (detrás de
+     * la línea de fondo) y los balones que caen fuera. 5 niveles de intensidad.
+     */
+    const HEAT_GRID = Object.freeze({ cellMeters: 1, marginMeters: 2, levels: 5 });
+
+    /**
+     * @typedef {Object} HeatCell
+     * @property {number} count   Jugadas en la celda
+     * @property {number} points  De ellas, puntos (winner)
+     * @property {number} errors  De ellas, errores
+     * @property {number} level   0 (vacía) … HEAT_GRID.levels (la más usada)
+     *
+     * @typedef {Object} HeatGrid
+     * @property {number} cols
+     * @property {number} rows
+     * @property {HeatCell[]} cells  Fila a fila (fila 0 = arriba, lado del equipo A)
+     * @property {number} max        Mayor `count` de una celda
+     * @property {number} total      Jugadas contadas
+     */
+
+    /**
+     * Cuenta jugadas por celda de 1 m. Lo que cae más allá de la zona libre se
+     * suma a la celda del borde (no se pierde ninguna jugada).
+     * @param {Array} points Jugadas (ya filtradas por la vista).
+     * @param {(point:Object) => ({x:number, y:number}|null|undefined)} getCoord
+     *        Posición en % de la cancha (p. ej. `p => p.origen` o `p => p.coordenadas`).
+     * @returns {HeatGrid}
+     */
+    function computeHeatGrid(points, getCoord) {
+        const { cellMeters, marginMeters, levels } = HEAT_GRID;
+        const cols = Math.round((COURT_METERS.width + 2 * marginMeters) / cellMeters);
+        const rows = Math.round((COURT_METERS.length + 2 * marginMeters) / cellMeters);
+        const cells = Array.from({ length: cols * rows }, () => ({ count: 0, points: 0, errors: 0, level: 0 }));
+        const clamp = (n, top) => Math.min(top - 1, Math.max(0, n));
+
+        let total = 0;
+        (points || []).forEach((point) => {
+            const coord = getCoord(point);
+            if (!coord || !Number.isFinite(coord.x) || !Number.isFinite(coord.y)) return;
+            const meters = percentToMeters(coord);
+            const col = clamp(Math.floor((meters.x + marginMeters) / cellMeters), cols);
+            const row = clamp(Math.floor((meters.y + marginMeters) / cellMeters), rows);
+            const cell = cells[row * cols + col];
+            cell.count++;
+            if (point.tipoAccion === ACTION.POINT) cell.points++;
+            if (point.tipoAccion === ACTION.ERROR) cell.errors++;
+            total++;
+        });
+
+        const max = cells.reduce((top, cell) => Math.max(top, cell.count), 0);
+        // Intervalos iguales sobre 1..max: con max ≤ 5 cada cantidad tiene su propio tono
+        cells.forEach((cell) => {
+            cell.level = cell.count ? Math.max(1, Math.ceil((cell.count / max) * levels)) : 0;
+        });
+        return { cols, rows, cells, max, total };
+    }
+
     VP.statsEngine = Object.freeze({
         withServingTeam,
         computeProIndicators,
@@ -436,6 +499,8 @@
         computeAwards,
         describeAction,
         hasRealCoords,
+        HEAT_GRID,
+        computeHeatGrid,
         toLogRow,
         computePlayerProfile
     });

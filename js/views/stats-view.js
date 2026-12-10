@@ -44,6 +44,8 @@
     let el = {};
     /** Capa SVG de las trayectorias golpe → caída (js/ui/trajectory.js). */
     let trajectoryLayer = null;
+    /** Mapas de calor por zonas (ui/heat-grid.js): golpe y caída. */
+    const zoneMaps = {};
 
     // =====================================================================
     // FUENTE DE DATOS (partido en curso o historial)
@@ -268,6 +270,7 @@
         el.pro.innerHTML = empty('stats.noPro');
         el.heatmap.innerHTML = '';
         renderTrajectories([], {});
+        renderZoneHeat([], {});
         el.logBody.innerHTML = `<tr><td colspan="7" class="text-body-secondary py-3">${escapeHtml(t('stats.noLog'))}</td></tr>`;
         el.timelineValue.textContent = t('stats.wholeMatch');
     }
@@ -357,6 +360,82 @@
                     title="${escapeHtml(title)}">${p.pointNumber}</span>`;
             })
             .join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // Mapa de calor por zonas (origen del golpe / caída)
+    // ---------------------------------------------------------------------
+
+    /** Qué posición usa cada mapa: el origen sólo existe en Swipe; la caída, en todo lo anotado en cancha. */
+    const ZONE_SOURCES = {
+        origin: (p) => p.origen,
+        landing: (p) => (stats.hasRealCoords(p) ? p.coordenadas : null)
+    };
+
+    /**
+     * Nombre de la zona de una celda: campo de una dupla o zona libre.
+     * La rejilla tiene 2 m (2 celdas) de zona libre a cada lado y la red en la fila 10.
+     */
+    function zoneName(col, row, config) {
+        const { marginMeters, cellMeters } = stats.HEAT_GRID;
+        const margin = marginMeters / cellMeters;
+        const grid = zoneMaps.origin?.grid || { cols: 12, rows: 20 };
+        const inside = col >= margin && col < grid.cols - margin && row >= margin && row < grid.rows - margin;
+        if (!inside) return t('stats.zoneOut');
+        const team = row < grid.rows / 2 ? 'A' : 'B';
+        return t('stats.zoneSide', { team: config?.[`team${team}`] || t(team === 'A' ? 'common.teamA' : 'common.teamB') });
+    }
+
+    /** Leyenda: «Menos ■■■■■ Más · máx. N por m²». */
+    function zoneLegend(grid) {
+        const swatches = [1, 2, 3, 4, 5].map((level) => `<span class="heat-map__swatch heat-map__swatch--${level}"></span>`).join('');
+        return `<span>${escapeHtml(t('stats.zoneLess'))}</span><span class="heat-map__ramp" aria-hidden="true">${swatches}</span>
+            <span>${escapeHtml(t('stats.zoneMore'))}</span>
+            <span class="w-100 text-center">${escapeHtml(t('stats.zoneMax', { count: grid.total, max: grid.max }))}</span>`;
+    }
+
+    /**
+     * Pinta los dos mapas de calor por zonas con las jugadas visibles (respetan todos los filtros).
+     * @param {Array} visible
+     * @param {Object} config
+     */
+    function renderZoneHeat(visible, config) {
+        Object.entries(ZONE_SOURCES).forEach(([kind, getCoord]) => {
+            const map = zoneMaps[kind];
+            const grid = stats.computeHeatGrid(visible, getCoord);
+            map.grid = grid;
+            map.config = config;
+            map.layer.render(grid);
+            map.frame.hidden = grid.total === 0;
+            map.legend.hidden = grid.total === 0;
+            map.readout.hidden = grid.total === 0;
+            map.empty.hidden = grid.total > 0;
+            map.legend.innerHTML = grid.total ? zoneLegend(grid) : '';
+            map.readout.textContent = t('stats.zoneTap');
+            map.layer.svg.setAttribute('aria-label', `${t(kind === 'origin' ? 'stats.zoneOrigin' : 'stats.zoneLanding')} · ${t('stats.zoneMax', { count: grid.total, max: grid.max })}`);
+        });
+    }
+
+    function initZoneMaps() {
+        Object.keys(ZONE_SOURCES).forEach((kind) => {
+            const map = {
+                frame: byId(`heat-${kind}-frame`),
+                legend: byId(`heat-${kind}-legend`),
+                readout: byId(`heat-${kind}-readout`),
+                empty: byId(`heat-${kind}-empty`),
+                grid: null,
+                config: null
+            };
+            map.layer = VP.heatGrid.create({
+                describe: (cell, col, row) =>
+                    t('stats.zoneCell', { count: cell.count, zone: zoneName(col, row, map.config), points: cell.points, errors: cell.errors }),
+                onSelect: (text) => {
+                    map.readout.textContent = text;
+                }
+            });
+            map.frame.append(map.layer.svg);
+            zoneMaps[kind] = map;
+        });
     }
 
     /**
@@ -934,6 +1013,7 @@
         renderProIndicators(bySet, match.config);
         renderFame(stats.computeAwards(totalsBySet));
         renderHeatmap(visible, totalsBySet);
+        renderZoneHeat(visible, match.config);
         renderTrajectories(visible, match.config);
         renderLog(bySet, visible, totalsBySet, match.config);
     }
@@ -1037,6 +1117,7 @@
 
         trajectoryLayer = VP.trajectory.createLayer('stats');
         byId('trajectory-court').append(trajectoryLayer.svg);
+        initZoneMaps();
 
         // Selector «Partido | Torneo»
         [el.modeMatch, el.modeTournament].forEach((radio) =>

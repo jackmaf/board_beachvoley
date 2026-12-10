@@ -78,6 +78,18 @@
     --chart-series-7: #6250d6;
     --chart-series-8: #e34948;
 
+    /* --- Mapa de calor por zonas: un tono, 5 pasos (más jugadas = más oscuro). Violeta = golpe, verde azulado = caída: ni rojo ni azul, que son los equipos */
+    --heat-origin-1: #7462dc;
+    --heat-origin-2: #5c48cf;
+    --heat-origin-3: #4632b5;
+    --heat-origin-4: #33228f;
+    --heat-origin-5: #221566;
+    --heat-landing-1: #16966a;
+    --heat-landing-2: #0f7f59;
+    --heat-landing-3: #0a6848;
+    --heat-landing-4: #065238;
+    --heat-landing-5: #033c28;
+
     /* --- Sombras ---------------------------------------------------------- */
     --shadow-sm: 0 2px 5px rgba(0, 0, 0, 0.08);
     --shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
@@ -154,6 +166,18 @@
     --chart-series-7: #9085e9;
     --chart-series-8: #e66767;
 
+    /* --- Mapa de calor por zonas: un tono, 5 pasos propios del tema oscuro (más jugadas = más claro), validados sobre #22272e */
+    --heat-origin-1: #7366c4;
+    --heat-origin-2: #8b7edb;
+    --heat-origin-3: #a69aec;
+    --heat-origin-4: #c3bbf6;
+    --heat-origin-5: #e1dcfc;
+    --heat-landing-1: #1f7a5a;
+    --heat-landing-2: #26a079;
+    --heat-landing-3: #45c497;
+    --heat-landing-4: #7ddcb8;
+    --heat-landing-5: #b8eed9;
+
     --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
     --shadow-md: 0 4px 15px rgba(0, 0, 0, 0.4);
 }
@@ -192,6 +216,18 @@
 
     --color-court: #F0F0F0;
     --color-court-line: #000000;
+
+    /* --- Mapa de calor por zonas: un tono, 5 pasos con más salto entre pasos para leer bajo el sol */
+    --heat-origin-1: #7a68e0;
+    --heat-origin-2: #5c48cf;
+    --heat-origin-3: #4030b0;
+    --heat-origin-4: #2a1d85;
+    --heat-origin-5: #170d55;
+    --heat-landing-1: #169a6c;
+    --heat-landing-2: #0f7f59;
+    --heat-landing-3: #096445;
+    --heat-landing-4: #044a32;
+    --heat-landing-5: #012e1e;
 
     --shadow-sm: none;
     --shadow-md: none;

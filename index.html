@@ -857,6 +857,38 @@
                         </div>
                     </div>
 
+                    <!-- Mapa de calor por zonas de 1 m²: desde dónde se golpea y dónde cae; lo pinta stats-view.js → renderZoneHeat() -->
+                    <div class="col-12 stats__match-only">
+                        <div class="card card--glass">
+                            <div class="card-body vstack gap-3">
+                                <h2 class="section-title" data-i18n="stats.zoneTitle">Mapa de calor por zonas</h2>
+                                <p class="small text-body-secondary text-center mb-0" data-i18n="stats.zoneHint">
+                                    Cada casilla es 1 m² de arena: cuanto más oscura, más jugadas. Toca una casilla para ver el detalle. Respeta los filtros de arriba.
+                                </p>
+                                <div class="row g-3">
+                                    <div class="col-6">
+                                        <figure class="heat-map heat-scale--origin vstack gap-2 mb-0" id="heat-origin">
+                                            <figcaption class="heat-map__title" data-i18n="stats.zoneOrigin">🏐 Dónde se golpea</figcaption>
+                                            <div class="heat-map__frame" id="heat-origin-frame"></div>
+                                            <p class="heat-map__empty" id="heat-origin-empty" data-i18n="stats.zoneOriginNone" hidden>Sin golpes: se registran en la pestaña «Swipe».</p>
+                                            <div class="heat-map__legend" id="heat-origin-legend"></div>
+                                            <p class="heat-map__readout" id="heat-origin-readout" aria-live="polite"></p>
+                                        </figure>
+                                    </div>
+                                    <div class="col-6">
+                                        <figure class="heat-map heat-scale--landing vstack gap-2 mb-0" id="heat-landing">
+                                            <figcaption class="heat-map__title" data-i18n="stats.zoneLanding">🎯 Dónde cae</figcaption>
+                                            <div class="heat-map__frame" id="heat-landing-frame"></div>
+                                            <p class="heat-map__empty" id="heat-landing-empty" data-i18n="stats.zoneLandingNone" hidden>Sin jugadas con posición.</p>
+                                            <div class="heat-map__legend" id="heat-landing-legend"></div>
+                                            <p class="heat-map__readout" id="heat-landing-readout" aria-live="polite"></p>
+                                        </figure>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Trayectorias golpe → caída (partidos anotados en Swipe); las pinta stats-view.js → renderTrajectories() -->
                     <div class="col-12 stats__match-only">
                         <div class="card card--glass">
@@ -1606,6 +1638,7 @@
     <script src="js/ui/line-chart.js" defer></script>
     <script src="js/ui/trajectory.js" defer></script>
     <script src="js/ui/court-svg.js" defer></script>
+    <script src="js/ui/heat-grid.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>
