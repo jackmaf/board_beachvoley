@@ -417,8 +417,10 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
 - La hoja de confirmación sale con todo preseleccionado; se corrige con un toque (punto/error, gesto, «Fue el otro equipo») y
   **tocar al jugador registra**. Se coloca en la mitad contraria a la caída para no taparla.
 - Guarda lo mismo que el Scout clásico (Stats funciona igual) más `origen` (`registerAction({ …, origin })`).
-- **Gestos de colores:** cada gesto técnico de la hoja tiene su color (`swipe-sheet__skill--c1…c7`, según su posición en
-  `SKILLS`; con más de 7 se repiten): borde y fondo teñidos sin marcar y relleno sólido con texto blanco al elegirlo.
+- **Gestos de colores (Swipe y Scout):** cada gesto técnico tiene su color con el bloque compartido `skill-chip` de
+  `components.css` (`skill-chip--c1…c7` según su posición en `SKILLS`; `SKILL_COLOR_COUNT` en `constants.js`; con más de 7
+  se repiten). Lo usan la hoja de Swipe (`swipe-sheet__skill`) y el menú de Scout (`action-menu__skill`), cada uno con su
+  tamaño: borde y fondo teñidos sin marcar y relleno sólido con texto blanco al elegirlo.
   Los colores son `--color-skill-1…7` en `tokens.css` (sin rojo ni azul, que son los equipos), con pasos propios en tema
   oscuro: texto blanco ≥ 4,5:1 sobre el relleno y borde ≥ 3:1 sobre la superficie. Un gesto nuevo en `SKILLS` ya recibe color.
 - **Recepción (opcional), en una línea:** antes de los jugadores, «📥 Recepción de {equipo que recibe}» con los dos receptores

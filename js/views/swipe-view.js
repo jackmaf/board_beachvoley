@@ -22,7 +22,7 @@
     const { byId, qs, delegate, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
     const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
+    const { SKILLS, SKILL_COLOR_COUNT, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
     const { toast } = VP.feedback;
     const swipe = VP.swipeScout;
     const store = VP.matchStore;
@@ -79,20 +79,17 @@
     // Hoja de confirmación
     // ---------------------------------------------------------------------
 
-    /** Colores distintos de gesto que define tokens.css (--color-skill-1…7): con más gestos se repiten en orden. */
-    const SKILL_COLORS = 7;
-
     /**
      * Chips de gesto técnico (radios de Bootstrap) con el propuesto marcado.
-     * Cada gesto lleva su color (`swipe-sheet__skill--cN`, según su posición en SKILLS).
+     * Cada gesto lleva su color (`skill-chip--cN`, según su posición en SKILLS).
      */
     function renderSkills() {
         el.skills.innerHTML = SKILLS.map(
             (skill, i) => `
             <input class="btn-check" type="radio" name="swipeSkill" id="swipe-skill-${skill.key}" value="${skill.key}"
                 autocomplete="off" ${pending && skill.key === pending.actionDetail ? 'checked' : ''}>
-            <label class="btn btn-sm text-nowrap swipe-sheet__skill swipe-sheet__skill--c${(i % SKILL_COLORS) + 1}" for="swipe-skill-${skill.key}">
-                <span class="swipe-sheet__skill-emoji" aria-hidden="true">${skill.emoji}</span> ${escapeHtml(i18n.skill(skill.key))}</label>`
+            <label class="btn btn-sm text-nowrap skill-chip skill-chip--c${(i % SKILL_COLOR_COUNT) + 1} swipe-sheet__skill" for="swipe-skill-${skill.key}">
+                <span class="skill-chip__emoji" aria-hidden="true">${skill.emoji}</span> ${escapeHtml(i18n.skill(skill.key))}</label>`
         ).join('');
     }
 

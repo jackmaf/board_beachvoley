@@ -16,7 +16,7 @@
     const { byId, qs, qsa, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
     const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, DEFAULT_SKILL, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
+    const { SKILLS, SKILL_COLOR_COUNT, DEFAULT_SKILL, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
     const { toast } = VP.feedback;
     const store = VP.matchStore;
     const actions = VP.views.matchActions;
@@ -42,16 +42,18 @@
     /**
      * Genera los botones de gesto técnico a partir de VP.constants.SKILLS.
      * Son radios de Bootstrap (.btn-check + label.btn): accesibles y con
-     * aspecto de botón sin JS extra.
+     * aspecto de botón sin JS extra. Cada gesto lleva su color (`skill-chip--cN`,
+     * según su posición en SKILLS), el mismo que en la hoja de Swipe.
      */
     function renderSkillChoices() {
         // Conserva el gesto elegido si se repinta (p. ej. al cambiar de idioma)
         const selected = qs('input[name="actionDetail"]:checked', el.skillGroup)?.value || DEFAULT_SKILL;
         el.skillGroup.innerHTML = SKILLS.map(
-            (skill) => `
+            (skill, i) => `
             <input class="btn-check" type="radio" name="actionDetail" id="skill-${skill.key}" value="${skill.key}"
                 autocomplete="off" ${skill.key === selected ? 'checked' : ''}>
-            <label class="btn btn-outline-secondary action-menu__skill" for="skill-${skill.key}">${skill.emoji} ${escapeHtml(i18n.skill(skill.key))}</label>`
+            <label class="btn skill-chip skill-chip--c${(i % SKILL_COLOR_COUNT) + 1} action-menu__skill" for="skill-${skill.key}">
+                <span class="skill-chip__emoji" aria-hidden="true">${skill.emoji}</span> ${escapeHtml(i18n.skill(skill.key))}</label>`
         ).join('');
     }
 

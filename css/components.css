@@ -104,6 +104,48 @@
 }
 
 /* -------------------------------------------------------------------------
+   Bloque: skill-chip (botón de gesto técnico con su color; mix con .btn)
+   Elementos: __emoji · Modificadores: --c1 … --c7 (color del gesto, por su posición en SKILLS)
+   Lo usan la hoja de Swipe y el menú de Scout, que sólo añaden el tamaño (swipe-sheet__skill,
+   action-menu__skill). Sin marcar: borde y fondo teñidos; marcado: relleno sólido con texto
+   blanco. Las variables --bs-btn-* son las que Bootstrap usa para cada estado del botón.
+   Colores: --color-skill-1…7 de tokens.css (sin rojo ni azul, que son los equipos).
+   ------------------------------------------------------------------------- */
+.skill-chip {
+    --skill-color: var(--color-text-muted);
+    --bs-btn-font-weight: 700;
+    --bs-btn-border-width: 2px;
+    --bs-btn-border-radius: var(--radius-lg);
+    --bs-btn-color: var(--color-heading);
+    --bs-btn-bg: color-mix(in srgb, var(--skill-color) 12%, var(--color-surface));
+    --bs-btn-border-color: var(--skill-color);
+    --bs-btn-hover-color: var(--color-heading);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--skill-color) 24%, var(--color-surface));
+    --bs-btn-hover-border-color: var(--skill-color);
+    --bs-btn-active-color: #FFFFFF;
+    --bs-btn-active-bg: var(--skill-color);
+    --bs-btn-active-border-color: var(--skill-color);
+}
+
+/* El elegido sobresale: sombra del color del gesto */
+.btn-check:checked + .skill-chip {
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--skill-color) 45%, transparent);
+}
+
+.skill-chip__emoji {
+    font-size: 1.15em;
+    vertical-align: -0.05em;
+}
+
+.skill-chip--c1 { --skill-color: var(--color-skill-1); }
+.skill-chip--c2 { --skill-color: var(--color-skill-2); }
+.skill-chip--c3 { --skill-color: var(--color-skill-3); }
+.skill-chip--c4 { --skill-color: var(--color-skill-4); }
+.skill-chip--c5 { --skill-color: var(--color-skill-5); }
+.skill-chip--c6 { --skill-color: var(--color-skill-6); }
+.skill-chip--c7 { --skill-color: var(--color-skill-7); }
+
+/* -------------------------------------------------------------------------
    Bloque: app-dialog (sobre <dialog> nativo)
    No usamos el .modal de Bootstrap: requiere su JS. <dialog> ya resuelve
    foco atrapado, Escape, fondo y apilado de varios diálogos.

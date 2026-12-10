@@ -200,47 +200,14 @@
 }
 
 /*
- * Cada gesto (mix con .btn .btn-sm): tamaño normal salvo dentro de --wrap.
- * Su color (--skill-color, uno por gesto: ver --cN abajo) se ve siempre: borde y
- * fondo teñidos sin marcar; relleno sólido con texto blanco al elegirlo. Las
- * variables --bs-btn-* son las que Bootstrap usa para cada estado del botón.
+ * Tamaño de cada gesto (mix con .btn .btn-sm y .skill-chip, que pone el color): normal
+ * salvo dentro de --wrap. Los colores están en components.css (skill-chip).
  */
 .swipe-sheet__skill {
-    --skill-color: var(--color-text-muted);
     --bs-btn-padding-y: var(--skill-pad-y, 0.25rem);
     --bs-btn-font-size: var(--skill-font, 0.875rem);
-    --bs-btn-font-weight: 700;
-    --bs-btn-border-width: 2px;
-    --bs-btn-border-radius: var(--radius-lg);
-    --bs-btn-color: var(--color-heading);
-    --bs-btn-bg: color-mix(in srgb, var(--skill-color) 12%, var(--color-surface));
-    --bs-btn-border-color: var(--skill-color);
-    --bs-btn-hover-color: var(--color-heading);
-    --bs-btn-hover-bg: color-mix(in srgb, var(--skill-color) 24%, var(--color-surface));
-    --bs-btn-hover-border-color: var(--skill-color);
-    --bs-btn-active-color: #FFFFFF;
-    --bs-btn-active-bg: var(--skill-color);
-    --bs-btn-active-border-color: var(--skill-color);
     flex: var(--skill-grow, 0) 1 auto;
 }
-
-/* El elegido sobresale: sombra del color del gesto y emoji algo mayor */
-.btn-check:checked + .swipe-sheet__skill {
-    box-shadow: 0 3px 10px color-mix(in srgb, var(--skill-color) 45%, transparent);
-}
-
-.swipe-sheet__skill-emoji {
-    font-size: 1.15em;
-    vertical-align: -0.05em;
-}
-
-.swipe-sheet__skill--c1 { --skill-color: var(--color-skill-1); }
-.swipe-sheet__skill--c2 { --skill-color: var(--color-skill-2); }
-.swipe-sheet__skill--c3 { --skill-color: var(--color-skill-3); }
-.swipe-sheet__skill--c4 { --skill-color: var(--color-skill-4); }
-.swipe-sheet__skill--c5 { --skill-color: var(--color-skill-5); }
-.swipe-sheet__skill--c6 { --skill-color: var(--color-skill-6); }
-.swipe-sheet__skill--c7 { --skill-color: var(--color-skill-7); }
 
 .swipe-sheet__title {
     margin: 0;

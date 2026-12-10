@@ -96,6 +96,12 @@
         { key: 'Dedos', emoji: '👐', award: 'Armador Fino' }
     ]);
 
+    /**
+     * Colores distintos de gesto que define tokens.css (`--color-skill-1…7`): cada gesto usa el de su posición
+     * en SKILLS (`skill-chip--cN`); con más gestos que colores se repiten en orden.
+     */
+    const SKILL_COLOR_COUNT = 7;
+
     /** Gesto que se asume cuando un registro antiguo no trae `actionDetail`. */
     const DEFAULT_SKILL = 'Ataque';
 
@@ -221,6 +227,7 @@
         ACTION,
         SKILLS,
         DEFAULT_SKILL,
+        SKILL_COLOR_COUNT,
         RECEPTION_GRADES,
         POSITIVE_RECEPTION_MIN,
         TOURNAMENT_FORMAT,
