@@ -555,6 +555,17 @@
                         <div class="swipe-sheet__skills d-flex gap-2" id="swipe-skills" role="radiogroup"
                             aria-label="Gesto técnico" data-i18n-attr="aria-label:common.skill"></div>
 
+                        <!-- Recepción (opcional) en una sola línea: un toque = quién recibió + calidad 0-3.
+                             Se oculta en un error de saque, porque entonces nadie recibió. -->
+                        <div class="reception swipe-reception" id="swipe-reception">
+                            <p class="swipe-reception__title">
+                                📥 <span data-i18n="scout.receptionOf">Recepción de</span>
+                                <strong id="swipe-reception-team">Eq. B</strong>
+                                <span class="reception__optional" data-i18n="common.optional">(opcional)</span>
+                            </p>
+                            <div class="swipe-reception__list" id="swipe-reception-rows"></div>
+                        </div>
+
                         <h3 class="swipe-sheet__title" id="swipe-sheet-title"></h3>
                         <div class="row g-2" id="swipe-players"></div>
 

@@ -412,7 +412,10 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
 - La hoja de confirmación sale con todo preseleccionado; se corrige con un toque (punto/error, gesto, «Fue el otro equipo») y
   **tocar al jugador registra**. Se coloca en la mitad contraria a la caída para no taparla.
 - Guarda lo mismo que el Scout clásico (Stats funciona igual) más `origen` (`registerAction({ …, origin })`).
-  No pide calidad de recepción.
+- **Recepción (opcional), en una línea:** antes de los jugadores, «📥 Recepción de {equipo que recibe}» con los dos receptores
+  y `3·2·1·0` cada uno (`.reception` + `swipe-reception`, botones `reception__grade--sm`). Un toque guarda
+  `reception: { playerId, grade }` (igual que el Scout clásico) y otro toque lo quita. Se oculta con «Saque + Error»
+  (nadie recibió); un ace sí la muestra (recepción 0). Si no caben los dos receptores, cada uno baja a su línea.
 - La cancha se dimensiona con el alto de pantalla (`.court--fit`) para que quepa entera sin scroll; el gesto usa
   Pointer Events con `touch-action: none`, así que la página no se desplaza si se empieza el arrastre sobre la cancha.
 - **Carriles de scroll:** a izquierda y derecha de la cancha (`.scroll-rail`, `touch-action: pan-y`) se arrastra con el dedo

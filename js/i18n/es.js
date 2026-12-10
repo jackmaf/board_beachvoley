@@ -692,7 +692,7 @@ Datos del partido (JSON):
             acesHint: 'Saques que terminaron directamente en punto',
             serveErrors: 'Errores de saque',
             serveErrorsHint: 'Saques fallados (regalan el punto al rival)',
-            receptionTip: '💡 Para ver la calidad de recepción, marca <strong>3 · 2 · 1 · 0</strong> sobre el receptor en el menú de Scout al registrar cada punto.',
+            receptionTip: '💡 Para ver la calidad de recepción, marca <strong>3 · 2 · 1 · 0</strong> sobre el receptor en el menú de Scout o en la hoja de Swipe al registrar cada punto.',
             byGradeTitle: 'Side-out según la calidad de recepción',
             reception: 'Recepción',
             receiversTitle: 'Receptores',

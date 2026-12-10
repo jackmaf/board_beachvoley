@@ -12,7 +12,8 @@
  *      Si algo no cuadra, se corrige con un toque (punto/error, gesto, equipo).
  *
  * Guarda lo mismo que el Scout clásico (así las estadísticas funcionan igual)
- * y además `origen`: desde dónde se golpeó.
+ * y además `origen`: desde dónde se golpeó. La recepción es opcional y cabe en
+ * una línea de la hoja: un toque en «3 · 2 · 1 · 0» junto al receptor.
  */
 (function (root) {
     'use strict';
@@ -21,7 +22,7 @@
     const { byId, qs, delegate, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
     const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, MAX_TIMEOUTS_PER_SET } = VP.constants;
+    const { SKILLS, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
     const { toast } = VP.feedback;
     const swipe = VP.swipeScout;
     const store = VP.matchStore;
@@ -45,7 +46,7 @@
     let layer = null;
     /** Gesto en curso: { pointerId, start, end } mientras el dedo está apoyado. */
     let drag = null;
-    /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail }. */
+    /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail, reception }. */
     let pending = null;
 
     // ---------------------------------------------------------------------
@@ -106,6 +107,43 @@
             .join('');
     }
 
+    /**
+     * Un error de saque acaba el rally sin que nadie reciba: ahí la fila de
+     * recepción sobra. Un ace sí la muestra (es una recepción de 0).
+     */
+    const hasReception = () => !(pending.actionDetail === 'Saque' && pending.actionType === 'error');
+
+    /**
+     * Recepción en una sola línea: los dos jugadores del equipo que RECIBE (el
+     * contrario al que saca) con 3·2·1·0 cada uno. Un toque guarda quién recibió
+     * y con qué calidad; tocar el mismo botón lo quita. Mismos datos que el Scout clásico.
+     */
+    function renderReception() {
+        el.reception.hidden = !hasReception();
+        if (el.reception.hidden) return;
+        const { config } = store.getState();
+        const receivingTeam = VP.rules.opponentOf(store.getServingTeam());
+        el.receptionTeam.textContent = store.getTeamName(receivingTeam);
+        el.receptionRows.innerHTML = [1, 2]
+            .map((n) => {
+                const playerId = `${receivingTeam}${n}`;
+                const name = config[`p${playerId}`] || playerId;
+                const buttons = RECEPTION_GRADES.map((g) => {
+                    const isActive = pending.reception?.playerId === playerId && pending.reception.grade === g.grade;
+                    return `<button type="button" class="reception__grade reception__grade--sm reception__grade--g${g.grade} ${isActive ? 'reception__grade--active' : ''}"
+                        data-player="${playerId}" data-grade="${g.grade}" aria-pressed="${isActive}"
+                        title="${escapeHtml(`${g.grade} · ${t(`reception.grade${g.grade}`)}: ${t(`reception.hint${g.grade}`)}`)}">${g.grade}</button>`;
+                }).join('');
+                return `
+                <div class="swipe-reception__row reception__row reception__row--${receivingTeam.toLowerCase()}" role="group"
+                    aria-label="${escapeHtml(t('scout.receptionQuality', { name }))}">
+                    <span class="reception__player text-truncate">${escapeHtml(name)}</span>
+                    ${buttons}
+                </div>`;
+            })
+            .join('');
+    }
+
     /** Explica por qué se propuso punto o error («Cayó fuera · 9,4 m»). */
     function renderReason() {
         const meters = pending.suggestion.meters.toLocaleString(i18n.getLocale(), { maximumFractionDigits: 1 });
@@ -117,6 +155,7 @@
         qs(`input[name="swipeResult"][value="${pending.actionType}"]`, el.sheet).checked = true;
         renderReason();
         renderSkills();
+        renderReception();
         renderPlayers();
     }
 
@@ -127,7 +166,8 @@
             suggestion,
             team: suggestion.team,
             actionType: suggestion.actionType,
-            actionDetail: suggestion.actionDetail
+            actionDetail: suggestion.actionDetail,
+            reception: null
         };
         renderSheet();
         // La hoja va a la mitad contraria a la caída: así se sigue viendo dónde cayó
@@ -153,7 +193,8 @@
             actionType: pending.actionType,
             actionDetail: pending.actionDetail,
             coords: pending.end,
-            origin: pending.start
+            origin: pending.start,
+            reception: hasReception() ? pending.reception : null
         });
         closeSheet();
         actions.announceOutcome(outcome);
@@ -271,6 +312,9 @@
             reason: byId('swipe-reason'),
             skills: byId('swipe-skills'),
             players: byId('swipe-players'),
+            reception: byId('swipe-reception'),
+            receptionTeam: byId('swipe-reception-team'),
+            receptionRows: byId('swipe-reception-rows'),
             nameA: byId('swipe-name-a'),
             nameB: byId('swipe-name-b'),
             logoA: byId('swipe-logo-a'),
@@ -303,6 +347,14 @@
             if (!pending) return;
             if (event.target.name === 'swipeResult') pending.actionType = event.target.value;
             if (event.target.name === 'swipeSkill') pending.actionDetail = event.target.value;
+            renderReception(); // con «Saque + Error» la fila desaparece
+        });
+        delegate(el.receptionRows, 'click', '.reception__grade', (_event, button) => {
+            if (!pending) return;
+            const choice = { playerId: button.dataset.player, grade: Number(button.dataset.grade) };
+            const isSame = pending.reception?.playerId === choice.playerId && pending.reception.grade === choice.grade;
+            pending.reception = isSame ? null : choice;
+            renderReception();
         });
         delegate(el.players, 'click', '[data-player]', (_event, button) => commit(button.dataset.player));
         byId('swipe-switch-team').addEventListener('click', () => {

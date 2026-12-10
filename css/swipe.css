@@ -180,6 +180,38 @@
     text-align: center;
 }
 
+/* -------------------------------------------------------------------------
+   Bloque: swipe-reception (mix con .reception)
+   Los dos receptores en una sola línea (nombre + 3·2·1·0 cada uno); si no
+   caben, cada receptor baja a su propia línea en vez de desbordar.
+   ------------------------------------------------------------------------- */
+.swipe-reception {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2);
+}
+
+.swipe-reception__title {
+    margin: 0;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.swipe-reception__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+}
+
+.swipe-reception__row {
+    display: flex;
+    flex: 1 1 11.5rem;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
 /* Jugadores en fila (foto + nombre): la hoja ocupa menos cancha */
 .swipe-sheet__player {
     flex-direction: row;

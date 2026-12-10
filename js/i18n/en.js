@@ -685,7 +685,7 @@ Match data (JSON):
             acesHint: 'Serves that ended directly in a point',
             serveErrors: 'Service errors',
             serveErrorsHint: 'Missed serves (they give the point away)',
-            receptionTip: '💡 To see reception quality, tap <strong>3 · 2 · 1 · 0</strong> on the receiver in the Scout menu when recording each point.',
+            receptionTip: '💡 To see reception quality, tap <strong>3 · 2 · 1 · 0</strong> on the receiver in the Scout menu or the Swipe sheet when recording each point.',
             byGradeTitle: 'Side-out by reception quality',
             reception: 'Reception',
             receiversTitle: 'Receivers',
