@@ -166,8 +166,14 @@
     --bs-btn-font-weight: 700;
 }
 
-/* Gestos en una sola fila deslizable: la hoja no crece */
+/*
+ * Gestos en una sola fila deslizable: la hoja no crece.
+ * flex-shrink: 0 es imprescindible: con overflow-x la fila tiene min-height 0 y, cuando
+ * el contenido de la hoja no cabe (p. ej. con la fila de recepción), se encogía hasta
+ * desaparecer en vez de dejar que la hoja hiciera scroll.
+ */
 .swipe-sheet__skills {
+    flex-shrink: 0;
     padding-bottom: var(--space-1);
     overflow-x: auto;
     scrollbar-width: thin;
@@ -186,6 +192,7 @@
    caben, cada receptor baja a su propia línea en vez de desbordar.
    ------------------------------------------------------------------------- */
 .swipe-reception {
+    flex-shrink: 0; /* Igual que los gestos: la hoja hace scroll antes que aplastarla */
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
