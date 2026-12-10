@@ -78,6 +78,17 @@
     --chart-series-7: #6250d6;
     --chart-series-8: #e34948;
 
+    /* --- Gestos técnicos (botones de la hoja de Swipe): un color por gesto, en el orden de SKILLS.
+       Ni rojo ni azul (son los equipos). Con ellos se usa texto blanco sobre el relleno (≥ 4,5:1);
+       el tema oscuro tiene sus propios pasos, con borde ≥ 3:1 sobre #22272e. */
+    --color-skill-1: #B8500A;
+    --color-skill-2: #0B7F8C;
+    --color-skill-3: #7A47D1;
+    --color-skill-4: #277E38;
+    --color-skill-5: #C2318F;
+    --color-skill-6: #8F6400;
+    --color-skill-7: #8A5A3C;
+
     /* --- Mapa de calor por zonas: un tono, 5 pasos (más jugadas = más oscuro). Violeta = golpe, verde azulado = caída: ni rojo ni azul, que son los equipos */
     --heat-origin-1: #7462dc;
     --heat-origin-2: #5c48cf;
@@ -170,6 +181,14 @@
     --chart-series-6: #0ca30c;
     --chart-series-7: #9085e9;
     --chart-series-8: #e66767;
+
+    --color-skill-1: #C2570C;
+    --color-skill-2: #0B808E;
+    --color-skill-3: #8456DB;
+    --color-skill-4: #288539;
+    --color-skill-5: #CC3A98;
+    --color-skill-6: #9C6D00;
+    --color-skill-7: #98644A;
 
     /* --- Mapa de calor por zonas: un tono, 5 pasos propios del tema oscuro (más jugadas = más claro), validados sobre #22272e */
     --heat-origin-1: #7366c4;
