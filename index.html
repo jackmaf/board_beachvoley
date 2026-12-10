@@ -338,7 +338,13 @@
                     </div>
                 </div>
 
-                <p id="scout-set-label" class="scout__set-label">Set 1</p>
+                <div class="d-flex align-items-center justify-content-center gap-2">
+                    <p id="scout-set-label" class="scout__set-label mb-0">Set 1</p>
+                    <!-- Modo «cancha grande» (js/ui/court-focus.js) -->
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="scout-focus"
+                        aria-pressed="false" title="Agrandar la cancha a pantalla completa"
+                        data-i18n-attr="title:focus.enterHint">⛶ <span data-i18n="focus.enter">Cancha grande</span></button>
+                </div>
 
                 <div class="court-area">
                     <div class="court-stage">
@@ -496,6 +502,10 @@
                     <time class="swipe-scout__meta swipe-scout__clock" id="swipe-stopwatch">00:00</time>
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-timer"
                         aria-label="Iniciar o pausar el cronómetro" data-i18n-attr="aria-label:swipe.timer">⏯️</button>
+                    <!-- Modo «cancha grande» (js/ui/court-focus.js) -->
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-focus" aria-pressed="false"
+                        title="Agrandar la cancha a pantalla completa" aria-label="Cancha grande"
+                        data-i18n-attr="title:focus.enterHint;aria-label:focus.enter">⛶</button>
                 </div>
 
                 <div class="court-area swipe-scout__court-area">
@@ -532,7 +542,7 @@
                             <span class="scroll-rail__grip" aria-hidden="true"></span>
                         </div>
                     </div>
-                    <p class="swipe-scout__hint" id="swipe-hint" data-i18n="swipe.hint">👆 Desliza desde donde se golpeó hasta donde cayó el balón</p>
+                    <p class="swipe-scout__hint" id="swipe-hint" data-i18n="swipe.hint" data-focus-hide>👆 Desliza desde donde se golpeó hasta donde cayó el balón</p>
 
                     <!-- Confirmación: todo viene propuesto; un toque en el jugador registra -->
                     <div class="swipe-sheet vstack gap-2" id="swipe-sheet" role="dialog"
@@ -1353,6 +1363,27 @@
         Selector de foto de un jugador o dupla. photo-picker.js lo clona delante de cada
         input de nombre. `accept="image/*"` en el móvil ofrece galería o cámara.
     -->
+    <!-- Barra del modo «cancha grande» (Scout y Swipe): la pone js/ui/court-focus.js al principio de .court-area -->
+    <template id="tpl-focus-bar">
+        <div class="focus-bar" hidden>
+            <button type="button" class="btn btn-warning btn-sm focus-bar__btn" data-focus="undo" title="Deshacer"
+                aria-label="Deshacer" data-i18n-attr="title:swipe.undo;aria-label:swipe.undo">↩️</button>
+            <div class="focus-bar__score">
+                <span class="focus-bar__name text-truncate" data-focus="name-a">Equipo A</span>
+                <span class="focus-bar__serve focus-bar__serve--off" data-focus="serve-a" title="Tiene el saque"
+                    data-i18n-attr="title:common.hasServe" aria-hidden="true">🏐</span>
+                <output class="focus-bar__points focus-bar__points--a" data-focus="score-a" aria-live="polite">0</output>
+                <span class="focus-bar__divider" aria-hidden="true">-</span>
+                <output class="focus-bar__points focus-bar__points--b" data-focus="score-b" aria-live="polite">0</output>
+                <span class="focus-bar__serve focus-bar__serve--off" data-focus="serve-b" title="Tiene el saque"
+                    data-i18n-attr="title:common.hasServe" aria-hidden="true">🏐</span>
+                <span class="focus-bar__name focus-bar__name--b text-truncate" data-focus="name-b">Equipo B</span>
+            </div>
+            <button type="button" class="btn btn-light btn-sm focus-bar__btn" data-focus="exit" title="Salir de la cancha grande"
+                aria-label="Salir de la cancha grande" data-i18n-attr="title:focus.exit;aria-label:focus.exit">✕</button>
+        </div>
+    </template>
+
     <!-- Botón 🎲 que config-view pone detrás de cada input de nombre (nombre al azar) -->
     <template id="tpl-random-name">
         <button type="button" class="btn btn-outline-secondary random-name" title="Nombre al azar"
@@ -1762,6 +1793,7 @@
     <script src="js/ui/trajectory.js" defer></script>
     <script src="js/ui/court-svg.js" defer></script>
     <script src="js/ui/heat-grid.js" defer></script>
+    <script src="js/ui/court-focus.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>

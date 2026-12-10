@@ -16,6 +16,8 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Scout por gesto («Swipe»)**: se desliza desde donde se golpeó hasta donde cayó; la app propone equipo, punto/error y
   gesto, y un toque en el jugador registra. Cada flecha lleva la inicial de quien golpeó.
 - **Carriles de scroll** a los lados de la cancha en Scout, Swipe y Pizarra: la página se desplaza sin tocar la cancha.
+- **Cancha grande (⛶)** en Scout y Swipe: la cancha pasa a pantalla completa para acertar mejor dónde cayó el balón, con una
+  barra mínima con los dos marcadores, quién saca, Deshacer y Salir.
 - **Marcador Vivo**: marcador grande tipo TV, con atajos de teclado.
 - **Estadísticas**: partido en curso o cualquiera del historial, **análisis por set**, filtros, línea de tiempo animada,
   heatmap de puntos, **mapa de calor por zonas de 1 m² (desde dónde se golpea / dónde cae)**, **trayectorias golpe → caída**,
@@ -61,6 +63,7 @@ voley playa/
 │   │                          bloques propios: app-dialog, avatar, kpi, zone-bar, toast-stack…
 │   ├── court.css              court, court-zone, court-marker, heat-dot, legend,
 │   │                          court-stage + scroll-rail (carriles de scroll compartidos),
+│   │                          court-area--focus + focus-bar (modo «cancha grande»),
 │   │                          trajectory (flechas golpe → caída), trajectory-key,
 │   │                          court-svg (cancha SVG a escala), heat-grid / heat-scale / heat-map
 │   ├── tournaments.css        tournament-card, team-row, match-card, bracket, manual-set
@@ -105,6 +108,7 @@ voley playa/
 │   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)
 │   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), compartida por Pizarra y mapa de zonas
 │   │   ├── heat-grid.js       Mapa de calor por zonas de 1 m² (celdas, <title>, toque → detalle)
+│   │   ├── court-focus.js     Modo «cancha grande» de Scout y Swipe (pantalla completa + marcador mínimo)
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
 │   │   ├── match-actions.js   Deshacer / finalizar / anunciar (compartido Scout + Vivo)
@@ -427,6 +431,14 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
   `VP.dom.initScrollRails()` (cualquier `[data-scroll="±1"]`).
 - **Botonera en móvil:** por debajo de 420 px Deshacer y Finalizar se quedan en icono (el nombre sigue en `aria-label`/`title`),
   para que la fila no desborde ni ensanche la barra inferior fija.
+- **Cancha grande (⛶, también en Scout):** `ui/court-focus.js` convierte `.court-area` (con su menú u hoja dentro) en una capa
+  fija sobre cabecera y barra inferior (`court-area--focus`, z-index 2000, `touch-action: none`) y pide `requestFullscreen()`
+  donde existe. Cada pieza lleva su modificador: `court-stage--fill`, `court-zone--fill` (`container-type: size`) y
+  `court--fill` (`width: min(100cqw, 50cqh)`); en Swipe quita además `.court--fit` mientras dura. Oculta los carriles y lo
+  marcado con `data-focus-hide`. Arriba, `.focus-bar` (de `#tpl-focus-bar`): ↩️ Deshacer, marcador «A 12 - 9 B» con 🏐 en
+  quien saca y ✕. El 🏐 se apaga con `focus-bar__serve--off` (`visibility`), no con `hidden`: así no se descoloca la rejilla.
+  Se sale con ✕, Esc (si no hay menú u hoja abiertos encima), al salir de la pantalla completa o al volver a la vista. En
+  375 × 740 la cancha pasa de 183 × 366 a 295 × 590 px en Scout y de 150 × 300 a 291 × 583 px en Swipe.
 - **Quién hizo cada flecha:** cada trayectoria parte de un círculo con la inicial del jugador (`swipeScout.playerLabels`: «Ana» → «A»;
   si dos comparten inicial, todas pasan a 2 letras; con nombres idénticos se usa «A1»). Se dibujan las 6 últimas del set,
   atenuadas según su antigüedad (discontinuas = error). El dibujo es de `ui/trajectory.js`, compartido con Stats.
@@ -801,6 +813,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
 | Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
+| Poner «cancha grande» en otra vista con cancha | `VP.courtFocus.create({ area, zone, court, toggle, onUndo })` (la barra sale de `#tpl-focus-bar`) y llamar a `update({ nameA, nameB, scoreA, scoreB, serving, canUndo })` en su `render()`; lo que deba ocultarse en ese modo lleva `data-focus-hide` |
 | Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
 | Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |
 | Cambiar los tamaños «A A A» de la Pizarra | `SIZES` en `js/core/board.js` (+ test) y sus modificadores `board--size-*` en `board.css` |

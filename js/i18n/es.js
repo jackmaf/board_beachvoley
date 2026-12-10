@@ -483,6 +483,11 @@ Datos del partido (JSON):
             timeout: 'Tiempo muerto',
             finish: 'Finalizar'
         },
+        focus: {
+            enter: 'Cancha grande',
+            enterHint: 'Agrandar la cancha a pantalla completa para anotar más fácil',
+            exit: 'Salir de la cancha grande'
+        },
         board: {
             open: 'Pizarra',
             title: 'Pizarra táctica',

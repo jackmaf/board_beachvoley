@@ -24,6 +24,8 @@
     const { t } = i18n;
 
     let el = {};
+    /** Modo «cancha grande» (js/ui/court-focus.js). */
+    let focus = null;
 
     /** Posición (en %) del toque pendiente de asignar a un jugador. */
     let pendingCoords = null;
@@ -180,6 +182,15 @@
         el.endMatch.classList.toggle('btn--pulse', matchOver);
         el.undo.disabled = state.points.length === 0;
 
+        focus.update({
+            nameA: config.teamA,
+            nameB: config.teamB,
+            scoreA: set.scoreA,
+            scoreB: set.scoreB,
+            serving: matchOver ? null : serving,
+            canUndo: state.points.length > 0
+        });
+
         renderSetBoxes();
         renderStopwatch();
     }
@@ -295,6 +306,14 @@
             endMatch: byId('btn-end-match')
         };
 
+        focus = VP.courtFocus.create({
+            area: el.freeZone.closest('.court-area'),
+            zone: el.freeZone,
+            court: el.court,
+            toggle: byId('scout-focus'),
+            onUndo: actions.confirmAndUndo
+        });
+
         renderSkillChoices();
         renderRealClock();
         setInterval(renderRealClock, 1000);
@@ -327,7 +346,12 @@
             if (!el.menu.hidden) renderReceptionChoices();
             render();
         });
-        VP.router.register('vista-registro', { onEnter: render });
+        VP.router.register('vista-registro', {
+            onEnter: () => {
+                focus.setActive(false); // la «cancha grande» no se queda abierta al volver a la vista
+                render();
+            }
+        });
     }
 
     VP.views = VP.views || {};

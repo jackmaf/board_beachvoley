@@ -16,6 +16,102 @@
     max-width: 500px;
 }
 
+/*
+ * Modo «cancha grande» (Scout y Swipe, js/ui/court-focus.js): la zona de la cancha
+ * pasa a ser una capa fija sobre cabecera y barra inferior (z-index 2000; avisos y
+ * diálogos siguen encima porque van en la top layer). Arriba, la barra .focus-bar.
+ * touch-action: none → arrastrar fuera de la cancha no desplaza la página de detrás
+ * (el menú y la hoja tienen su propio scroll).
+ */
+.court-area--focus {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: none;
+    height: 100dvh;
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: linear-gradient(135deg, var(--color-bg-start), var(--color-bg-end));
+    touch-action: none;
+}
+
+/* -------------------------------------------------------------------------
+   Bloque: focus-bar (marcador mínimo del modo «cancha grande»)
+   Elementos: __btn __score __name (--b) __serve __points (--a / --b, --bump) __divider
+   ------------------------------------------------------------------------- */
+.focus-bar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.focus-bar__btn {
+    flex: 0 0 auto;
+}
+
+.focus-bar__score {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-strong);
+    color: var(--color-on-strong);
+    box-shadow: var(--shadow-md);
+}
+
+.focus-bar__name {
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.focus-bar__name--b {
+    text-align: right;
+}
+
+.focus-bar__serve {
+    font-size: 0.8rem;
+}
+
+/* Quien no saca: invisible pero ocupando su columna (con `hidden` el grid corre todo una posición) */
+.focus-bar__serve--off {
+    visibility: hidden;
+}
+
+.focus-bar__points {
+    min-width: 1.4em;
+    font-size: 1.4rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+    text-align: center;
+}
+
+/* Subrayado del color del equipo (los números siguen en el color de alto contraste) */
+.focus-bar__points--a {
+    border-bottom: 3px solid var(--color-team-a);
+}
+
+.focus-bar__points--b {
+    border-bottom: 3px solid var(--color-team-b);
+}
+
+.focus-bar__points--bump {
+    animation: bump 0.4s var(--ease-bounce);
+}
+
+.focus-bar__divider {
+    opacity: 0.6;
+}
+
 /* -------------------------------------------------------------------------
    Bloque: court-zone (zona libre alrededor de la cancha)
    Permite marcar balones que caen FUERA de las líneas.
@@ -37,6 +133,12 @@
 
 .court-zone--static {
     cursor: default;
+}
+
+/* «Cancha grande»: la zona tiene tamaño propio y la cancha se mide contra ella (.court--fill) */
+.court-zone--fill {
+    align-items: center;
+    container-type: size;
 }
 
 @media (max-width: 599px) {
@@ -61,6 +163,12 @@
     align-items: stretch;
     gap: var(--space-2);
     width: 100%;
+}
+
+/* En pantalla completa (Pizarra, «cancha grande») la fila ocupa todo el alto que queda */
+.court-stage--fill {
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 /* La zona de la cancha ocupa el hueco entre carriles y puede encogerse en móviles */
@@ -138,6 +246,13 @@
 
 .court--mini {
     max-width: 180px;
+}
+
+/* «Cancha grande»: lo más grande que quepa en su .court-zone--fill con la proporción 1:2 */
+.court--fill {
+    width: min(100cqw, 50cqh);
+    max-width: none;
+    min-width: 0;
 }
 
 .court--tiny {

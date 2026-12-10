@@ -476,6 +476,11 @@ Match data (JSON):
             timeout: 'Timeout',
             finish: 'Finish'
         },
+        focus: {
+            enter: 'Big court',
+            enterHint: 'Enlarge the court to full screen to record more easily',
+            exit: 'Leave the big court'
+        },
         board: {
             open: 'Board',
             title: 'Tactics board',

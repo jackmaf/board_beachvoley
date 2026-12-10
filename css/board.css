@@ -174,11 +174,7 @@
     background: linear-gradient(135deg, var(--color-bg-start), var(--color-bg-end));
 }
 
-/* La fila de la cancha ocupa todo el alto que dejan herramientas y acciones */
-.court-stage--fill {
-    flex: 1 1 auto;
-    min-height: 0;
-}
+/* La fila de la cancha (court-stage--fill, en court.css) ocupa todo el alto que dejan herramientas y acciones */
 
 /* Contenedor con tamaño propio: la cancha se mide contra él (unidades cq*) */
 .board__zone--fill {

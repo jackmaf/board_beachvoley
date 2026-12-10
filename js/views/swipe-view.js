@@ -48,6 +48,8 @@
     let drag = null;
     /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail, reception }. */
     let pending = null;
+    /** Modo «cancha grande» (js/ui/court-focus.js). */
+    let focus = null;
 
     // ---------------------------------------------------------------------
     // Coordenadas y dibujo
@@ -180,7 +182,8 @@
     function closeSheet() {
         pending = null;
         el.sheet.hidden = true;
-        el.hint.hidden = false;
+        // En «cancha grande» el aviso sigue oculto: si apareciera, la cancha cambiaría de tamaño
+        el.hint.hidden = Boolean(focus?.isActive());
         layer.clearLive();
     }
 
@@ -285,6 +288,14 @@
         el.timeoutB.disabled = matchOver || set.timeoutsB >= MAX_TIMEOUTS_PER_SET;
         el.undo.disabled = state.points.length === 0;
         el.finish.classList.toggle('btn--pulse', matchOver);
+        focus.update({
+            nameA: config.teamA,
+            nameB: config.teamB,
+            scoreA: set.scoreA,
+            scoreB: set.scoreB,
+            serving: matchOver ? null : serving,
+            canUndo: state.points.length > 0
+        });
 
         drawHistory();
         renderStopwatch();
@@ -336,6 +347,13 @@
 
         layer = VP.trajectory.createLayer('swipe');
         el.court.append(layer.svg);
+        focus = VP.courtFocus.create({
+            area: el.zone.closest('.court-area'),
+            zone: el.zone,
+            court: el.court,
+            toggle: byId('swipe-focus'),
+            onUndo: actions.confirmAndUndo
+        });
 
         el.zone.addEventListener('pointerdown', handlePointerDown);
         el.zone.addEventListener('pointermove', handlePointerMove);
@@ -377,6 +395,7 @@
         i18n.onChange(render);
         VP.router.register(VIEW_ID, {
             onEnter: () => {
+                focus.setActive(false); // la «cancha grande» no se queda abierta al volver a la vista
                 closeSheet();
                 render();
             }
