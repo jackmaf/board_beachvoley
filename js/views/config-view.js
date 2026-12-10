@@ -2,13 +2,13 @@
  * @file config-view.js
  * @description Vista "Config": formulario del partido (equipos, jugadores,
  * sus fotos y reglas), tema visual, copia de seguridad, recomendaciones con IA
- * (Gemini) y borrado total de datos.
+ * (Gemini, Claude, ChatGPT, DeepSeek o Grok) y borrado total de datos.
  */
 (function (root) {
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { byId, qsa } = VP.dom;
+    const { byId, qs, qsa } = VP.dom;
     const { toInt, escapeHtml } = VP.utils;
     const { toast, confirm } = VP.feedback;
     const store = VP.matchStore;
@@ -244,7 +244,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // Recomendaciones con IA (Gemini)
+    // Recomendaciones con IA (Gemini, Claude, ChatGPT, DeepSeek, Grok)
     // ---------------------------------------------------------------------
 
     /** Partido elegido en el selector de IA ('current' o índice del historial). */
@@ -284,6 +284,7 @@
         if (options.some((o) => o.value === previous)) matchSelect.value = previous;
         matchSelect.disabled = !options.length;
         renderAiTeams();
+        renderAiAssistant();
     }
 
     /** Opciones «Analizar para» con los nombres de las duplas del partido elegido. */
@@ -296,17 +297,31 @@
             : '';
         teamSelect.value = previous;
         teamSelect.disabled = !match;
-        byId('btn-ai-gemini').disabled = !match;
+        byId('btn-ai-open').disabled = !match;
     }
 
-    /** Arma el prompt con el resumen del partido y abre Gemini. */
+    /** Selector de asistente (con el guardado) y textos del botón y de la nota que dependen de él. */
+    function renderAiAssistant() {
+        const select = byId('select-ai-assistant');
+        if (!select.options.length) {
+            select.innerHTML = VP.constants.AI_ASSISTANTS.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
+            select.value = VP.aiCoach.getAssistant(VP.storage.getAiAssistant()).id;
+        }
+        const assistant = VP.aiCoach.getAssistant(select.value);
+        byId('btn-ai-open').textContent = t('ai.button', { name: assistant.name });
+        byId('ai-assistant-note').textContent = t(assistant.param ? 'ai.notePrefilled' : 'ai.noteManual', { name: assistant.name });
+    }
+
+    /** Arma el prompt con el resumen del partido y abre el asistente elegido. */
     function handleAskAssistant() {
         const match = getAiMatch();
         if (!match) return;
         const myId = byId('select-ai-team').value === 'B' ? 'B' : 'A';
         const rivalId = myId === 'A' ? 'B' : 'A';
         const digest = VP.aiCoach.buildMatchDigest(match);
-        const prompt = t('ai.prompt', {
+        // Completo: informe de ~5 min de lectura · Rápido: 6 líneas para decidir en un tiempo muerto
+        const quick = qs('input[name="aiDepth"]:checked')?.value === 'quick';
+        const prompt = t(quick ? 'ai.promptQuick' : 'ai.prompt', {
             myTeam: digest.equipos[myId].nombre,
             myId,
             rival: digest.equipos[rivalId].nombre,
@@ -314,10 +329,10 @@
             data: JSON.stringify(digest)
         });
 
-        const { prefilled, copied } = VP.exporters.openAssistant(prompt);
-        if (prefilled) toast(t('ai.opened'), { type: 'success' });
-        else if (copied) toast(t('ai.openedPaste'), { type: 'info' });
-        else toast(t('ai.copyFailed'), { type: 'error' });
+        const { prefilled, reason, copied, name } = VP.exporters.openAssistant(prompt, byId('select-ai-assistant').value);
+        if (prefilled) toast(t('ai.opened', { name }), { type: 'success' });
+        else if (!copied) toast(t('ai.copyFailed'), { type: 'error' });
+        else toast(t(reason === 'tooLong' ? 'ai.openedPaste' : 'ai.openedManual', { name }), { type: 'info' });
     }
 
     // ---------------------------------------------------------------------
@@ -379,7 +394,16 @@
         });
         byId('input-backup-import').addEventListener('change', handleImport);
         byId('select-ai-match').addEventListener('change', renderAiTeams);
-        byId('btn-ai-gemini').addEventListener('click', handleAskAssistant);
+        byId('btn-ai-open').addEventListener('click', handleAskAssistant);
+        const savedDepth = VP.storage.getAiDepth();
+        qsa('input[name="aiDepth"]').forEach((input) => {
+            input.checked = input.value === savedDepth;
+            input.addEventListener('change', () => VP.storage.saveAiDepth(input.value));
+        });
+        byId('select-ai-assistant').addEventListener('change', (event) => {
+            VP.storage.saveAiAssistant(event.currentTarget.value);
+            renderAiAssistant();
+        });
         byId('btn-reset-db').addEventListener('click', handleReset);
 
         // Cambio de idioma: textos que pinta esta vista con JS

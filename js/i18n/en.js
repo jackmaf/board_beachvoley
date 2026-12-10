@@ -342,15 +342,41 @@
         },
         ai: {
             title: '✨ AI recommendations',
-            hint: 'Opens Gemini with a match summary and a ready-made prompt: 2 strategies to face the opponent, 2 weaknesses to improve and an attack heat map. The text is also copied in case you need to paste it.',
+            hint: 'Pick your AI assistant and open it with a match summary and a ready-made prompt: 2 strategies to face the opponent, 2 weaknesses to improve and an attack heat map. The text is also copied in case you need to paste it.',
             matchLabel: 'Match to analyse',
             teamLabel: 'Analyse for',
             noMatches: 'No matches with points yet',
             inProgress: '▶️ In progress: {{match}}',
-            button: '✨ Ask Gemini for recommendations',
-            opened: 'Gemini opened with the analysis. If the text doesn’t appear, paste it (Ctrl+V): it’s already copied.',
-            openedPaste: 'The analysis is too long for the link: it’s copied, paste it into Gemini (Ctrl+V).',
+            assistantLabel: 'AI assistant',
+            button: '✨ Ask {{name}} for recommendations',
+            notePrefilled: '{{name}} opens with the prompt already written; it’s also copied in case you need to paste it.',
+            noteManual: '{{name}} can’t be opened with the text: it opens empty and you paste the prompt (Ctrl+V), which is already copied.',
+            opened: '{{name}} opened with the analysis. If the text doesn’t appear, paste it (Ctrl+V): it’s already copied.',
+            openedPaste: 'The analysis is too long for the link: it’s copied, paste it into {{name}} (Ctrl+V).',
+            openedManual: '{{name}} opened: paste the analysis (Ctrl+V), it’s already copied.',
             copyFailed: 'The analysis could not be copied. Try another browser.',
+            depthLabel: 'Type of analysis',
+            depthFull: '📖 Full',
+            depthFullTime: '≈ 5 min',
+            depthQuick: '⚡ Quick',
+            depthQuickTime: '≈ 1 min',
+            depthHint: 'Full: a detailed scouting report to read calmly. Quick: 6 lines to decide during a time-out or between sets.',
+            promptQuick: `Act as an expert 2 vs 2 beach volleyball coach. I need to decide NOW (time-out or between sets).
+My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}). The match data, recorded with the «Voley Playa Scout» app (keys in Spanish), is at the end.
+
+Keys: sideOutPct = % of rallies won while receiving; breakPct = % won while serving; zonasDeCaida.<team> = where that team's balls landed in the opponent's half (rows red = net / medio = middle / fondo = deep, columns izq = left / centro / der = right as seen by the hitter; each cell is «points/errors»). Skills: Ataque = attack, Saque = serve, Bloqueo = block, Antebrazos = dig, Garrita = cobra, Toque = shot, Dedos = set.
+
+Answer in English, in AT MOST 120 words, with no introduction or filler, exactly in this format:
+✅ Strategy 1: (one line)
+✅ Strategy 2: (one line)
+⚠️ Fix 1: (one line, a weakness of «{{myTeam}}»)
+⚠️ Fix 2: (one line)
+🎯 Attack: (zone of the 3×3 grid of «{{rival}}»'s half and why, one line)
+🔑 Key for the next set: (one sentence)
+If data is missing, say so in a single line.
+
+Match data (JSON):
+{{data}}`,
             prompt: `Act as an expert 2 vs 2 beach volleyball coach and tactical analyst.
 Here are the statistics of a match recorded with the «Voley Playa Scout» app (data keys are in Spanish). My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}).
 
@@ -361,7 +387,7 @@ How to read the data:
 - zonasDeCaida.A / zonasDeCaida.B = where the balls hit by that team landed in the opponent's half: rows red (net) / medio (middle) / fondo (deep) and columns izq (left) / centro / der (right) as seen by the hitter; each cell is «points/errors» ("3/1" = 3 points and 1 error). «fuera» (out) and «enSuCampo» (own side) are balls that went out or didn't cross.
 - Skill names: Ataque = attack, Saque = serve, Bloqueo = block, Antebrazos = dig, Garrita = cobra/knuckle, Toque = shot, Dedos = set.
 
-Answer in English, clearly and concretely, with this format:
+Answer in English with a full report to read in about 5 minutes (roughly 900-1,100 words), with headings and bullet points, clearly and concretely, with this format:
 1. 📋 Match summary (3-4 lines).
 2. ✅ At least 2 viable strategies to face «{{rival}}»: what to do, why (quote the data) and how to apply it in the match.
 3. ⚠️ At least 2 weaknesses of «{{myTeam}}» to improve, with a concrete training drill for each one.

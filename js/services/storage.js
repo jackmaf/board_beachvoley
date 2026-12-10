@@ -227,6 +227,40 @@
         }
     }
 
+    /** Asistente de IA elegido en Config (id de AI_ASSISTANTS, texto plano). `null` si nunca se eligió. */
+    function getAiAssistant() {
+        try {
+            return localStorage.getItem(STORAGE_KEYS.AI_ASSISTANT);
+        } catch {
+            return null;
+        }
+    }
+
+    function saveAiAssistant(id) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.AI_ASSISTANT, id);
+        } catch (error) {
+            console.warn('[storage] No se pudo guardar el asistente de IA:', error);
+        }
+    }
+
+    /** Tipo de análisis de IA: 'quick' (respuesta corta) o 'full' (informe completo, por defecto). */
+    function getAiDepth() {
+        try {
+            return localStorage.getItem(STORAGE_KEYS.AI_DEPTH) === 'quick' ? 'quick' : 'full';
+        } catch {
+            return 'full';
+        }
+    }
+
+    function saveAiDepth(depth) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.AI_DEPTH, depth);
+        } catch (error) {
+            console.warn('[storage] No se pudo guardar el tipo de análisis:', error);
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Borrado total y copia de seguridad
     // ---------------------------------------------------------------------
@@ -310,6 +344,10 @@
         saveTheme,
         getLanguage,
         saveLanguage,
+        getAiAssistant,
+        saveAiAssistant,
+        getAiDepth,
+        saveAiDepth,
         clearAllData,
         exportBackup,
         importBackup

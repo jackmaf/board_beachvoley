@@ -2,7 +2,7 @@
  * @file exporters.js
  * @description Generación y descarga de archivos: reporte del jugador
  * (PDF / CSV / JSON), copia de seguridad completa de la app y envío del
- * resumen de un partido a la IA (Gemini) para pedir recomendaciones.
+ * resumen de un partido a un asistente de IA para pedir recomendaciones.
  *
  * Las descargas usan URIs "data:" (no `blob:`): cuando la app se abre desde
  * una ruta de red como `file://wsl.localhost/…`, Chrome bloquea las URLs
@@ -187,17 +187,18 @@
     }
 
     /**
-     * Abre Gemini en otra pestaña con el prompt escrito (como el botón de
-     * WhatsApp) y lo deja también copiado, por si el enlace no lo precarga.
+     * Abre el asistente de IA en otra pestaña con el prompt escrito (como el
+     * botón de WhatsApp) y lo deja también copiado, por si el sitio no lo precarga.
      * Debe llamarse dentro del clic del usuario para que no se bloquee la pestaña.
      * @param {string} prompt
-     * @returns {{prefilled:boolean, copied:boolean}}
+     * @param {string} [assistantId] Id de AI_ASSISTANTS (Gemini por defecto).
+     * @returns {{prefilled:boolean, reason:(null|'unsupported'|'tooLong'), copied:boolean, name:string}}
      */
-    function openAssistant(prompt) {
+    function openAssistant(prompt, assistantId) {
         const copied = copyText(prompt);
-        const { url, prefilled } = VP.aiCoach.buildAssistantUrl(prompt);
+        const { url, prefilled, reason, assistant } = VP.aiCoach.buildAssistantUrl(prompt, assistantId);
         window.open(url, '_blank', 'noopener');
-        return { prefilled, copied };
+        return { prefilled, reason, copied, name: assistant.name };
     }
 
     /** Descarga la copia de seguridad completa. */

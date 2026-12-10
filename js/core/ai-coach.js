@@ -14,7 +14,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { ACTION, PLAYER_IDS, SKILLS, AI_ASSISTANT } = VP.constants;
+    const { ACTION, PLAYER_IDS, SKILLS, AI_ASSISTANTS, AI_MAX_URL_LENGTH } = VP.constants;
     const { countSetsWon, getMatchWinner, getSetWinner, getPointWinner, normalizeRules } = VP.rules;
     const stats = VP.statsEngine;
 
@@ -167,16 +167,28 @@
     }
 
     /**
-     * Enlace que abre la IA con el prompt escrito. Si la URL saldría demasiado
-     * larga se abre la IA sin texto (`prefilled: false`) y el prompt se pega a mano.
-     * @param {string} prompt
-     * @returns {{url:string, prefilled:boolean}}
+     * Asistente por id (o el predeterminado si no existe, p. ej. un valor guardado antiguo).
+     * @param {string} [id]
      */
-    function buildAssistantUrl(prompt) {
-        const url = `${AI_ASSISTANT.url}?q=${encodeURIComponent(prompt)}`;
-        return url.length <= AI_ASSISTANT.maxUrlLength ? { url, prefilled: true } : { url: AI_ASSISTANT.url, prefilled: false };
+    const getAssistant = (id) => AI_ASSISTANTS.find((a) => a.id === id) || AI_ASSISTANTS[0];
+
+    /**
+     * Enlace que abre el asistente con el prompt escrito. Se abre sin texto
+     * (`prefilled: false`) si el sitio no admite precargarlo (`reason: 'unsupported'`)
+     * o si la URL saldría demasiado larga (`reason: 'tooLong'`): el prompt se pega a mano.
+     * @param {string} prompt
+     * @param {string} [assistantId] Id de AI_ASSISTANTS (por defecto, el primero).
+     * @returns {{url:string, prefilled:boolean, reason:(null|'unsupported'|'tooLong'), assistant:Object}}
+     */
+    function buildAssistantUrl(prompt, assistantId) {
+        const assistant = getAssistant(assistantId);
+        if (!assistant.param) return { url: assistant.url, prefilled: false, reason: 'unsupported', assistant };
+        const url = `${assistant.url}?${assistant.param}=${encodeURIComponent(prompt)}`;
+        return url.length <= AI_MAX_URL_LENGTH
+            ? { url, prefilled: true, reason: null, assistant }
+            : { url: assistant.url, prefilled: false, reason: 'tooLong', assistant };
     }
 
-    VP.aiCoach = Object.freeze({ buildMatchDigest, buildAssistantUrl, landingZone });
+    VP.aiCoach = Object.freeze({ buildMatchDigest, buildAssistantUrl, getAssistant, landingZone });
     if (typeof module !== 'undefined' && module.exports) module.exports = VP.aiCoach;
 })(typeof window !== 'undefined' ? window : globalThis);

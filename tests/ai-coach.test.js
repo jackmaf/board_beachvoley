@@ -78,8 +78,38 @@ test('un partido del Marcador Vivo (sin jugadores ni coordenadas) no inventa dat
 test('el enlace lleva el prompt en ?q= y, si es demasiado largo, abre la IA sin texto', () => {
     const short = aiCoach.buildAssistantUrl('Hola & adiós #1');
     assert.equal(short.prefilled, true);
-    assert.equal(short.url, `${constants.AI_ASSISTANT.url}?q=${encodeURIComponent('Hola & adiós #1')}`);
+    assert.equal(short.assistant.id, 'gemini', 'sin id se usa el primero (Gemini)');
+    assert.equal(short.url, `https://gemini.google.com/app?q=${encodeURIComponent('Hola & adiós #1')}`);
 
-    const long = aiCoach.buildAssistantUrl('x'.repeat(constants.AI_ASSISTANT.maxUrlLength));
-    assert.deepEqual(long, { url: constants.AI_ASSISTANT.url, prefilled: false });
+    const long = aiCoach.buildAssistantUrl('x'.repeat(constants.AI_MAX_URL_LENGTH), 'claude');
+    assert.deepEqual([long.url, long.prefilled, long.reason], ['https://claude.ai/new', false, 'tooLong']);
+});
+
+test('cada asistente usa su URL; los que no admiten precarga se abren vacíos para pegar', () => {
+    const urls = Object.fromEntries(constants.AI_ASSISTANTS.map((a) => [a.id, aiCoach.buildAssistantUrl('hola', a.id).url]));
+    assert.deepEqual(urls, {
+        gemini: 'https://gemini.google.com/app?q=hola',
+        claude: 'https://claude.ai/new?q=hola',
+        chatgpt: 'https://chatgpt.com/?q=hola',
+        deepseek: 'https://chat.deepseek.com/',
+        grok: 'https://grok.com/?q=hola'
+    });
+    assert.equal(aiCoach.buildAssistantUrl('hola', 'deepseek').reason, 'unsupported');
+    assert.equal(aiCoach.getAssistant('desconocido').id, 'gemini', 'un valor guardado antiguo vuelve al predeterminado');
+});
+
+test('los prompts completo y rápido (ES/EN) llevan todos los datos y su extensión', () => {
+    const dictionaries = { es: require('../js/i18n/es.js'), en: require('../js/i18n/en.js') };
+    Object.entries(dictionaries).forEach(([lang, dict]) => {
+        const { prompt, promptQuick } = dict.ai;
+        [prompt, promptQuick].forEach((text) => {
+            ['{{myTeam}}', '{{myId}}', '{{rival}}', '{{rivalId}}', '{{data}}'].forEach((variable) => {
+                assert.ok(text.includes(variable), `${lang}: falta ${variable}`);
+            });
+            assert.ok(text.trimEnd().endsWith('{{data}}'), `${lang}: el JSON va al final`);
+        });
+        assert.match(prompt, /5 min/, `${lang}: el completo pide unos 5 minutos de lectura`);
+        assert.match(promptQuick, /120/, `${lang}: el rápido limita a 120 palabras`);
+        assert.ok(promptQuick.length < prompt.length, `${lang}: el rápido es más corto`);
+    });
 });

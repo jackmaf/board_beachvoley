@@ -255,15 +255,32 @@
                         aria-labelledby="ai-title">
                         <h3 id="ai-title" class="h6 fw-bold text-center" data-i18n="ai.title">✨ Recomendaciones con IA</h3>
                         <p class="small text-body-secondary text-center" data-i18n="ai.hint">
-                            Abre Gemini con el resumen del partido y un prompt listo: 2 estrategias para enfrentar al rival, 2 debilidades a mejorar y un mapa de calor de ataque. El texto también se copia por si hay que pegarlo.
+                            Elige tu asistente de IA y ábrelo con el resumen del partido y un prompt listo: 2 estrategias para enfrentar al rival, 2 debilidades a mejorar y un mapa de calor de ataque. El texto también se copia por si hay que pegarlo.
                         </p>
                         <label for="select-ai-match" class="form-label small fw-semibold mb-0" data-i18n="ai.matchLabel">Partido a analizar</label>
                         <select id="select-ai-match" class="form-select"></select>
                         <label for="select-ai-team" class="form-label small fw-semibold mb-0" data-i18n="ai.teamLabel">Analizar para</label>
                         <select id="select-ai-team" class="form-select"></select>
-                        <button type="button" id="btn-ai-gemini" class="btn btn-primary" data-i18n="ai.button">
+                        <span id="ai-depth-label" class="form-label small fw-semibold mb-0" data-i18n="ai.depthLabel">Tipo de análisis</span>
+                        <div class="btn-group w-100" role="radiogroup" aria-labelledby="ai-depth-label">
+                            <input class="btn-check" type="radio" name="aiDepth" id="aiDepth-full" value="full" autocomplete="off" checked>
+                            <label class="btn btn-outline-primary" for="aiDepth-full"><span data-i18n="ai.depthFull">📖 Completo</span>
+                                <span class="d-block small" data-i18n="ai.depthFullTime">≈ 5 min</span></label>
+                            <input class="btn-check" type="radio" name="aiDepth" id="aiDepth-quick" value="quick" autocomplete="off">
+                            <label class="btn btn-outline-primary" for="aiDepth-quick"><span data-i18n="ai.depthQuick">⚡ Rápido</span>
+                                <span class="d-block small" data-i18n="ai.depthQuickTime">≈ 1 min</span></label>
+                        </div>
+                        <p class="small text-body-secondary mb-0" data-i18n="ai.depthHint">
+                            Completo: informe detallado de scouting para leer con calma. Rápido: 6 líneas para decidir en un tiempo muerto o entre sets.
+                        </p>
+                        <label for="select-ai-assistant" class="form-label small fw-semibold mb-0" data-i18n="ai.assistantLabel">Asistente de IA</label>
+                        <!-- Las opciones salen de AI_ASSISTANTS (constants.js); las pinta config-view.js -->
+                        <select id="select-ai-assistant" class="form-select"></select>
+                        <!-- El texto lo pone config-view.js con el nombre del asistente elegido -->
+                        <button type="button" id="btn-ai-open" class="btn btn-primary">
                             ✨ Pedir recomendaciones a Gemini
                         </button>
+                        <p class="small text-body-secondary text-center mb-0" id="ai-assistant-note" aria-live="polite"></p>
                     </div>
 
                     <button type="button" id="btn-reset-db" class="btn btn-danger w-100" data-i18n="reset.button">

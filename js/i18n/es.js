@@ -350,15 +350,41 @@
         },
         ai: {
             title: '✨ Recomendaciones con IA',
-            hint: 'Abre Gemini con el resumen del partido y un prompt listo: 2 estrategias para enfrentar al rival, 2 debilidades a mejorar y un mapa de calor de ataque. El texto también se copia por si hay que pegarlo.',
+            hint: 'Elige tu asistente de IA y ábrelo con el resumen del partido y un prompt listo: 2 estrategias para enfrentar al rival, 2 debilidades a mejorar y un mapa de calor de ataque. El texto también se copia por si hay que pegarlo.',
             matchLabel: 'Partido a analizar',
             teamLabel: 'Analizar para',
             noMatches: 'Aún no hay partidos con puntos',
             inProgress: '▶️ En curso: {{match}}',
-            button: '✨ Pedir recomendaciones a Gemini',
-            opened: 'Gemini abierto con el análisis. Si el texto no aparece, pégalo (Ctrl+V): ya está copiado.',
-            openedPaste: 'El análisis es largo para el enlace: ya está copiado, pégalo en Gemini (Ctrl+V).',
+            assistantLabel: 'Asistente de IA',
+            button: '✨ Pedir recomendaciones a {{name}}',
+            notePrefilled: 'Se abre {{name}} con el prompt escrito; también queda copiado por si hay que pegarlo.',
+            noteManual: '{{name}} no permite abrirse con el texto: se abre vacío y pegas el prompt (Ctrl+V), que ya queda copiado.',
+            opened: '{{name}} abierto con el análisis. Si el texto no aparece, pégalo (Ctrl+V): ya está copiado.',
+            openedPaste: 'El análisis es largo para el enlace: ya está copiado, pégalo en {{name}} (Ctrl+V).',
+            openedManual: '{{name}} abierto: pega el análisis (Ctrl+V), ya está copiado.',
             copyFailed: 'No se pudo copiar el análisis. Inténtalo con otro navegador.',
+            depthLabel: 'Tipo de análisis',
+            depthFull: '📖 Completo',
+            depthFullTime: '≈ 5 min',
+            depthQuick: '⚡ Rápido',
+            depthQuickTime: '≈ 1 min',
+            depthHint: 'Completo: informe detallado de scouting para leer con calma. Rápido: 6 líneas para decidir en un tiempo muerto o entre sets.',
+            promptQuick: `Actúa como entrenador experto de voley playa 2 vs 2. Necesito decidir YA (tiempo muerto o entre sets).
+Mi equipo es «{{myTeam}}» (equipo {{myId}} en los datos) y el rival es «{{rival}}» (equipo {{rivalId}}). Los datos del partido, registrados con la app «Voley Playa Scout», van al final.
+
+Claves: sideOutPct = % de rallies ganados recibiendo; breakPct = % ganados sacando; zonasDeCaida.<equipo> = dónde cayeron los balones de ese equipo en el campo rival (filas red / medio / fondo, columnas izq / centro / der vistas desde quien golpea; cada celda es «puntos/errores»).
+
+Responde en español, en MÁXIMO 120 palabras, sin introducción ni relleno, exactamente con este formato:
+✅ Estrategia 1: (una línea)
+✅ Estrategia 2: (una línea)
+⚠️ Corregir 1: (una línea, debilidad de «{{myTeam}}»)
+⚠️ Corregir 2: (una línea)
+🎯 Atacar a: (zona de la cuadrícula 3×3 del campo de «{{rival}}» y por qué, una línea)
+🔑 Clave para el próximo set: (una frase)
+Si faltan datos, dilo en una sola línea.
+
+Datos del partido (JSON):
+{{data}}`,
             prompt: `Actúa como entrenador experto y analista táctico de voley playa 2 vs 2.
 Te paso las estadísticas de un partido registrado con la app «Voley Playa Scout». Mi equipo es «{{myTeam}}» (equipo {{myId}} en los datos) y el rival es «{{rival}}» (equipo {{rivalId}}).
 
@@ -368,7 +394,7 @@ Cómo leer los datos:
 - recepcionMedia = calidad media de recepción en escala 0-3 (null = sin datos).
 - zonasDeCaida.A / zonasDeCaida.B = dónde cayeron los balones que golpeó ese equipo en el campo rival: filas red / medio / fondo (distancia a la red) y columnas izq / centro / der vistas desde quien golpea; cada celda es «puntos/errores» ("3/1" = 3 puntos y 1 error). «fuera» y «enSuCampo» son balones que no pasaron o se fueron.
 
-Responde en español, claro y concreto, con este formato:
+Responde en español con un informe completo para leer en unos 5 minutos (unas 900-1.100 palabras), con títulos y viñetas, claro y concreto, con este formato:
 1. 📋 Resumen del partido (3-4 líneas).
 2. ✅ Al menos 2 estrategias viables para enfrentar a «{{rival}}»: qué hacer, por qué (cita los datos) y cómo aplicarlo en el partido.
 3. ⚠️ Al menos 2 debilidades de «{{myTeam}}» que se deben mejorar, con un ejercicio de entrenamiento concreto para cada una.

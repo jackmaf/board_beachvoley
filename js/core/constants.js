@@ -28,6 +28,8 @@
         HISTORY: 'voley-history',            // Array con todos los partidos finalizados
         TOURNAMENTS: 'voley-tournaments',    // Array de torneos
         THEME: 'voley-theme',                // Tema visual elegido
+        AI_ASSISTANT: 'voley-ai-assistant',  // Asistente de IA elegido en Config ('gemini' | 'claude'…)
+        AI_DEPTH: 'voley-ai-depth',          // Tipo de análisis de IA ('full' | 'quick')
         LANGUAGE: 'voley-language',          // Idioma de la interfaz ('es' | 'en')
         PHOTOS: 'voley-photos',              // Fotos de jugadores y duplas (por nombre)
         BOARD: 'voley-board',                // Pizarra táctica (trazos y fichas)
@@ -165,11 +167,22 @@
     const MAX_PRIZE_PLACES = 8;
 
     /**
-     * Asistente de IA para las recomendaciones tácticas (botón de Config).
-     * El prompt va en `?q=`; por encima de `maxUrlLength` caracteres se abre sin
-     * texto y el usuario lo pega (Google rechaza URLs muy largas).
+     * Asistentes de IA para las recomendaciones tácticas (tarjeta de Config).
+     *  - param: parámetro de la URL que precarga el prompt (`?q=`), como el botón de
+     *    WhatsApp. `null` = el sitio no lo admite: se abre vacío y el usuario pega
+     *    el prompt, que siempre se copia al portapapeles.
+     * El orden es el del selector; el primero es el predeterminado.
      */
-    const AI_ASSISTANT = Object.freeze({ url: 'https://gemini.google.com/app', maxUrlLength: 8000 });
+    const AI_ASSISTANTS = Object.freeze([
+        Object.freeze({ id: 'gemini', name: 'Gemini', url: 'https://gemini.google.com/app', param: 'q' }),
+        Object.freeze({ id: 'claude', name: 'Claude', url: 'https://claude.ai/new', param: 'q' }),
+        Object.freeze({ id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com/', param: 'q' }),
+        Object.freeze({ id: 'deepseek', name: 'DeepSeek', url: 'https://chat.deepseek.com/', param: null }),
+        Object.freeze({ id: 'grok', name: 'Grok', url: 'https://grok.com/', param: 'q' })
+    ]);
+
+    /** Por encima de esta longitud la URL se abre sin texto (los servidores rechazan URLs muy largas). */
+    const AI_MAX_URL_LENGTH = 8000;
 
     /**
      * Queen & King of the Court: valores por defecto.
@@ -221,7 +234,8 @@
         PRIZE_PRESETS,
         MAX_PRIZE_PLACES,
         KOTC_DEFAULTS,
-        AI_ASSISTANT,
+        AI_ASSISTANTS,
+        AI_MAX_URL_LENGTH,
         THRONE_LABEL,
         PHOTO,
         SPINNER_THRESHOLD

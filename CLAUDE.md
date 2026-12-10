@@ -28,10 +28,12 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config (sin repetir y del mismo género que el compañero).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
-- **Recomendaciones con IA** (Config): elige partido (en curso o del historial) y dupla, y abre Gemini en otra pestaña con un
+- **Recomendaciones con IA** (Config): elige partido (en curso o del historial), dupla, tipo de análisis (**📖 completo**, ≈ 5 min
+  de lectura, o **⚡ rápido**, 6 líneas para decidir en un tiempo muerto) y asistente (**Gemini, Claude, ChatGPT, DeepSeek o
+  Grok**), y lo abre en otra pestaña con un
   prompt estructurado (resumen, 2 estrategias contra el rival, 2 debilidades con ejercicio, mapa 3×3 de ataque y plan de
   juego) y un resumen JSON del partido en la URL (`?q=`, como el botón de WhatsApp). El prompt también se copia; si la URL
-  pasa de 8.000 caracteres se abre Gemini sin texto para pegarlo. Es la única función que envía datos fuera del dispositivo (ver 6.11).
+  pasa de 8.000 caracteres (o el asistente no admite `?q=`, como DeepSeek) se abre sin texto para pegarlo. Es la única función que envía datos fuera del dispositivo (ver 6.11).
 - **Datos**: `localStorage` con copia de seguridad (exportar/importar, incluye fotos y pizarra) y borrado total.
 
 | Aspecto | Detalle |
@@ -84,13 +86,13 @@ voley playa/
 │   │   ├── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
 │   │   ├── random-names.js    Nombres al azar de jugadores (mismo género que el compañero) y duplas (ES/EN)
 │   │   ├── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
-│   │   └── ai-coach.js        Resumen compacto de un partido + enlace a Gemini con el prompt (?q=)
+│   │   └── ai-coach.js        Resumen compacto de un partido + enlace al asistente de IA con el prompt (?q=)
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
 │   │   ├── storage.js         ÚNICO acceso a localStorage + backup (incluye fotos y pizarra)
 │   │   ├── i18n.js            t(), idioma activo, dinero COP, traducción de códigos del núcleo
 │   │   ├── photos.js          Fotos de jugadores/duplas: biblioteca por nombre, compresión, URLs
-│   │   └── exporters.js       Descargas PDF / CSV / JSON / backup · abrir Gemini con el prompt
+│   │   └── exporters.js       Descargas PDF / CSV / JSON / backup · abrir el asistente de IA con el prompt
 │   ├── state/
 │   │   └── match-store.js     Store del partido en curso (patrón observador)
 │   ├── ui/
@@ -187,7 +189,7 @@ flowchart TB
     end
 
     LS[("💾 localStorage")]
-    EXT["☁️ DiceBear · html2pdf · Gemini"]
+    EXT["☁️ DiceBear · html2pdf · asistentes de IA"]
 
     V --> UI
     SV & SWV & LV & MA --> STORE
@@ -276,6 +278,8 @@ stateDiagram-v2
 | `voley-theme` | `classic` · `dark` · `high-contrast` (texto plano) |
 | `voley-language` | `es` · `en` (texto plano; sin valor → español) |
 | `voley-board-size` | Tamaño de botones y fichas de la pizarra: `m` (por defecto) · `l` · `xl` (texto plano) |
+| `voley-ai-depth` | Tipo de análisis de IA: `full` (por defecto) · `quick` (texto plano) |
+| `voley-ai-assistant` | Asistente de IA elegido en Config: `gemini` · `claude` · `chatgpt` · `deepseek` · `grok` (texto plano; sin valor o desconocido → Gemini) |
 | `voley-photos` | `{ players: {nombre→valor}, teams: {nombre→valor} }`; valor = data URL de la foto o `avatar:<id>` (ver 5.3) |
 | `voley-board` | Pizarra táctica: `{ strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }` (ver 6.9) |
 
@@ -634,20 +638,30 @@ Botón 🎲 (`<template id="tpl-random-name">`) al final de cada input de nombre
 la lista; dupla = «Tiburones Dorados» (ES) / «Golden Sharks» (EN) según el idioma activo. Nunca repite un nombre del
 formulario. Tras rellenar lanza `input` para que se actualicen la foto por defecto y el selector de saque.
 
-### 6.11 Recomendaciones con IA (Gemini)
+### 6.11 Recomendaciones con IA (Gemini, Claude, ChatGPT, DeepSeek, Grok)
 
 Tarjeta «✨ Recomendaciones con IA» de Config: selector de partido (el en curso, si tiene puntos, y el historial del más
-reciente al más antiguo), selector «Analizar para» (dupla A o B) y botón que abre Gemini.
+reciente al más antiguo), selector «Analizar para» (dupla A o B), «Tipo de análisis», selector «Asistente de IA» y botón «✨ Pedir
+recomendaciones a {asistente}». El asistente elegido se recuerda (`voley-ai-assistant`) y una nota bajo el botón dice si se
+abrirá con el texto escrito o habrá que pegarlo.
+
+| Asistente | URL | ¿Precarga `?q=`? |
+|---|---|---|
+| Gemini | `gemini.google.com/app` | sí (no documentado oficialmente: por eso también se copia) |
+| Claude | `claude.ai/new` | sí |
+| ChatGPT | `chatgpt.com/` | sí |
+| DeepSeek | `chat.deepseek.com/` | no: se abre vacío y se pega |
+| Grok | `grok.com/` | sí |
 
 ```mermaid
 flowchart LR
     M["Partido elegido<br/>(en curso o historial)"] --> D["aiCoach.buildMatchDigest<br/>(puro, testeado)"]
     D --> J["JSON compacto: partido, sets,<br/>equipos, jugadores, zonasDeCaida"]
-    J --> P["t('ai.prompt', { myTeam, rival, data })"]
+    J --> P["t('ai.prompt' | 'ai.promptQuick',<br/>{ myTeam, rival, data })"]
     P --> C["exporters.openAssistant:<br/>copia el prompt (síncrono)"]
-    C --> U{"buildAssistantUrl<br/>¿URL ≤ 8.000?"}
-    U -->|sí| G1["gemini.google.com/app?q=prompt"]
-    U -->|no| G2["gemini.google.com/app<br/>(pegar con Ctrl+V)"]
+    C --> U{"buildAssistantUrl(prompt, id)<br/>¿admite ?q= y URL ≤ 8.000?"}
+    U -->|sí| G1["url?q=prompt<br/>(Gemini, Claude, ChatGPT, Grok)"]
+    U -->|no| G2["url sin texto<br/>(pegar con Ctrl+V)"]
 ```
 
 - **Por qué un resumen y no el JSON completo:** el prompt viaja en la URL y Google rechaza URLs muy largas. El resumen trae
@@ -661,8 +675,17 @@ flowchart LR
   otra pestaña (la API asíncrona falla si el documento pierde el foco y no existe en contextos no seguros). Debe
   llamarse dentro del clic para que el navegador no bloquee la pestaña.
 - **Privacidad:** es lo único que sale del dispositivo: nombres de duplas y jugadores y estadísticas del partido, dentro de
-  una URL de Google que abre el propio usuario. No hay API, clave ni servidor propio.
-- Textos y respuesta en el idioma activo (`ai.prompt` en `es.js` / `en.js`).
+  una URL del asistente que abre el propio usuario. No hay API, clave ni servidor propio.
+- **Tipo de análisis** (radios `aiDepth`, se recuerda en `voley-ai-depth`): mismo resumen JSON, distinto prompt.
+
+  | | 📖 Completo (`ai.prompt`) | ⚡ Rápido (`ai.promptQuick`) |
+  |---|---|---|
+  | Para | Preparar el próximo partido con calma | Tiempo muerto o cambio de set |
+  | Extensión pedida | Informe de ≈ 5 min de lectura (900-1.100 palabras) con títulos y viñetas | Máx. 120 palabras, sin introducción |
+  | Contenido | Resumen · 2+ estrategias · 2+ debilidades con ejercicio · mapa 3×3 de ataque (+ gráfico) · plan en 3 claves | 2 estrategias · 2 correcciones · zona a atacar · clave del próximo set (una línea cada una) |
+
+  `tests/ai-coach.test.js` comprueba que los dos, en ES y EN, llevan todas las variables y el JSON al final.
+- Textos y respuesta en el idioma activo (`ai.prompt` / `ai.promptQuick` en `es.js` / `en.js`).
 
 ## 7. Convenciones de código
 
@@ -729,7 +752,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 92 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+npm test          # 94 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe, pizarra, nombres al azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
@@ -768,7 +791,8 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Cambiar los tamaños «A A A» de la Pizarra | `SIZES` en `js/core/board.js` (+ test) y sus modificadores `board--size-*` en `board.css` |
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |
-| Cambiar el prompt o los datos que se envían a la IA | Texto en `ai.prompt` de `js/i18n/es.js` y `en.js`; datos en `buildMatchDigest` de `js/core/ai-coach.js` (+ `tests/ai-coach.test.js`); URL y límite en `AI_ASSISTANT` de `constants.js` |
+| Cambiar el prompt o los datos que se envían a la IA | Texto en `ai.prompt` (completo) y `ai.promptQuick` (rápido) de `js/i18n/es.js` y `en.js`; datos en `buildMatchDigest` de `js/core/ai-coach.js` (+ `tests/ai-coach.test.js`); asistentes (URL y parámetro) en `AI_ASSISTANTS` y límite en `AI_MAX_URL_LENGTH` de `constants.js` |
+| Añadir otro asistente de IA | Una entrada en `AI_ASSISTANTS` de `constants.js` (`param: null` si no admite precargar el prompt) + su URL en el test de `tests/ai-coach.test.js`; el selector, el botón y la nota se generan solos |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 
 ---
