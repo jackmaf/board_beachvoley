@@ -22,7 +22,9 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
   indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON).
   Modo **Torneo**: clasificación y rendimiento por dupla/jugador de un torneo y, en Queen & King, gráfica de evolución de puntos y destacados.
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
-  trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola.
+  trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
+  **pantalla completa** para dibujar con más espacio, selector del **tema de la app** sin salir de la pizarra y control
+  **«A A A»** para agrandar botones y fichas (normal, grande, muy grande).
 - **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config (sin repetir y del mismo género que el compañero).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
@@ -273,6 +275,7 @@ stateDiagram-v2
 | `voley-tournaments` | `Array` de torneos |
 | `voley-theme` | `classic` · `dark` · `high-contrast` (texto plano) |
 | `voley-language` | `es` · `en` (texto plano; sin valor → español) |
+| `voley-board-size` | Tamaño de botones y fichas de la pizarra: `m` (por defecto) · `l` · `xl` (texto plano) |
 | `voley-photos` | `{ players: {nombre→valor}, teams: {nombre→valor} }`; valor = data URL de la foto o `avatar:<id>` (ver 5.3) |
 | `voley-board` | Pizarra táctica: `{ strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }` (ver 6.9) |
 
@@ -606,7 +609,23 @@ flowchart LR
   seguridad y en el borrado total. Máximo 200 trazos.
 - **PNG:** se clona el SVG copiando en línea los estilos calculados (fuera de la página no existen las clases ni los `var()`)
   y se rasteriza en un canvas a 960 × 1600.
-- **Atajos:** Z deshace mientras la pizarra está a la vista.
+- **Pantalla completa (⛶):** `board--expanded` convierte el panel en una capa fija sobre cabecera y barra inferior
+  (z-index 2000; diálogos y avisos siguen encima porque van en la top layer) y, donde existe, pide además
+  `requestFullscreen()` para ocultar las barras del navegador (en iPhone no hay API: basta la capa). Como el CSS usa una sola
+  clase por selector, `setExpanded()` pone un modificador a cada pieza: `court-stage--fill` (la fila crece), `board__zone--fill`
+  (`container-type: size`) y `board__surface--fill` (`width: min(100cqw, 60cqh)`, lo más grande con la proporción 3:5);
+  herramientas en `btn-group-sm`, acciones en una fila de iconos (`board__actions--compact`, los nombres siguen en
+  `title`/`aria-label`) y título y carriles con `hidden`. Se sale con «✕ Salir», Esc o al salir de la pantalla completa del
+  navegador (`fullscreenchange`). En 375 × 740 la cancha pasa de ≈ 233 × 388 a ≈ 338 × 563 px.
+- **Tema desde la pizarra:** fila con 🏖️ 🌙 ☀️. Son radios `.theme-picker__input` (grupo `boardTheme`), igual que los de
+  Config (`appTheme`): `config-view` engancha todos los `.theme-picker__input` y `applyTheme()` marca el valor activo en los
+  dos grupos, así que cambiar el tema en un sitio se refleja en el otro y se guarda en `voley-theme`.
+- **Tamaño «A A A»** (radios `boardSize`, se recuerda en `voley-board-size`): `VP.board.SIZES = { m: 1, l: 1.25, xl: 1.5 }`.
+  El panel recibe `board--size-l` / `board--size-xl`, que fijan `--board-scale`; `.board__tool`, `.board__action`,
+  `.board__swatch` y `.board__theme` multiplican por él sus `--bs-btn-*` y su tamaño. Las fichas y el balón se escalan en el SVG
+  alrededor de su centro con `board.tokenTransform(token, size)` (también al arrastrarlas y en el PNG). En pantalla completa
+  las herramientas sólo pasan a `btn-group-sm` con el tamaño normal: si se pidió uno mayor, manda el elegido.
+- **Atajos:** Z deshace y Esc sale de pantalla completa mientras la pizarra está a la vista.
 
 ### 6.10 Nombres al azar (Config)
 
@@ -710,7 +729,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 91 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+npm test          # 92 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe, pizarra, nombres al azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
@@ -738,7 +757,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Nuevo formato de torneo | `TOURNAMENT_FORMAT` en `constants.js`, `core/tournament-engine.js` (+ tests) y `views/tournaments-view.js`. Si no usa partidos, un motor propio como `core/kotc-engine.js` + su vista |
 | Nueva estadística de torneo | `core/tournament-stats.js` (+ tests) → `renderTournamentStats` en `stats-view.js` + textos `tStats.*` |
 | Nueva métrica del jugador | `computePlayerProfile` en `core/stats-engine.js` → `player-dashboard.js` → `exporters.js` |
-| Nuevo tema | Bloque `[data-theme="…"]` en `css/tokens.css` + opción en el `theme-picker` de `index.html`; si es oscuro, `data-bs-theme="dark"` en `applyTheme()` |
+| Nuevo tema | Bloque `[data-theme="…"]` en `css/tokens.css` + opción en el `theme-picker` de `index.html` y en `.board__themes` (pizarra); si es oscuro, `data-bs-theme="dark"` en `applyTheme()` |
 | Nueva vista | `<section class="view">` + botón `bottom-nav__item[data-view]` + `VP.router.register()` en su archivo de vista. La barra ya tiene 6 accesos (el máximo cómodo a 320 px): una vista secundaria se abre desde la cabecera (como la Pizarra) o desde otra vista (como la pista Q&K) con `VP.router.go(id)` |
 | Cambiar persistencia (p. ej. backend) | Sólo `js/services/storage.js` |
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
@@ -746,6 +765,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
 | Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
 | Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |
+| Cambiar los tamaños «A A A» de la Pizarra | `SIZES` en `js/core/board.js` (+ test) y sus modificadores `board--size-*` en `board.css` |
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |
 | Cambiar el prompt o los datos que se envían a la IA | Texto en `ai.prompt` de `js/i18n/es.js` y `en.js`; datos en `buildMatchDigest` de `js/core/ai-coach.js` (+ `tests/ai-coach.test.js`); URL y límite en `AI_ASSISTANT` de `constants.js` |

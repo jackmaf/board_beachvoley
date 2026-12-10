@@ -8,6 +8,12 @@
  *  - Las fichas A1, A2, B1, B2 y el balón se arrastran con el dedo con
  *    cualquier herramienta (tocar una ficha nunca dibuja).
  *  - Deshacer, recolocar fichas, limpiar y descargar en PNG.
+ *  - ⛶ Pantalla completa: la pizarra ocupa toda la pantalla para dibujar con
+ *    más espacio (Esc o «Salir» vuelve).
+ *  - «A A A»: botones, colores y fichas en tamaño normal, grande o muy grande
+ *    (se recuerda en `voley-board-size`).
+ *  - Cambiar el tema de la app sin ir a Config (mismos radios .theme-picker__input,
+ *    que conecta config-view.js).
  *  - Se guarda sola en `voley-board` (no depende de ningún partido) y, si hay
  *    un partido en curso, las fichas llevan la inicial de sus jugadores.
  *
@@ -39,6 +45,9 @@
     /** @type {import('../core/board.js').BoardState} */
     let state = boardCore.createBoard();
     const undoStack = [];
+
+    /** Tamaño de botones y fichas: 'm' | 'l' | 'xl' (VP.board.SIZES). */
+    let size = 'm';
 
     /** Gesto en curso: dibujo, goma o arrastre de ficha. */
     let gesture = null;
@@ -135,7 +144,7 @@
         const labels = tokenLabels();
         el.tokens.replaceChildren(
             ...state.tokens.map((token) => {
-                const group = svgEl('g', { transform: `translate(${token.x} ${token.y})`, 'data-token': token.id });
+                const group = svgEl('g', { transform: boardCore.tokenTransform(token, size), 'data-token': token.id });
                 group.setAttribute('class', `board__token${gesture?.tokenId === token.id ? ' board__token--dragging' : ''}`);
                 const title = svgEl('title');
                 title.textContent = tokenName(token);
@@ -249,7 +258,7 @@
         if (gesture.type === 'token') {
             const token = state.tokens.find((item) => item.id === gesture.tokenId);
             [token.x, token.y] = boardCore.clampPoint({ x: point[0] + gesture.dx, y: point[1] + gesture.dy });
-            qs(`[data-token="${token.id}"]`, el.tokens).setAttribute('transform', `translate(${token.x} ${token.y})`);
+            qs(`[data-token="${token.id}"]`, el.tokens).setAttribute('transform', boardCore.tokenTransform(token, size));
         } else if (gesture.type === 'erase') {
             if (eraseAt(point)) gesture.erased = true;
         } else {
@@ -347,6 +356,79 @@
         VP.router.go('vista-pizarra');
     }
 
+    // ---------------------------------------------------------------------
+    // Pantalla completa
+    // ---------------------------------------------------------------------
+
+    const isExpanded = () => el.panel.classList.contains('board--expanded');
+
+    /** Texto, icono y estado del botón ⛶ según el modo. */
+    function renderExpandButton() {
+        const expanded = isExpanded();
+        el.expandLabel.textContent = t(expanded ? 'board.collapse' : 'board.expand');
+        el.expandIcon.textContent = expanded ? '✕' : '⛶';
+        el.expand.title = t(expanded ? 'board.collapseHint' : 'board.expandHint');
+        el.expand.setAttribute('aria-pressed', String(expanded));
+    }
+
+    /**
+     * Activa o quita la capa de pantalla completa. Los selectores CSS son de una
+     * sola clase, así que cada pieza recibe su modificador y lo que sobra
+     * (título, carriles de scroll) se oculta con `hidden`.
+     * @param {boolean} expanded
+     */
+    function setExpanded(expanded) {
+        el.panel.classList.toggle('board--expanded', expanded);
+        el.stage.classList.toggle('court-stage--fill', expanded);
+        el.zone.classList.toggle('board__zone--fill', expanded);
+        el.svg.classList.toggle('board__surface--fill', expanded);
+        // Menos aire entre filas y acciones en iconos: cada píxel de alto es cancha
+        el.panel.classList.toggle('gap-3', !expanded);
+        el.panel.classList.toggle('gap-2', expanded);
+        el.actions.classList.toggle('board__actions--compact', expanded);
+        // Herramientas y colores en una fila; si se pidió un tamaño mayor, manda el tamaño elegido
+        el.tools.classList.toggle('btn-group-sm', expanded && size === 'm');
+        qsa('.board__action-label', el.actions).forEach((label) => {
+            label.hidden = expanded;
+        });
+        el.intro.hidden = expanded;
+        qsa('.scroll-rail', el.stage).forEach((rail) => {
+            rail.hidden = expanded;
+        });
+        renderExpandButton();
+    }
+
+    // ---------------------------------------------------------------------
+    // Tamaño de botones y fichas («A A A»)
+    // ---------------------------------------------------------------------
+
+    /**
+     * Aplica un tamaño: el CSS escala botones, colores y temas con `--board-scale`
+     * (board--size-l / board--size-xl) y las fichas se escalan en el SVG.
+     * @param {string} value 'm' | 'l' | 'xl'
+     */
+    function applySize(value) {
+        size = boardCore.normalizeSize(value);
+        el.panel.classList.toggle('board--size-l', size === 'l');
+        el.panel.classList.toggle('board--size-xl', size === 'xl');
+        qsa('input[name="boardSize"]', el.panel).forEach((input) => {
+            input.checked = input.value === size;
+        });
+        el.tools.classList.toggle('btn-group-sm', isExpanded() && size === 'm');
+        renderTokens();
+    }
+
+    /** Botón ⛶: además de la capa fija pide la pantalla completa del navegador (oculta sus barras). */
+    function toggleExpanded() {
+        const expand = !isExpanded();
+        setExpanded(expand);
+        if (expand) {
+            el.panel.requestFullscreen?.().catch(() => {}); // Sin soporte (iPhone) basta la capa fija
+        } else if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+
     function init() {
         el = {
             view: byId('vista-pizarra'),
@@ -354,7 +436,16 @@
             undo: byId('board-undo'),
             clear: byId('board-clear'),
             reset: byId('board-reset'),
-            download: byId('board-download')
+            download: byId('board-download'),
+            panel: byId('board-panel'),
+            intro: qs('.board__intro', byId('board-panel')),
+            stage: qs('.court-stage', byId('vista-pizarra')),
+            zone: qs('.board__zone', byId('vista-pizarra')),
+            actions: qs('.board__actions', byId('board-panel')),
+            tools: qs('.board__toolbar .btn-group', byId('board-panel')),
+            expand: byId('board-expand'),
+            expandIcon: byId('board-expand-icon'),
+            expandLabel: byId('board-expand-label')
         };
         state = boardCore.sanitizeBoard(VP.storage.getBoard());
         buildSurface();
@@ -369,11 +460,27 @@
         el.reset.addEventListener('click', resetTokens);
         el.download.addEventListener('click', downloadPng);
         byId('btn-board').addEventListener('click', open);
+        el.expand.addEventListener('click', toggleExpanded);
+        qsa('input[name="boardSize"]', el.panel).forEach((input) => {
+            input.addEventListener('change', () => {
+                applySize(input.value);
+                VP.storage.saveBoardSize(size);
+            });
+        });
+        // Esc del navegador (o girar el móvil, según el sistema) sale de su pantalla completa: quitar también la capa
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && isExpanded()) setExpanded(false);
+        });
 
         // Z / Ctrl+Z deshace mientras la pizarra está a la vista
         document.addEventListener('keydown', (event) => {
             if (VP.router.getCurrent() !== 'vista-pizarra' || VP.dom.isAnyModalOpen()) return;
             if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+            if (event.key === 'Escape' && isExpanded()) {
+                event.preventDefault();
+                setExpanded(false);
+                return;
+            }
             if (event.key === 'z' || event.key === 'Z') {
                 event.preventDefault();
                 undo();
@@ -385,8 +492,13 @@
         VP.matchStore.subscribe((event) => {
             if (event === 'change' && VP.router.getCurrent() === 'vista-pizarra') renderTokens();
         });
-        VP.i18n.onChange(render);
+        VP.i18n.onChange(() => {
+            render();
+            renderExpandButton();
+        });
+        applySize(VP.storage.getBoardSize());
         render();
+        renderExpandButton();
     }
 
     VP.views = VP.views || {};

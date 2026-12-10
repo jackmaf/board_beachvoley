@@ -569,8 +569,8 @@
              VISTA: PIZARRA TÁCTICA (se abre con el botón 🖍️ de la cabecera)
              ============================================================= -->
         <section id="vista-pizarra" class="view px-3 py-4" aria-labelledby="board-title">
-            <div class="board vstack gap-3">
-                <div>
+            <div class="board vstack gap-3" id="board-panel">
+                <div class="board__intro">
                     <h2 id="board-title" class="h4 fw-bold mb-1" data-i18n="board.heading">🖍️ Pizarra táctica</h2>
                     <p class="board__hint mb-0" data-i18n="board.hint">Dibuja jugadas, traza flechas y arrastra las fichas para explicar.</p>
                 </div>
@@ -594,6 +594,40 @@
                         <input class="btn-check" type="radio" name="boardColor" id="boardColor-mark" value="mark" autocomplete="off">
                         <label class="btn board__swatch board__swatch--mark" for="boardColor-mark" title="" data-i18n-attr="title:board.color.mark;aria-label:board.color.mark"></label>
                     </div>
+                </div>
+
+                <!-- Tema de la app (el mismo que en Config: .theme-picker__input los sincroniza) y pantalla completa -->
+                <div class="board__toolbar">
+                    <div class="board__themes" role="radiogroup" aria-label="Tema de colores" data-i18n-attr="aria-label:board.themeLabel">
+                        <input class="btn-check theme-picker__input" type="radio" name="boardTheme" id="boardTheme-classic"
+                            value="classic" autocomplete="off" aria-label="Clásico" data-i18n-attr="aria-label:theme.classic">
+                        <label class="btn theme-picker__swatch theme-picker__swatch--classic board__theme" for="boardTheme-classic"
+                            title="Modo original estilo arena" data-i18n-attr="title:theme.classicHint"><span aria-hidden="true">🏖️</span></label>
+                        <input class="btn-check theme-picker__input" type="radio" name="boardTheme" id="boardTheme-dark"
+                            value="dark" autocomplete="off" aria-label="Oscuro" data-i18n-attr="aria-label:theme.dark">
+                        <label class="btn theme-picker__swatch theme-picker__swatch--dark board__theme" for="boardTheme-dark"
+                            title="Tonos oscuros para ahorrar batería" data-i18n-attr="title:theme.darkHint"><span aria-hidden="true">🌙</span></label>
+                        <input class="btn-check theme-picker__input" type="radio" name="boardTheme" id="boardTheme-contrast"
+                            value="high-contrast" autocomplete="off" aria-label="Alto contraste" data-i18n-attr="aria-label:theme.contrast">
+                        <label class="btn theme-picker__swatch theme-picker__swatch--contrast board__theme" for="boardTheme-contrast"
+                            title="Máxima legibilidad bajo la luz del sol" data-i18n-attr="title:theme.contrastHint"><span aria-hidden="true">☀️</span></label>
+                    </div>
+                    <!-- Tamaño de botones, colores y fichas (lo aplica board-view.js y se recuerda en voley-board-size) -->
+                    <div class="btn-group" role="radiogroup" aria-label="Tamaño de botones y fichas" data-i18n-attr="aria-label:board.sizeLabel">
+                        <input class="btn-check" type="radio" name="boardSize" id="boardSize-m" value="m" autocomplete="off" checked
+                            aria-label="Tamaño normal" data-i18n-attr="aria-label:board.sizeM">
+                        <label class="btn btn-outline-primary board__tool board__size" for="boardSize-m" title="Tamaño normal" data-i18n-attr="title:board.sizeM">A</label>
+                        <input class="btn-check" type="radio" name="boardSize" id="boardSize-l" value="l" autocomplete="off"
+                            aria-label="Grande" data-i18n-attr="aria-label:board.sizeL">
+                        <label class="btn btn-outline-primary board__tool board__size board__size--l" for="boardSize-l" title="Grande" data-i18n-attr="title:board.sizeL">A</label>
+                        <input class="btn-check" type="radio" name="boardSize" id="boardSize-xl" value="xl" autocomplete="off"
+                            aria-label="Muy grande" data-i18n-attr="aria-label:board.sizeXl">
+                        <label class="btn btn-outline-primary board__tool board__size board__size--xl" for="boardSize-xl" title="Muy grande" data-i18n-attr="title:board.sizeXl">A</label>
+                    </div>
+                    <!-- El texto y aria-pressed los pone board-view.js (Pantalla completa ↔ Salir) -->
+                    <button type="button" class="btn btn-outline-primary board__tool" id="board-expand" aria-pressed="false">
+                        <span aria-hidden="true" id="board-expand-icon">⛶</span> <span class="board__tool-name" id="board-expand-label">Pantalla completa</span>
+                    </button>
                 </div>
 
                 <div class="court-stage">
@@ -623,10 +657,18 @@
                 </div>
 
                 <div class="board__actions">
-                    <button type="button" class="btn btn-warning" id="board-undo" data-i18n="board.undo">↩️ Deshacer</button>
-                    <button type="button" class="btn btn-outline-secondary" id="board-reset" data-i18n="board.resetTokens">🔄 Recolocar fichas</button>
-                    <button type="button" class="btn btn-outline-danger" id="board-clear" data-i18n="board.clear">🗑️ Limpiar</button>
-                    <button type="button" class="btn btn-primary" id="board-download" data-i18n="board.download">⬇️ PNG</button>
+                    <button type="button" class="btn btn-warning board__action" id="board-undo" title="Deshacer" aria-label="Deshacer"
+                        data-i18n-attr="title:board.undo;aria-label:board.undo">
+                        <span aria-hidden="true">↩️</span> <span class="board__action-label" data-i18n="board.undo">Deshacer</span></button>
+                    <button type="button" class="btn btn-outline-secondary board__action" id="board-reset" title="Recolocar fichas" aria-label="Recolocar fichas"
+                        data-i18n-attr="title:board.resetTokens;aria-label:board.resetTokens">
+                        <span aria-hidden="true">🔄</span> <span class="board__action-label" data-i18n="board.resetTokens">Recolocar fichas</span></button>
+                    <button type="button" class="btn btn-outline-danger board__action" id="board-clear" title="Limpiar" aria-label="Limpiar"
+                        data-i18n-attr="title:board.clear;aria-label:board.clear">
+                        <span aria-hidden="true">🗑️</span> <span class="board__action-label" data-i18n="board.clear">Limpiar</span></button>
+                    <button type="button" class="btn btn-primary board__action" id="board-download" title="Descargar PNG" aria-label="Descargar PNG"
+                        data-i18n-attr="title:board.download;aria-label:board.download">
+                        <span aria-hidden="true">⬇️</span> <span class="board__action-label" data-i18n="board.download">Descargar PNG</span></button>
                 </div>
             </div>
         </section>

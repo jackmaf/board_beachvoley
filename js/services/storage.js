@@ -169,6 +169,23 @@
     /** @returns {boolean} `false` si no cupo. */
     const saveBoard = (board) => write(STORAGE_KEYS.BOARD, board);
 
+    /** Tamaño de botones y fichas de la pizarra (texto plano; lo valida `VP.board.normalizeSize`). */
+    function getBoardSize() {
+        try {
+            return localStorage.getItem(STORAGE_KEYS.BOARD_SIZE);
+        } catch {
+            return null;
+        }
+    }
+
+    function saveBoardSize(size) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.BOARD_SIZE, size);
+        } catch (error) {
+            console.warn('[storage] No se pudo guardar el tamaño de la pizarra:', error);
+        }
+    }
+
     // ---------------------------------------------------------------------
     // Preferencias
     // ---------------------------------------------------------------------
@@ -287,6 +304,8 @@
         savePhotos,
         getBoard,
         saveBoard,
+        getBoardSize,
+        saveBoardSize,
         getTheme,
         saveTheme,
         getLanguage,

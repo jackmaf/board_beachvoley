@@ -69,3 +69,13 @@ test('una pizarra guardada dañada se repara sin perder lo válido', () => {
 
     assert.deepEqual(board.sanitizeBoard('basura'), board.createBoard());
 });
+
+test('tamaños: escala de las fichas alrededor de su centro y valores desconocidos al normal', () => {
+    assert.deepEqual(Object.keys(board.SIZES), ['m', 'l', 'xl']);
+    assert.equal(board.tokenTransform({ x: 30, y: 50 }, 'm'), 'translate(30 50)');
+    assert.equal(board.tokenTransform({ x: 30, y: 50 }, 'l'), 'translate(30 50) scale(1.25)');
+    assert.equal(board.tokenTransform({ x: 30, y: 50 }, 'xl'), 'translate(30 50) scale(1.5)');
+    assert.equal(board.normalizeSize('gigante'), 'm');
+    assert.equal(board.normalizeSize(null), 'm');
+    assert.equal(board.tokenTransform({ x: 1, y: 2 }, undefined), 'translate(1 2)');
+});

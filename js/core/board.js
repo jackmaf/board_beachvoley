@@ -32,6 +32,30 @@
     /** Colores (la vista los traduce a tokens CSS): tinta, equipo A, equipo B y marcador. */
     const COLORS = Object.freeze(['ink', 'a', 'b', 'mark']);
 
+    /**
+     * Tamaños de la pizarra (control «A A A»): factor de escala de botones, colores y
+     * fichas. «m» es el normal; los grandes ayudan con el dedo, al sol o en una tablet lejos.
+     */
+    const SIZES = Object.freeze({ m: 1, l: 1.25, xl: 1.5 });
+
+    /**
+     * Tamaño válido (un valor guardado desconocido vuelve al normal).
+     * @param {string} [size]
+     * @returns {'m'|'l'|'xl'}
+     */
+    const normalizeSize = (size) => (Object.prototype.hasOwnProperty.call(SIZES, size) ? size : 'm');
+
+    /**
+     * `transform` SVG de una ficha: posición y escala según el tamaño elegido.
+     * La escala se aplica alrededor de su centro (la ficha está dibujada en 0,0).
+     * @param {{x:number,y:number}} token
+     * @param {string} [size]
+     */
+    function tokenTransform(token, size) {
+        const scale = SIZES[normalizeSize(size)];
+        return scale === 1 ? `translate(${token.x} ${token.y})` : `translate(${token.x} ${token.y}) scale(${scale})`;
+    }
+
     /** Trazos máximos guardados: la pizarra es para explicar, no para un mural infinito. */
     const MAX_STROKES = 200;
 
@@ -198,6 +222,9 @@
         BOARD,
         TOOLS,
         COLORS,
+        SIZES,
+        normalizeSize,
+        tokenTransform,
         MAX_STROKES,
         ERASE_RADIUS,
         defaultTokens,

@@ -30,7 +30,8 @@
         THEME: 'voley-theme',                // Tema visual elegido
         LANGUAGE: 'voley-language',          // Idioma de la interfaz ('es' | 'en')
         PHOTOS: 'voley-photos',              // Fotos de jugadores y duplas (por nombre)
-        BOARD: 'voley-board'                 // Pizarra táctica (trazos y fichas)
+        BOARD: 'voley-board',                // Pizarra táctica (trazos y fichas)
+        BOARD_SIZE: 'voley-board-size'       // Tamaño de botones y fichas de la pizarra ('m' | 'l' | 'xl')
     });
 
     /**
