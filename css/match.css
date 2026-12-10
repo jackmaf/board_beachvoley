@@ -243,6 +243,12 @@
     animation: menu-in 0.2s var(--ease-bounce);
 }
 
+/* «Cancha grande» (data-focus-mod): no hay carriles, así que el menú puede ser más ancho */
+.action-menu--wide {
+    width: calc(100% - 2 * var(--space-2));
+    max-width: 480px;
+}
+
 .action-menu__title {
     font-size: 1.15rem;
     font-weight: 700;

@@ -85,7 +85,7 @@
             (skill) => `
             <input class="btn-check" type="radio" name="swipeSkill" id="swipe-skill-${skill.key}" value="${skill.key}"
                 autocomplete="off" ${pending && skill.key === pending.actionDetail ? 'checked' : ''}>
-            <label class="btn btn-sm btn-outline-secondary text-nowrap" for="swipe-skill-${skill.key}">${skill.emoji} ${escapeHtml(i18n.skill(skill.key))}</label>`
+            <label class="btn btn-sm btn-outline-secondary text-nowrap swipe-sheet__skill" for="swipe-skill-${skill.key}">${skill.emoji} ${escapeHtml(i18n.skill(skill.key))}</label>`
         ).join('');
     }
 

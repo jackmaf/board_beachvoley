@@ -381,7 +381,7 @@
                     </div>
 
                     <!-- Menú para elegir jugador y tipo de acción tras tocar la cancha -->
-                    <div class="action-menu" id="player-menu" role="dialog" aria-labelledby="action-menu-title"
+                    <div class="action-menu" id="player-menu" role="dialog" aria-labelledby="action-menu-title" data-focus-mod="action-menu--wide"
                         hidden>
                         <h3 id="action-menu-title" class="action-menu__title" data-i18n="scout.menuTitle">¿Quién fue el responsable?</h3>
 
@@ -548,7 +548,7 @@
                     <p class="swipe-scout__hint" id="swipe-hint" data-i18n="swipe.hint" data-focus-hide>👆 Desliza desde donde se golpeó hasta donde cayó el balón</p>
 
                     <!-- Confirmación: todo viene propuesto; un toque en el jugador registra -->
-                    <div class="swipe-sheet vstack gap-2" id="swipe-sheet" role="dialog"
+                    <div class="swipe-sheet vstack gap-2" id="swipe-sheet" role="dialog" data-focus-mod="swipe-sheet--wide"
                         aria-labelledby="swipe-sheet-title" hidden>
                         <p class="swipe-sheet__reason" id="swipe-reason"></p>
 
@@ -565,7 +565,7 @@
                         </div>
 
                         <!-- Gestos técnicos: generados desde VP.constants.SKILLS -->
-                        <div class="swipe-sheet__skills d-flex gap-2" id="swipe-skills" role="radiogroup"
+                        <div class="swipe-sheet__skills d-flex gap-2" id="swipe-skills" role="radiogroup" data-focus-mod="swipe-sheet__skills--wrap"
                             aria-label="Gesto técnico" data-i18n-attr="aria-label:common.skill"></div>
 
                         <!-- Recepción (opcional) en una sola línea: un toque = quién recibió + calidad 0-3.

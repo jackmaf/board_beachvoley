@@ -14,7 +14,8 @@
  * hay un menú abierto encima) o al salir de la pantalla completa del navegador.
  *
  * Como el CSS usa una sola clase por selector, cada pieza recibe su modificador:
- * `court-area--focus`, `court-stage--fill`, `court-zone--fill` y `court--fill`.
+ * `court-area--focus`, `court-stage--fill`, `court-zone--fill` y `court--fill`. Lo que
+ * deba cambiar dentro (hoja, menú) lleva el suyo en `data-focus-mod` y lo oculto, `data-focus-hide`.
  */
 (function (root) {
     'use strict';
@@ -52,6 +53,8 @@
             if (hadFit) court.classList.toggle('court--fit', !active);
             bar.hidden = !active;
             area.querySelectorAll('.scroll-rail, [data-focus-hide]').forEach((node) => (node.hidden = active));
+            // Piezas que aprovechan el espacio extra (p. ej. gestos en varias filas): su modificador en data-focus-mod
+            area.querySelectorAll('[data-focus-mod]').forEach((node) => node.classList.toggle(node.dataset.focusMod, active));
             toggle.setAttribute('aria-pressed', String(active));
 
             if (active) {

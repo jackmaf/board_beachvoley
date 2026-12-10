@@ -155,6 +155,12 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
+/* «Cancha grande» (data-focus-mod): no hay carriles, así que la hoja usa todo el ancho */
+.swipe-sheet--wide {
+    right: var(--space-2);
+    left: var(--space-2);
+}
+
 .swipe-sheet__reason {
     margin: 0;
     color: var(--color-text-muted);
@@ -178,6 +184,26 @@
     padding-bottom: var(--space-1);
     overflow-x: auto;
     scrollbar-width: thin;
+}
+
+/*
+ * «Cancha grande» (data-focus-mod): con espacio de sobra los gestos no se deslizan,
+ * se reparten en varias filas, más altos y con letra mayor. Los botones leen estas
+ * variables desde .swipe-sheet__skill (así no hace falta un selector anidado).
+ */
+.swipe-sheet__skills--wrap {
+    --skill-grow: 1;
+    --skill-pad-y: 0.65rem;
+    --skill-font: 1rem;
+    flex-wrap: wrap;
+    overflow-x: visible;
+}
+
+/* Cada gesto (mix con .btn .btn-sm): tamaño normal salvo dentro de --wrap */
+.swipe-sheet__skill {
+    --bs-btn-padding-y: var(--skill-pad-y, 0.25rem);
+    --bs-btn-font-size: var(--skill-font, 0.875rem);
+    flex: var(--skill-grow, 0) 1 auto;
 }
 
 .swipe-sheet__title {

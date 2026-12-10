@@ -438,7 +438,9 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
   fija sobre cabecera y barra inferior (`court-area--focus`, z-index 2000, `touch-action: none`) y pide `requestFullscreen()`
   donde existe. Cada pieza lleva su modificador: `court-stage--fill`, `court-zone--fill` (`container-type: size`) y
   `court--fill` (`width: min(100cqw, 50cqh)`); en Swipe quita además `.court--fit` mientras dura. Oculta los carriles y lo
-  marcado con `data-focus-hide`. Arriba, `.focus-bar` (de `#tpl-focus-bar`): ↩️ Deshacer, marcador «A 12 - 9 B» con 🏐 en
+  marcado con `data-focus-hide`, y pone el modificador de `data-focus-mod` a lo que aprovecha el espacio: hoja de Swipe a
+  todo el ancho (`swipe-sheet--wide`), gestos en varias filas y más grandes (`swipe-sheet__skills--wrap`, que fija
+  `--skill-grow/-pad-y/-font` para `.swipe-sheet__skill`) y menú de Scout más ancho (`action-menu--wide`). Arriba, `.focus-bar` (de `#tpl-focus-bar`): ↩️ Deshacer, marcador «A 12 - 9 B» con 🏐 en
   quien saca y ✕. El 🏐 se apaga con `focus-bar__serve--off` (`visibility`), no con `hidden`: así no se descoloca la rejilla.
   Se sale con ✕, Esc (si no hay menú u hoja abiertos encima), al salir de la pantalla completa o al volver a la vista. En
   375 × 740 la cancha pasa de 183 × 366 a 295 × 590 px en Scout y de 150 × 300 a 291 × 583 px en Swipe.
