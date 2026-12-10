@@ -26,13 +26,16 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config (sin repetir y del mismo género que el compañero).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
-- **Datos**: `localStorage` con copia de seguridad (exportar/importar).
-- **Recomendaciones con IA** (Config): elige partido y dupla y abre Gemini con un prompt estructurado (2 estrategias, 2 debilidades, mapa de calor de ataque) y un resumen JSON del partido en la URL (`?q=`, como el botón de WhatsApp). El prompt también se copia; si la URL pasa de 8.000 caracteres se abre Gemini sin texto para pegarlo.
+- **Recomendaciones con IA** (Config): elige partido (en curso o del historial) y dupla, y abre Gemini en otra pestaña con un
+  prompt estructurado (resumen, 2 estrategias contra el rival, 2 debilidades con ejercicio, mapa 3×3 de ataque y plan de
+  juego) y un resumen JSON del partido en la URL (`?q=`, como el botón de WhatsApp). El prompt también se copia; si la URL
+  pasa de 8.000 caracteres se abre Gemini sin texto para pegarlo. Es la única función que envía datos fuera del dispositivo (ver 6.11).
+- **Datos**: `localStorage` con copia de seguridad (exportar/importar, incluye fotos y pizarra) y borrado total.
 
 | Aspecto | Detalle |
 |---|---|
 | Stack | HTML5 + **Bootstrap 5.3.9** (sólo CSS) + CSS propio con BEM + JavaScript vanilla (ES2020), **sin build** |
-| Externos | Bootstrap 5.3.9 (jsDelivr + SRI) · **i18next 23.16.8** (jsDelivr + SRI) · `html2pdf.js 0.10.1` (CDN) · Google Fonts *Outfit* · API **DiceBear** (sólo la URL de avatar del CSV exportado) |
+| Externos | Bootstrap 5.3.9 (jsDelivr + SRI) · **i18next 23.16.8** (jsDelivr + SRI) · `html2pdf.js 0.10.1` (CDN) · Google Fonts *Outfit* · API **DiceBear** (sólo la URL de avatar del CSV exportado) · **Gemini** (`gemini.google.com/app?q=…`, sólo un enlace que abre el usuario; sin API ni clave) |
 | Ejecutar | Abrir `index.html` en el navegador (funciona con `file://`) |
 | Tests | `npm test` → `node --test` (Node ≥ 18, sin instalar nada) |
 
@@ -103,7 +106,7 @@ voley playa/
 │   │   ├── prize-panel.js     Sección de premios al crear + pestaña «Premios» del detalle
 │   │   ├── tournaments-view.js
 │   │   ├── kotc-view.js       Pista en vivo de Queen & King of the Court
-│   │   ├── config-view.js     Formulario del partido (+ 🎲 nombres al azar), tema, backup
+│   │   ├── config-view.js     Formulario del partido (+ 🎲 nombres al azar), tema, backup, IA, borrado total
 │   │   ├── scout-view.js
 │   │   ├── swipe-view.js      Scout por gesto («Swipe»): deslizar golpe → caída + un toque
 │   │   ├── board-view.js      Pizarra táctica: dibujar, flechas, goma, fichas, deshacer, PNG
@@ -115,14 +118,14 @@ voley playa/
 ```
 
 ```mermaid
-pie showData title Líneas por capa (≈19.800)
-    "Vistas JS" : 4855
+pie showData title Líneas por capa (≈20.100)
+    "Vistas JS" : 4936
     "CSS (BEM)" : 4501
-    "Núcleo puro JS" : 3368
-    "Store + servicios + UI JS" : 2659
-    "index.html" : 1669
-    "Diccionarios i18n" : 1620
-    "Tests" : 1142
+    "Núcleo puro JS" : 3382
+    "Store + servicios + UI JS" : 2702
+    "index.html" : 1685
+    "Diccionarios i18n" : 1683
+    "Tests" : 1228
 ```
 
 ---
@@ -175,13 +178,14 @@ flowchart TB
         SW[swipe-scout]
         BD[board]
         RN[random-names]
+        AI[ai-coach]
         AV[avatars]
         UT[utils]
         C[constants]
     end
 
     LS[("💾 localStorage")]
-    EXT["☁️ DiceBear · html2pdf"]
+    EXT["☁️ DiceBear · html2pdf · Gemini"]
 
     V --> UI
     SV & SWV & LV & MA --> STORE
@@ -190,7 +194,9 @@ flowchart TB
     STV --> TS
     SWV --> SW
     BV --> BD
-    CV --> RN
+    CV --> RN & AI
+    EXP --> AI
+    AI --> SE & RULES
     KV --> KE
     TV & PP --> TE & PE
     SVG --> BD
@@ -245,7 +251,7 @@ stateDiagram-v2
 | Vista | `data-view` | Notas |
 |---|---|---|
 | Torneos | `vista-torneos` | Siempre disponible |
-| Config | `vista-configuracion` | Partido, tema, backup, borrado total |
+| Config | `vista-configuracion` | Partido (con 🎲), tema, recomendaciones con IA, backup, borrado total |
 | Marcador | `vista-marcador-vivo` | Habilitada sólo con partido en curso |
 | Scout | `vista-registro` | Habilitada sólo con partido en curso |
 | Swipe | `vista-swipe` | Scout por gesto (prueba, convive con el clásico). Habilitada sólo con partido en curso |
@@ -609,6 +615,36 @@ Botón 🎲 (`<template id="tpl-random-name">`) al final de cada input de nombre
 la lista; dupla = «Tiburones Dorados» (ES) / «Golden Sharks» (EN) según el idioma activo. Nunca repite un nombre del
 formulario. Tras rellenar lanza `input` para que se actualicen la foto por defecto y el selector de saque.
 
+### 6.11 Recomendaciones con IA (Gemini)
+
+Tarjeta «✨ Recomendaciones con IA» de Config: selector de partido (el en curso, si tiene puntos, y el historial del más
+reciente al más antiguo), selector «Analizar para» (dupla A o B) y botón que abre Gemini.
+
+```mermaid
+flowchart LR
+    M["Partido elegido<br/>(en curso o historial)"] --> D["aiCoach.buildMatchDigest<br/>(puro, testeado)"]
+    D --> J["JSON compacto: partido, sets,<br/>equipos, jugadores, zonasDeCaida"]
+    J --> P["t('ai.prompt', { myTeam, rival, data })"]
+    P --> C["exporters.openAssistant:<br/>copia el prompt (síncrono)"]
+    C --> U{"buildAssistantUrl<br/>¿URL ≤ 8.000?"}
+    U -->|sí| G1["gemini.google.com/app?q=prompt"]
+    U -->|no| G2["gemini.google.com/app<br/>(pegar con Ctrl+V)"]
+```
+
+- **Por qué un resumen y no el JSON completo:** el prompt viaja en la URL y Google rechaza URLs muy largas. El resumen trae
+  marcador y sets, por dupla puntos ganados/directos, errores propios, side-out %, break %, aces, errores de saque y
+  recepción media; por jugador (sólo si el partido se anotó en Scout/Swipe) puntos, errores, eficacia y desglose por gesto.
+  Un partido del Marcador Vivo no inventa jugadores ni zonas.
+- **Zonas de caída:** cuadrícula 3 × 3 del campo rival por equipo (`landingZone`): filas red / medio / fondo y columnas
+  izq / centro / der **vistas desde quien golpea** (para A, que juega arriba, su izquierda es la x alta), más «fuera» y
+  «enSuCampo». Cada celda es el texto «puntos/errores» («3/1») para que el JSON ocupe la mitad.
+- **Copiar:** `exporters.copyText` usa `textarea` + `execCommand('copy')` de forma síncrona, porque justo después se abre
+  otra pestaña (la API asíncrona falla si el documento pierde el foco y no existe en contextos no seguros). Debe
+  llamarse dentro del clic para que el navegador no bloquee la pestaña.
+- **Privacidad:** es lo único que sale del dispositivo: nombres de duplas y jugadores y estadísticas del partido, dentro de
+  una URL de Google que abre el propio usuario. No hay API, clave ni servidor propio.
+- Textos y respuesta en el idioma activo (`ai.prompt` en `es.js` / `en.js`).
+
 ## 7. Convenciones de código
 
 ### CSS — Bootstrap 5.3 + BEM
@@ -675,7 +711,8 @@ formulario. Tras rellenar lanza `input` para que se actualicen la foto por defec
 
 ```bash
 npm test          # 91 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
-                  # Swipe, pizarra, nombres al azar, avatares, resumen para la IA) + diccionarios i18n (paridad ES/EN y claves usadas)
+                  # Swipe, pizarra, nombres al azar, resumen para la IA, avatares)
+                  # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
 Además, durante el desarrollo se usan pruebas end-to-end con Chrome headless (por CDP, fuera del repo): partidos completos,
@@ -702,7 +739,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Nueva estadística de torneo | `core/tournament-stats.js` (+ tests) → `renderTournamentStats` en `stats-view.js` + textos `tStats.*` |
 | Nueva métrica del jugador | `computePlayerProfile` en `core/stats-engine.js` → `player-dashboard.js` → `exporters.js` |
 | Nuevo tema | Bloque `[data-theme="…"]` en `css/tokens.css` + opción en el `theme-picker` de `index.html`; si es oscuro, `data-bs-theme="dark"` en `applyTheme()` |
-| Nueva vista | `<section class="view">` + botón `bottom-nav__item[data-view]` + `VP.router.register()` en su archivo de vista |
+| Nueva vista | `<section class="view">` + botón `bottom-nav__item[data-view]` + `VP.router.register()` en su archivo de vista. La barra ya tiene 6 accesos (el máximo cómodo a 320 px): una vista secundaria se abre desde la cabecera (como la Pizarra) o desde otra vista (como la pista Q&K) con `VP.router.go(id)` |
 | Cambiar persistencia (p. ej. backend) | Sólo `js/services/storage.js` |
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
