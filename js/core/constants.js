@@ -164,6 +164,13 @@
     const MAX_PRIZE_PLACES = 8;
 
     /**
+     * Asistente de IA para las recomendaciones tácticas (botón de Config).
+     * El prompt va en `?q=`; por encima de `maxUrlLength` caracteres se abre sin
+     * texto y el usuario lo pega (Google rechaza URLs muy largas).
+     */
+    const AI_ASSISTANT = Object.freeze({ url: 'https://gemini.google.com/app', maxUrlLength: 8000 });
+
+    /**
      * Queen & King of the Court: valores por defecto.
      *  - targetPoints:     puntos para ganar (sólo se puntúa desde el trono).
      *  - timeLimitMinutes: 0 = sin límite de tiempo.
@@ -213,6 +220,7 @@
         PRIZE_PRESETS,
         MAX_PRIZE_PLACES,
         KOTC_DEFAULTS,
+        AI_ASSISTANT,
         THRONE_LABEL,
         PHOTO,
         SPINNER_THRESHOLD

@@ -27,6 +27,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
 - **Datos**: `localStorage` con copia de seguridad (exportar/importar).
+- **Recomendaciones con IA** (Config): elige partido y dupla y abre Gemini con un prompt estructurado (2 estrategias, 2 debilidades, mapa de calor de ataque) y un resumen JSON del partido en la URL (`?q=`, como el botón de WhatsApp). El prompt también se copia; si la URL pasa de 8.000 caracteres se abre Gemini sin texto para pegarlo.
 
 | Aspecto | Detalle |
 |---|---|
@@ -77,13 +78,14 @@ voley playa/
 │   │   ├── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos
 │   │   ├── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
 │   │   ├── random-names.js    Nombres al azar de jugadores (mismo género que el compañero) y duplas (ES/EN)
-│   │   └── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
+│   │   ├── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
+│   │   └── ai-coach.js        Resumen compacto de un partido + enlace a Gemini con el prompt (?q=)
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
 │   │   ├── storage.js         ÚNICO acceso a localStorage + backup (incluye fotos y pizarra)
 │   │   ├── i18n.js            t(), idioma activo, dinero COP, traducción de códigos del núcleo
 │   │   ├── photos.js          Fotos de jugadores/duplas: biblioteca por nombre, compresión, URLs
-│   │   └── exporters.js       Descargas PDF / CSV / JSON / backup
+│   │   └── exporters.js       Descargas PDF / CSV / JSON / backup · abrir Gemini con el prompt
 │   ├── state/
 │   │   └── match-store.js     Store del partido en curso (patrón observador)
 │   ├── ui/
@@ -672,8 +674,8 @@ formulario. Tras rellenar lanza `input` para que se actualicen la foto por defec
 ## 8. Cómo probar
 
 ```bash
-npm test          # 87 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
-                  # Swipe, pizarra, nombres al azar, avatares) + diccionarios i18n (paridad ES/EN y claves usadas)
+npm test          # 91 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+                  # Swipe, pizarra, nombres al azar, avatares, resumen para la IA) + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
 Además, durante el desarrollo se usan pruebas end-to-end con Chrome headless (por CDP, fuera del repo): partidos completos,
@@ -709,6 +711,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |
+| Cambiar el prompt o los datos que se envían a la IA | Texto en `ai.prompt` de `js/i18n/es.js` y `en.js`; datos en `buildMatchDigest` de `js/core/ai-coach.js` (+ `tests/ai-coach.test.js`); URL y límite en `AI_ASSISTANT` de `constants.js` |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 
 ---

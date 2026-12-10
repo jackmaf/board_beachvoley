@@ -348,6 +348,37 @@
             importConfirm: 'Importar',
             imported: 'Datos importados. Recargando…'
         },
+        ai: {
+            title: '✨ Recomendaciones con IA',
+            hint: 'Abre Gemini con el resumen del partido y un prompt listo: 2 estrategias para enfrentar al rival, 2 debilidades a mejorar y un mapa de calor de ataque. El texto también se copia por si hay que pegarlo.',
+            matchLabel: 'Partido a analizar',
+            teamLabel: 'Analizar para',
+            noMatches: 'Aún no hay partidos con puntos',
+            inProgress: '▶️ En curso: {{match}}',
+            button: '✨ Pedir recomendaciones a Gemini',
+            opened: 'Gemini abierto con el análisis. Si el texto no aparece, pégalo (Ctrl+V): ya está copiado.',
+            openedPaste: 'El análisis es largo para el enlace: ya está copiado, pégalo en Gemini (Ctrl+V).',
+            copyFailed: 'No se pudo copiar el análisis. Inténtalo con otro navegador.',
+            prompt: `Actúa como entrenador experto y analista táctico de voley playa 2 vs 2.
+Te paso las estadísticas de un partido registrado con la app «Voley Playa Scout». Mi equipo es «{{myTeam}}» (equipo {{myId}} en los datos) y el rival es «{{rival}}» (equipo {{rivalId}}).
+
+Cómo leer los datos:
+- puntosDirectos = puntos ganados por acción propia; erroresPropios = errores que suman al rival.
+- sideOutPct = % de rallies ganados recibiendo; breakPct = % de rallies ganados sacando.
+- recepcionMedia = calidad media de recepción en escala 0-3 (null = sin datos).
+- zonasDeCaida.A / zonasDeCaida.B = dónde cayeron los balones que golpeó ese equipo en el campo rival: filas red / medio / fondo (distancia a la red) y columnas izq / centro / der vistas desde quien golpea; cada celda es «puntos/errores» ("3/1" = 3 puntos y 1 error). «fuera» y «enSuCampo» son balones que no pasaron o se fueron.
+
+Responde en español, claro y concreto, con este formato:
+1. 📋 Resumen del partido (3-4 líneas).
+2. ✅ Al menos 2 estrategias viables para enfrentar a «{{rival}}»: qué hacer, por qué (cita los datos) y cómo aplicarlo en el partido.
+3. ⚠️ Al menos 2 debilidades de «{{myTeam}}» que se deben mejorar, con un ejercicio de entrenamiento concreto para cada una.
+4. 🔥 Mapa de calor de la mitad de cancha de «{{rival}}»: una cuadrícula 3×3 (red / medio / fondo × izquierda / centro / derecha) con el % de ataques recomendado a cada zona y por qué serían más efectivos ahí. Si puedes, genera también un gráfico visual del mapa.
+5. 🎯 Plan de juego en 3 claves para el próximo partido.
+Si faltan datos (por ejemplo, jugadores o zonas), indícalo y basa el análisis en lo que haya.
+
+Datos del partido (JSON):
+{{data}}`
+        },
         reset: {
             button: '🚨 Borrar todos los datos y reiniciar',
             firstTitle: '🚨 Atención',

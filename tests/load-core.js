@@ -13,5 +13,6 @@ require('../js/core/stats-engine.js');
 require('../js/core/swipe-scout.js');
 require('../js/core/random-names.js');
 require('../js/core/board.js');
+require('../js/core/ai-coach.js');
 
 module.exports = globalThis.VP;

@@ -340,6 +340,38 @@
             importConfirm: 'Import',
             imported: 'Data imported. Reloading…'
         },
+        ai: {
+            title: '✨ AI recommendations',
+            hint: 'Opens Gemini with a match summary and a ready-made prompt: 2 strategies to face the opponent, 2 weaknesses to improve and an attack heat map. The text is also copied in case you need to paste it.',
+            matchLabel: 'Match to analyse',
+            teamLabel: 'Analyse for',
+            noMatches: 'No matches with points yet',
+            inProgress: '▶️ In progress: {{match}}',
+            button: '✨ Ask Gemini for recommendations',
+            opened: 'Gemini opened with the analysis. If the text doesn’t appear, paste it (Ctrl+V): it’s already copied.',
+            openedPaste: 'The analysis is too long for the link: it’s copied, paste it into Gemini (Ctrl+V).',
+            copyFailed: 'The analysis could not be copied. Try another browser.',
+            prompt: `Act as an expert 2 vs 2 beach volleyball coach and tactical analyst.
+Here are the statistics of a match recorded with the «Voley Playa Scout» app (data keys are in Spanish). My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}).
+
+How to read the data:
+- puntosDirectos = points won by the team's own action; erroresPropios = own errors that give the opponent a point.
+- sideOutPct = % of rallies won while receiving; breakPct = % of rallies won while serving.
+- recepcionMedia = average reception quality on a 0-3 scale (null = no data).
+- zonasDeCaida.A / zonasDeCaida.B = where the balls hit by that team landed in the opponent's half: rows red (net) / medio (middle) / fondo (deep) and columns izq (left) / centro / der (right) as seen by the hitter; each cell is «points/errors» ("3/1" = 3 points and 1 error). «fuera» (out) and «enSuCampo» (own side) are balls that went out or didn't cross.
+- Skill names: Ataque = attack, Saque = serve, Bloqueo = block, Antebrazos = dig, Garrita = cobra/knuckle, Toque = shot, Dedos = set.
+
+Answer in English, clearly and concretely, with this format:
+1. 📋 Match summary (3-4 lines).
+2. ✅ At least 2 viable strategies to face «{{rival}}»: what to do, why (quote the data) and how to apply it in the match.
+3. ⚠️ At least 2 weaknesses of «{{myTeam}}» to improve, with a concrete training drill for each one.
+4. 🔥 Heat map of «{{rival}}»'s half of the court: a 3×3 grid (net / middle / deep × left / centre / right) with the recommended % of attacks to each zone and why they would be more effective there. If you can, also generate a visual chart of the map.
+5. 🎯 Game plan with 3 keys for the next match.
+If data is missing (for example, players or zones), say so and base the analysis on what is available.
+
+Match data (JSON):
+{{data}}`
+        },
         reset: {
             button: '🚨 Delete all data and restart',
             firstTitle: '🚨 Warning',

@@ -1,14 +1,15 @@
 /**
  * @file config-view.js
  * @description Vista "Config": formulario del partido (equipos, jugadores,
- * sus fotos y reglas), tema visual, copia de seguridad y borrado total de datos.
+ * sus fotos y reglas), tema visual, copia de seguridad, recomendaciones con IA
+ * (Gemini) y borrado total de datos.
  */
 (function (root) {
     'use strict';
 
     const VP = (root.VP = root.VP || {});
     const { byId, qsa } = VP.dom;
-    const { toInt } = VP.utils;
+    const { toInt, escapeHtml } = VP.utils;
     const { toast, confirm } = VP.feedback;
     const store = VP.matchStore;
     const i18n = VP.i18n;
@@ -101,6 +102,7 @@
         }
 
         if (store.hasMatch() && !pendingTournamentLink) fillForm(store.getState().config);
+        renderAiOptions();
     }
 
     /**
@@ -242,6 +244,83 @@
     }
 
     // ---------------------------------------------------------------------
+    // Recomendaciones con IA (Gemini)
+    // ---------------------------------------------------------------------
+
+    /** Partido elegido en el selector de IA ('current' o índice del historial). */
+    function getAiMatch() {
+        const value = byId('select-ai-match').value;
+        if (value === 'current') return store.hasPoints() ? store.getState() : null;
+        return value === '' ? null : VP.storage.getHistory()[Number(value)] || null;
+    }
+
+    /** Etiqueta «A vs B · 2-1 · 12 nov 18:30» de un partido. */
+    function describeAiMatch(match) {
+        const won = VP.rules.countSetsWon(match.sets || [], match.config || {});
+        const timestamp = match.finishedAt || match.points?.[match.points.length - 1]?.timestamp;
+        const date = timestamp
+            ? new Date(timestamp).toLocaleString(i18n.getLocale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+            : '';
+        return `${match.config.teamA} vs ${match.config.teamB} · ${won.A}-${won.B}${date ? ` · ${date}` : ''}`;
+    }
+
+    /**
+     * Rellena los selectores de partido (en curso + historial, del más reciente
+     * al más antiguo) y de equipo, conservando la elección si sigue disponible.
+     */
+    function renderAiOptions() {
+        const matchSelect = byId('select-ai-match');
+        const previous = matchSelect.value;
+        const options = [];
+        if (store.hasPoints()) options.push({ value: 'current', label: t('ai.inProgress', { match: describeAiMatch(store.getState()) }) });
+        const history = VP.storage.getHistory();
+        for (let i = history.length - 1; i >= 0; i--) {
+            if (history[i]?.config && history[i].points?.length) options.push({ value: String(i), label: describeAiMatch(history[i]) });
+        }
+
+        matchSelect.innerHTML = options.length
+            ? options.map((o) => `<option value="${o.value}">${escapeHtml(o.label)}</option>`).join('')
+            : `<option value="">${escapeHtml(t('ai.noMatches'))}</option>`;
+        if (options.some((o) => o.value === previous)) matchSelect.value = previous;
+        matchSelect.disabled = !options.length;
+        renderAiTeams();
+    }
+
+    /** Opciones «Analizar para» con los nombres de las duplas del partido elegido. */
+    function renderAiTeams() {
+        const teamSelect = byId('select-ai-team');
+        const match = getAiMatch();
+        const previous = teamSelect.value || 'A';
+        teamSelect.innerHTML = match
+            ? ['A', 'B'].map((id) => `<option value="${id}">${escapeHtml(match.config[`team${id}`] || id)}</option>`).join('')
+            : '';
+        teamSelect.value = previous;
+        teamSelect.disabled = !match;
+        byId('btn-ai-gemini').disabled = !match;
+    }
+
+    /** Arma el prompt con el resumen del partido y abre Gemini. */
+    function handleAskAssistant() {
+        const match = getAiMatch();
+        if (!match) return;
+        const myId = byId('select-ai-team').value === 'B' ? 'B' : 'A';
+        const rivalId = myId === 'A' ? 'B' : 'A';
+        const digest = VP.aiCoach.buildMatchDigest(match);
+        const prompt = t('ai.prompt', {
+            myTeam: digest.equipos[myId].nombre,
+            myId,
+            rival: digest.equipos[rivalId].nombre,
+            rivalId,
+            data: JSON.stringify(digest)
+        });
+
+        const { prefilled, copied } = VP.exporters.openAssistant(prompt);
+        if (prefilled) toast(t('ai.opened'), { type: 'success' });
+        else if (copied) toast(t('ai.openedPaste'), { type: 'info' });
+        else toast(t('ai.copyFailed'), { type: 'error' });
+    }
+
+    // ---------------------------------------------------------------------
     // Nombres al azar (🎲)
     // ---------------------------------------------------------------------
 
@@ -299,6 +378,8 @@
             toast(t('backup.exported'), { type: 'success' });
         });
         byId('input-backup-import').addEventListener('change', handleImport);
+        byId('select-ai-match').addEventListener('change', renderAiTeams);
+        byId('btn-ai-gemini').addEventListener('click', handleAskAssistant);
         byId('btn-reset-db').addEventListener('click', handleReset);
 
         // Cambio de idioma: textos que pinta esta vista con JS

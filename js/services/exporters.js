@@ -1,7 +1,8 @@
 /**
  * @file exporters.js
  * @description Generación y descarga de archivos: reporte del jugador
- * (PDF / CSV / JSON) y copia de seguridad completa de la app.
+ * (PDF / CSV / JSON), copia de seguridad completa de la app y envío del
+ * resumen de un partido a la IA (Gemini) para pedir recomendaciones.
  *
  * Las descargas usan URIs "data:" (no `blob:`): cuando la app se abre desde
  * una ruta de red como `file://wsl.localhost/…`, Chrome bloquea las URLs
@@ -159,6 +160,46 @@
         }
     }
 
+    /**
+     * Copia un texto al portapapeles de forma SÍNCRONA (textarea + execCommand).
+     * Se usa en lugar de `navigator.clipboard` porque justo después se abre otra
+     * pestaña: la API asíncrona falla si el documento pierde el foco, y además no
+     * existe en contextos no seguros.
+     * @param {string} text
+     * @returns {boolean} ¿Se copió?
+     */
+    function copyText(text) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.className = 'visually-hidden';
+        document.body.appendChild(area);
+        area.select();
+        let copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch {
+            copied = false;
+        }
+        area.remove();
+        if (!copied) navigator.clipboard?.writeText(text).catch(() => {});
+        return copied;
+    }
+
+    /**
+     * Abre Gemini en otra pestaña con el prompt escrito (como el botón de
+     * WhatsApp) y lo deja también copiado, por si el enlace no lo precarga.
+     * Debe llamarse dentro del clic del usuario para que no se bloquee la pestaña.
+     * @param {string} prompt
+     * @returns {{prefilled:boolean, copied:boolean}}
+     */
+    function openAssistant(prompt) {
+        const copied = copyText(prompt);
+        const { url, prefilled } = VP.aiCoach.buildAssistantUrl(prompt);
+        window.open(url, '_blank', 'noopener');
+        return { prefilled, copied };
+    }
+
     /** Descarga la copia de seguridad completa. */
     function exportBackup() {
         const date = new Date().toISOString().slice(0, 10);
@@ -185,5 +226,7 @@
         });
     }
 
-    VP.exporters = Object.freeze({ downloadFile, exportPlayerJson, exportPlayerCsv, exportPlayerPdf, exportBackup, readJsonFile });
+    VP.exporters = Object.freeze({
+        downloadFile, exportPlayerJson, exportPlayerCsv, exportPlayerPdf, exportBackup, readJsonFile, openAssistant
+    });
 })(window);
