@@ -293,6 +293,7 @@
 
         // ----------------------------------------------------------------- Setup
         config: {
+            randomName: 'Random name',
             title: 'Match setup',
             teamName: 'Team name (country / club)',
             teamPlaceholderA: 'e.g. Brazil / Team Beach',

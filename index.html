@@ -1263,6 +1263,14 @@
         Selector de foto de un jugador o dupla. photo-picker.js lo clona delante de cada
         input de nombre. `accept="image/*"` en el móvil ofrece galería o cámara.
     -->
+    <!-- Botón 🎲 que config-view pone detrás de cada input de nombre (nombre al azar) -->
+    <template id="tpl-random-name">
+        <button type="button" class="btn btn-outline-secondary random-name" title="Nombre al azar"
+            aria-label="Nombre al azar" data-i18n-attr="title:config.randomName;aria-label:config.randomName">
+            <span aria-hidden="true">🎲</span>
+        </button>
+    </template>
+
     <template id="tpl-photo-picker">
         <div class="photo-picker">
             <button type="button" class="photo-picker__frame" title="Elegir foto o avatar"
@@ -1617,6 +1625,7 @@
     <script src="js/core/prize-engine.js" defer></script>
     <script src="js/core/stats-engine.js" defer></script>
     <script src="js/core/swipe-scout.js" defer></script>
+    <script src="js/core/random-names.js" defer></script>
     <script src="js/core/board.js" defer></script>
     <script src="js/core/tournament-stats.js" defer></script>
 

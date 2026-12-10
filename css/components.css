@@ -198,6 +198,15 @@
 }
 
 /* -------------------------------------------------------------------------
+   Bloque: random-name (botón 🎲 al final del input de nombre, lo pone config-view.js)
+   ------------------------------------------------------------------------- */
+.random-name {
+    flex: 0 0 auto;
+    padding-inline: var(--space-2);
+    line-height: 1;
+}
+
+/* -------------------------------------------------------------------------
    Bloque: photo-picker (círculo que abre el diálogo de foto / avatar)
    Elementos: __frame (botón) __img __placeholder __badge
    Modificadores del marco: --team (cuadrado redondeado, como los logos)

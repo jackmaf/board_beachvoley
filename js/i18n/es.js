@@ -301,6 +301,7 @@
 
         // ----------------------------------------------------------------- Configuración
         config: {
+            randomName: 'Nombre al azar',
             title: 'Configuración del partido',
             teamName: 'Nombre de la dupla (país / club)',
             teamPlaceholderA: 'Ej. Brasil / Team Playa',

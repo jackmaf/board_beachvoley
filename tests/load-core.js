@@ -11,6 +11,7 @@ require('../js/core/tournament-engine.js');
 require('../js/core/prize-engine.js');
 require('../js/core/stats-engine.js');
 require('../js/core/swipe-scout.js');
+require('../js/core/random-names.js');
 require('../js/core/board.js');
 
 module.exports = globalThis.VP;

@@ -242,11 +242,45 @@
     }
 
     // ---------------------------------------------------------------------
+    // Nombres al azar (🎲)
+    // ---------------------------------------------------------------------
+
+    /** Compañero de cada jugador: el nombre aleatorio sale del mismo género que el suyo. */
+    const PARTNER_OF = { pA1: 'pA2', pA2: 'pA1', pB1: 'pB2', pB2: 'pB1' };
+
+    /**
+     * Rellena un input con un nombre aleatorio distinto de los demás del formulario.
+     * Se lanza 'input' para que se actualicen la vista previa de la foto y el saque.
+     * @param {HTMLInputElement} input
+     * @param {string} key Clave de FIELD_MAP (teamA, pA1…)
+     */
+    function fillRandomName(input, key) {
+        const exclude = nameInputs().filter((other) => other !== input).map((other) => other.value);
+        const partnerId = Object.keys(FIELD_MAP).find((id) => FIELD_MAP[id] === PARTNER_OF[key]);
+        input.value = key.startsWith('team')
+            ? VP.randomNames.randomTeamName({ lang: VP.i18n.getLanguage(), exclude })
+            : VP.randomNames.randomPlayerName({ partner: partnerId ? byId(partnerId).value : '', exclude });
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    /** Pone el botón 🎲 al final de la fila del input (dentro del .photo-field si lo hay). */
+    function attachRandomName(input, key) {
+        const fragment = byId('tpl-random-name').content.cloneNode(true);
+        VP.language.translate(fragment);
+        const button = fragment.querySelector('.random-name');
+        button.addEventListener('click', () => fillRandomName(input, key));
+        input.after(button);
+    }
+
+    // ---------------------------------------------------------------------
     // Inicialización
     // ---------------------------------------------------------------------
 
     function init() {
-        Object.entries(FIELD_MAP).forEach(([inputId, key]) => picker.attach(byId(inputId), photoKindOf(key)));
+        Object.entries(FIELD_MAP).forEach(([inputId, key]) => {
+            picker.attach(byId(inputId), photoKindOf(key));
+            attachRandomName(byId(inputId), key);
+        });
         byId('config-form').addEventListener('submit', handleSubmit);
         byId('input-team-a').addEventListener('input', syncFirstServerLabels);
         byId('input-team-b').addEventListener('input', syncFirstServerLabels);

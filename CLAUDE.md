@@ -23,6 +23,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
   Modo **Torneo**: clasificación y rendimiento por dupla/jugador de un torneo y, en Queen & King, gráfica de evolución de puntos y destacados.
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola.
+- **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config (sin repetir y del mismo género que el compañero).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
 - **Datos**: `localStorage` con copia de seguridad (exportar/importar).
@@ -75,6 +76,7 @@ voley playa/
 │   │   ├── stats-engine.js    Filtros, marcador, totales, premios, perfil de jugador
 │   │   ├── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos
 │   │   ├── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
+│   │   ├── random-names.js    Nombres al azar de jugadores (mismo género que el compañero) y duplas (ES/EN)
 │   │   └── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
@@ -99,7 +101,7 @@ voley playa/
 │   │   ├── prize-panel.js     Sección de premios al crear + pestaña «Premios» del detalle
 │   │   ├── tournaments-view.js
 │   │   ├── kotc-view.js       Pista en vivo de Queen & King of the Court
-│   │   ├── config-view.js     Formulario del partido, tema, backup
+│   │   ├── config-view.js     Formulario del partido (+ 🎲 nombres al azar), tema, backup
 │   │   ├── scout-view.js
 │   │   ├── swipe-view.js      Scout por gesto («Swipe»): deslizar golpe → caída + un toque
 │   │   ├── board-view.js      Pizarra táctica: dibujar, flechas, goma, fichas, deshacer, PNG
@@ -170,6 +172,7 @@ flowchart TB
         TS[tournament-stats]
         SW[swipe-scout]
         BD[board]
+        RN[random-names]
         AV[avatars]
         UT[utils]
         C[constants]
@@ -185,6 +188,7 @@ flowchart TB
     STV --> TS
     SWV --> SW
     BV --> BD
+    CV --> RN
     KV --> KE
     TV & PP --> TE & PE
     SVG --> BD
@@ -596,6 +600,13 @@ flowchart LR
   y se rasteriza en un canvas a 960 × 1600.
 - **Atajos:** Z deshace mientras la pizarra está a la vista.
 
+### 6.10 Nombres al azar (Config)
+
+Botón 🎲 (`<template id="tpl-random-name">`) al final de cada input de nombre del formulario de Config, dentro de su
+`.photo-field`. `core/random-names.js`: jugador = nombre + apellido, del mismo género que el compañero si su nombre está en
+la lista; dupla = «Tiburones Dorados» (ES) / «Golden Sharks» (EN) según el idioma activo. Nunca repite un nombre del
+formulario. Tras rellenar lanza `input` para que se actualicen la foto por defecto y el selector de saque.
+
 ## 7. Convenciones de código
 
 ### CSS — Bootstrap 5.3 + BEM
@@ -661,14 +672,14 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 81 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
-                  # Swipe, pizarra, avatares) + diccionarios i18n (paridad ES/EN y claves usadas)
+npm test          # 87 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+                  # Swipe, pizarra, nombres al azar, avatares) + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
 Además, durante el desarrollo se usan pruebas end-to-end con Chrome headless (por CDP, fuera del repo): partidos completos,
 deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro,
 migración de datos v1, backup y descargas; Swipe (gesto, propuesta, etiquetas, carriles); pizarra (dibujar, flecha, goma,
-fichas, deshacer, guardado, PNG); mapas por zonas (celdas, niveles, filtros, tema oscuro); y **cada vista a 320, 360,
+fichas, deshacer, guardado, PNG); mapas por zonas (celdas, niveles, filtros, tema oscuro); 🎲; y **cada vista a 320, 360,
 375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
 táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 
@@ -697,6 +708,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
 | Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
+| Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 
 ---
