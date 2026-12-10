@@ -420,8 +420,9 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
 - La cancha se dimensiona con el alto de pantalla (`.court--fit`) para que quepa entera sin scroll; el gesto usa
   Pointer Events con `touch-action: none`, así que la página no se desplaza si se empieza el arrastre sobre la cancha.
 - **Carriles de scroll:** a izquierda y derecha de la cancha (`.scroll-rail`, `touch-action: pan-y`) se arrastra con el dedo
-  para desplazar la pantalla; sus flechas ▲▼ (`position: sticky`, siempre a la vista) lo hacen con un toque. Mientras la hoja
-  de confirmación está abierta cubre los carriles. Son un bloque compartido (`court-stage` + `scroll-rail` en `court.css`,
+  para desplazar la pantalla; sus flechas ▲▼ (`position: sticky`, siempre a la vista) lo hacen con un toque. La hoja de
+  confirmación de Swipe y el menú de Scout se quedan **entre los carriles** (`--rail-width` / `--rail-inset` en `tokens.css`),
+  así que con ellos abiertos se sigue pudiendo desplazar la pantalla. Son un bloque compartido (`court-stage` + `scroll-rail` en `court.css`,
   `.court-stage__zone` para la cancha) que también usan el Scout clásico y la Pizarra; las flechas las conecta una sola vez
   `VP.dom.initScrollRails()` (cualquier `[data-scroll="±1"]`).
 - **Botonera en móvil:** por debajo de 420 px Deshacer y Finalizar se quedan en icono (el nombre sigue en `aria-label`/`title`),

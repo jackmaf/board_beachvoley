@@ -72,7 +72,7 @@
 
 .scroll-rail {
     display: flex;
-    flex: 0 0 2.5rem;
+    flex: 0 0 var(--rail-width);
     flex-direction: column;
     align-items: center;
     padding: var(--space-1) 0;

@@ -120,6 +120,11 @@
 
     /* --- Layout ----------------------------------------------------------- */
     --nav-height: 72px;
+    /* Carriles de scroll junto a la cancha (court.css). El hueco que dejan a cada lado
+       (carril + separación de .court-stage) lo respetan la hoja de Swipe y el menú de
+       Scout, para que los carriles sigan a mano con ellos abiertos. */
+    --rail-width: 2.5rem;
+    --rail-inset: calc(var(--rail-width) + var(--space-2));
     --content-narrow: 640px;
     --content-wide: 860px;
 }

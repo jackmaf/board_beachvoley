@@ -138,7 +138,7 @@
                 <div class="swipe-reception__row reception__row reception__row--${receivingTeam.toLowerCase()}" role="group"
                     aria-label="${escapeHtml(t('scout.receptionQuality', { name }))}">
                     <span class="reception__player text-truncate">${escapeHtml(name)}</span>
-                    ${buttons}
+                    <div class="d-flex gap-1">${buttons}</div>
                 </div>`;
             })
             .join('');
