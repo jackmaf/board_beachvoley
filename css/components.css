@@ -145,6 +145,15 @@
     max-width: 440px;
 }
 
+/* Pantalla completa (trayectorias en grande): ocupa todo el visor, sin márgenes */
+.app-dialog--full {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+}
+
 .app-dialog__panel {
     position: relative;
     display: flex;
@@ -157,6 +166,15 @@
     border-radius: var(--radius-xl);
     background: var(--color-panel);
     box-shadow: var(--shadow-lg);
+}
+
+/* Panel de .app-dialog--full: llena la pantalla; lo que sobre lo reparte su contenido */
+.app-dialog__panel--full {
+    height: 100%;
+    max-height: none;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: 0;
 }
 
 /* Se combina con .btn-close de Bootstrap: aquí sólo la posición */

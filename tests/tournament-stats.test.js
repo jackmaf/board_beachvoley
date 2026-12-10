@@ -82,3 +82,44 @@ test('Partidos de torneo: agrega por dupla y por jugador sólo los del torneo', 
     assert.equal(r.players.some((p) => p.name === 'Eva'), false, 'el marcador rápido no tiene acciones por jugador');
     assert.equal(r.hasScoutData, true);
 });
+
+test('Trayectorias del torneo: junta las de Swipe por dupla y jugador, girando las del campo B', () => {
+    const shot = (equipo, jugadorId, tipoAccion, origen, coordenadas) => ({ equipo, jugadorId, tipoAccion, actionDetail: 'Ataque', origen, coordenadas });
+    const config = { teamA: 'Brasil', teamB: 'España', pA1: 'Ana', pA2: 'Bea', pB1: 'Carla', pB2: 'Dani' };
+    const history = [
+        { tournamentId: 'otro', config, points: [shot('A', 'A1', 'punto', { x: 50, y: 30 }, { x: 50, y: 80 })] },
+        {
+            tournamentId: 't1', config,
+            points: [
+                shot('A', 'A1', 'punto', { x: 40, y: 30 }, { x: 20, y: 80 }),
+                shot('B', 'B1', 'error', { x: 30, y: 70 }, { x: 10, y: 5 }),
+                { equipo: 'A', jugadorId: 'A2', tipoAccion: 'punto', coordenadas: { x: 5, y: 90 } }, // Scout clásico: sin origen
+                { equipo: 'A', tipoAccion: 'timeout' }
+            ]
+        },
+        // España juega ahora arriba (A): sus flechas ya están orientadas así
+        { tournamentId: 't1', config: { ...config, teamA: 'España', teamB: 'Chile', pA1: 'Carla', pA2: 'Dani' }, points: [shot('A', 'A2', 'punto', { x: 60, y: 35 }, { x: 70, y: 75 })] }
+    ];
+    const r = tStats.collectTrajectories({ id: 't1' }, history);
+
+    assert.equal(r.total, 3, 'sólo jugadas con origen de partidos del torneo');
+    const spain = r.teams.find((t) => t.name === 'España');
+    assert.equal(r.teams[0], spain, 'de más a menos jugadas');
+    assert.deepEqual(spain.players, ['Carla', 'Dani']);
+    // Jugó como B: girada 180° → como si atacara desde arriba
+    assert.deepEqual(spain.shots[0].origen, { x: 70, y: 30 });
+    assert.deepEqual(spain.shots[0].coordenadas, { x: 90, y: 95 });
+    assert.equal(spain.shots[0].tipoAccion, 'error');
+    assert.ok(spain.shots.every((s) => s.equipo === 'A'));
+    assert.deepEqual(spain.shots[1].origen, { x: 60, y: 35 }, 'como A no se gira');
+
+    const ana = r.players.find((p) => p.name === 'Ana');
+    assert.equal(ana.team, 'Brasil');
+    assert.deepEqual(ana.shots[0].coordenadas, { x: 20, y: 80 });
+    assert.equal(r.players.some((p) => p.name === 'Bea'), false, 'sin trayectorias no aparece');
+});
+
+test('Trayectorias del torneo: sin partidos de Swipe devuelve listas vacías', () => {
+    const r = tStats.collectTrajectories({ id: 't1' }, [{ tournamentId: 't1', config: { teamA: 'X', teamB: 'Y' }, points: [{ equipo: 'A', jugadorId: 'Fast_A', tipoAccion: 'punto' }] }]);
+    assert.deepEqual(r, { teams: [], players: [], total: 0 });
+});

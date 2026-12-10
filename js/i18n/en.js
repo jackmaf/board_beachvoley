@@ -588,6 +588,7 @@ Match data (JSON):
             trajNone: 'No trajectories yet: they are recorded in the «Swipe» tab.',
             trajShots_one: '{{count}} play',
             trajShots_other: '{{count}} plays',
+            trajExpand: 'View the trajectories full screen',
             heatmapTitle: 'Heatmap',
             legendA: 'Team A action',
             legendB: 'Team B action',
@@ -673,7 +674,13 @@ Match data (JSON):
             noScout: 'To see per-player statistics, record the matches in «Scout»: the Live Scoreboard only records who wins each point.',
             matchesTitle: '🗂️ Recorded matches',
             matchScore: 'Sets {{sets}} · Points {{points}}',
-            analyze: '🔍 Analyse'
+            analyze: '🔍 Analyse',
+            trajTitle: '🎯 Tournament trajectories',
+            trajHint: 'Every play recorded in «Swipe» in this tournament’s matches. They are drawn as if the team always played at the top, so matches played on either side can be combined (their left and right are kept).',
+            trajNone: 'No match in this tournament was recorded in «Swipe», which is where trajectories are recorded.',
+            trajShow: 'Show',
+            trajTeams: 'Teams',
+            trajPlayers: 'Players'
         },
         pro: {
             sideOutHint: 'Points won when the team was RECEIVING serve / rallies receiving',

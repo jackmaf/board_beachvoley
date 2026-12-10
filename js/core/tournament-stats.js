@@ -215,7 +215,65 @@
         return { matches: summaries, teams: teamRows, players: playerRows, hasScoutData: playerRows.length > 0 };
     }
 
-    VP.tournamentStats = Object.freeze({ replayKotcRallies, computeKotcAnalytics, getTournamentMatches, computeMatchStats });
+    /** Gira 180° un punto de la cancha (en %): el campo B pasa a verse como el A. */
+    const rotate = (c) => ({ x: 100 - c.x, y: 100 - c.y });
+
+    /**
+     * Trayectorias «golpe → caída» (las anotadas en Swipe, con `origen`) de todos
+     * los partidos archivados del torneo, agrupadas por dupla y por jugador.
+     *
+     * Una dupla juega arriba en unos partidos y abajo en otros. Para poder juntar
+     * sus flechas, las jugadas en las que era el equipo B se giran 180°: todas se
+     * ven como si atacara desde arriba (campo A), y su izquierda y su derecha (vistas
+     * desde ella) se conservan. Por eso cada jugada sale con `equipo: 'A'`.
+     *
+     * @param {Object} tournament
+     * @param {Array} history Partidos finalizados (storage.getHistory()).
+     * @returns {{
+     *   teams: Array<{key:string, name:string, players:string[], shots:Array}>,
+     *   players: Array<{key:string, name:string, team:string, shots:Array}>,
+     *   total: number
+     * }} Cada jugada: { equipo: 'A', player, tipoAccion, actionDetail, origen, coordenadas }.
+     *    Duplas y jugadores, de más a menos jugadas.
+     */
+    function collectTrajectories(tournament, history) {
+        const teams = new Map();
+        const players = new Map();
+        let total = 0;
+
+        getTournamentMatches(tournament, history).forEach(({ match }) => {
+            const { config } = match;
+            (match.points || []).forEach((p) => {
+                if (!p || !p.origen || !p.coordenadas || (p.equipo !== 'A' && p.equipo !== 'B')) return;
+                const isA = p.equipo === 'A';
+                const teamName = isA ? config.teamA : config.teamB;
+                const playerName = config[`p${p.jugadorId}`] || p.jugadorId;
+                const shot = {
+                    equipo: 'A',
+                    player: playerName,
+                    tipoAccion: p.tipoAccion,
+                    actionDetail: p.actionDetail,
+                    origen: isA ? { x: p.origen.x, y: p.origen.y } : rotate(p.origen),
+                    coordenadas: isA ? { x: p.coordenadas.x, y: p.coordenadas.y } : rotate(p.coordenadas)
+                };
+
+                if (!teams.has(teamName)) teams.set(teamName, { key: `team:${teamName}`, name: teamName, players: [], shots: [] });
+                const team = teams.get(teamName);
+                if (!team.players.includes(playerName)) team.players.push(playerName);
+                team.shots.push(shot);
+
+                const playerKey = `player:${teamName}|${playerName}`;
+                if (!players.has(playerKey)) players.set(playerKey, { key: playerKey, name: playerName, team: teamName, shots: [] });
+                players.get(playerKey).shots.push(shot);
+                total++;
+            });
+        });
+
+        const byShots = (a, b) => b.shots.length - a.shots.length || a.name.localeCompare(b.name);
+        return { teams: [...teams.values()].sort(byShots), players: [...players.values()].sort(byShots), total };
+    }
+
+    VP.tournamentStats = Object.freeze({ replayKotcRallies, computeKotcAnalytics, getTournamentMatches, computeMatchStats, collectTrajectories });
 
     if (typeof module !== 'undefined' && module.exports) module.exports = VP.tournamentStats;
 })(typeof window !== 'undefined' ? window : globalThis);

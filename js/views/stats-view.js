@@ -44,6 +44,19 @@
     let el = {};
     /** Capa SVG de las trayectorias golpe → caída (js/ui/trajectory.js). */
     let trajectoryLayer = null;
+    /** Capas del visor a pantalla completa y de la tarjeta de trayectorias del torneo. */
+    let viewerLayer = null;
+    let tourTrajLayer = null;
+    /**
+     * Lo que muestra cada tarjeta de trayectorias, para abrirlo en grande (⛶):
+     * { title, subtitle, shots, labels, keyItems } o null si no hay nada.
+     */
+    const trajectoryViews = { match: null, tournament: null };
+    /** Qué tarjeta se ve en el visor ('match' | 'tournament'). */
+    let viewerSource = null;
+    /** Trayectorias del torneo (tournamentStats.collectTrajectories) y la dupla/jugador elegido. */
+    let tourTrajectories = null;
+    let tourTrajKey = null;
     /** Mapas de calor por zonas (ui/heat-grid.js): golpe y caída. */
     const zoneMaps = {};
 
@@ -450,23 +463,70 @@
         el.trajectoryEmpty.hidden = shots.length > 0;
         el.trajectoryBody.hidden = shots.length === 0;
         el.trajectoryKey.hidden = shots.length === 0;
+        el.trajectoryExpand.hidden = shots.length === 0;
         const labels = VP.swipeScout.playerLabels(config);
         trajectoryLayer.setShots(shots, { labels });
-        if (!shots.length) return;
+        if (!shots.length) {
+            trajectoryViews.match = null;
+            refreshViewer('match');
+            return;
+        }
 
-        const players = PLAYER_IDS.map((id) => ({ id, count: shots.filter((p) => p.jugadorId === id).length })).filter((p) => p.count > 0);
-        const playerItems = players.map(
-            ({ id, count }) => `
+        const keyItems = PLAYER_IDS.map((id) => ({
+            label: labels[id],
+            name: config[`p${id}`] || id,
+            team: id.charAt(0).toLowerCase(),
+            count: shots.filter((p) => p.jugadorId === id).length
+        })).filter((item) => item.count > 0);
+        el.trajectoryKey.innerHTML = trajectoryKeyHtml(keyItems);
+        trajectoryViews.match = { title: t('stats.trajTitle'), subtitle: `${config.teamA} vs ${config.teamB}`, shots, labels, keyItems };
+        refreshViewer('match');
+    }
+
+    /**
+     * Leyenda de las trayectorias: una etiqueta por jugador (inicial, nombre y nº de
+     * jugadas) y las líneas de punto (continua) y error (discontinua).
+     * @param {Array<{label:string, name:string, team:'a'|'b', count:number}>} items
+     */
+    function trajectoryKeyHtml(items) {
+        return [
+            ...items.map(
+                ({ label, name, team, count }) => `
             <li class="trajectory-key__item">
-                <span class="trajectory-key__badge trajectory-key__badge--${id.charAt(0).toLowerCase()}">${escapeHtml(labels[id])}</span>
-                <span>${escapeHtml(config[`p${id}`] || id)} <small class="text-body-secondary">· ${escapeHtml(t('stats.trajShots', { count }))}</small></span>
+                <span class="trajectory-key__badge trajectory-key__badge--${team}">${escapeHtml(label)}</span>
+                <span>${escapeHtml(name)} <small class="text-body-secondary">· ${escapeHtml(t('stats.trajShots', { count }))}</small></span>
             </li>`
-        );
-        el.trajectoryKey.innerHTML = [
-            ...playerItems,
+            ),
             `<li class="trajectory-key__item"><span class="trajectory-key__line"></span>${escapeHtml(t('actions.point'))}</li>`,
             `<li class="trajectory-key__item"><span class="trajectory-key__line trajectory-key__line--error"></span>${escapeHtml(t('actions.error'))}</li>`
         ].join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // Visor a pantalla completa (⛶): las trayectorias de una tarjeta, en grande
+    // ---------------------------------------------------------------------
+
+    function fillViewer(view) {
+        el.trajDialogTitle.textContent = view.title;
+        el.trajDialogSubtitle.textContent = view.subtitle;
+        el.trajDialogKey.innerHTML = trajectoryKeyHtml(view.keyItems);
+        viewerLayer.setShots(view.shots, { labels: view.labels });
+    }
+
+    /** @param {'match'|'tournament'} kind Tarjeta cuyas trayectorias se abren. */
+    function openTrajectoryViewer(kind) {
+        const view = trajectoryViews[kind];
+        if (!view) return;
+        viewerSource = kind;
+        fillViewer(view);
+        VP.dom.openModal(el.trajDialog);
+    }
+
+    /** Si el visor muestra esa tarjeta, lo pone al día (filtros, partido en vivo, idioma). */
+    function refreshViewer(kind) {
+        if (!el.trajDialog.open || viewerSource !== kind) return;
+        if (trajectoryViews[kind]) fillViewer(trajectoryViews[kind]);
+        else VP.dom.closeModal(el.trajDialog);
     }
 
     /**
@@ -950,11 +1010,103 @@
             .join('');
         sections.push(sectionCard(t('tStats.matchesTitle'), `<ul class="list-group">${items}</ul>`, { col: 'col-12 col-lg-6' }));
 
+        // 5) Trayectorias de Swipe de todo el torneo, por dupla o jugador
+        sections.push(renderTournamentTrajectoryCard(tour));
+
         return sections.join('');
+    }
+
+    // ---------------------------------------------------------------------
+    // Trayectorias del torneo
+    // ---------------------------------------------------------------------
+
+    const COURT_LINES = `
+        <div class="court__half court__half--a"></div>
+        <div class="court__net"></div>
+        <div class="court__center-line"></div>
+        <div class="court__half court__half--b"></div>`;
+
+    /** Iniciales de unos jugadores por su nombre (mismas reglas que en Swipe). */
+    function labelsForNames(names) {
+        const ids = ['A1', 'A2', 'B1', 'B2'];
+        const byId = VP.swipeScout.playerLabels(Object.fromEntries(ids.map((id, i) => [`p${id}`, names[i] || ''])));
+        return Object.fromEntries(names.map((name, i) => [name, byId[ids[i]] || '']));
+    }
+
+    /**
+     * Tarjeta «Trayectorias del torneo»: un selector de dupla o jugador y su cancha.
+     * La cancha se monta después de pintar el HTML (mountTournamentTrajectories).
+     */
+    function renderTournamentTrajectoryCard(tour) {
+        tourTrajectories = VP.tournamentStats.collectTrajectories(tour, VP.storage.getHistory());
+        const { teams, players, total } = tourTrajectories;
+        if (!total) return sectionCard(t('tStats.trajTitle'), emptyText(t('tStats.trajNone')));
+        if (![...teams, ...players].some((entry) => entry.key === tourTrajKey)) tourTrajKey = teams[0].key;
+
+        const option = (entry, text) =>
+            `<option value="${escapeHtml(entry.key)}"${entry.key === tourTrajKey ? ' selected' : ''}>${escapeHtml(
+                `${text} · ${t('stats.trajShots', { count: entry.shots.length })}`
+            )}</option>`;
+        const body = `
+            <div class="d-flex align-items-center gap-2">
+                <label class="small fw-bold text-nowrap" for="stats-tour-traj">${escapeHtml(t('tStats.trajShow'))}</label>
+                <select class="form-select form-select-sm trajectory-picker" id="stats-tour-traj">
+                    <optgroup label="${escapeHtml(t('tStats.trajTeams'))}">${teams.map((e) => option(e, e.name)).join('')}</optgroup>
+                    <optgroup label="${escapeHtml(t('tStats.trajPlayers'))}">${players.map((e) => option(e, `${e.name} (${e.team})`)).join('')}</optgroup>
+                </select>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-traj-expand="tournament"
+                    title="${escapeHtml(t('stats.trajExpand'))}" aria-label="${escapeHtml(t('stats.trajExpand'))}">⛶</button>
+            </div>
+            <ul class="trajectory-key" id="stats-tour-traj-key"></ul>
+            <div class="d-flex justify-content-center">
+                <div class="court-zone court-zone--compact court-zone--static">
+                    <div class="court" id="stats-tour-traj-court">${COURT_LINES}</div>
+                </div>
+            </div>`;
+        return sectionCard(t('tStats.trajTitle'), body, { hint: t('tStats.trajHint') });
+    }
+
+    /** Monta la capa de trayectorias en la tarjeta recién pintada (si la hay). */
+    function mountTournamentTrajectories() {
+        const court = byId('stats-tour-traj-court');
+        if (!court) {
+            trajectoryViews.tournament = null;
+            refreshViewer('tournament');
+            return;
+        }
+        tourTrajLayer = VP.trajectory.createLayer('tour-traj');
+        court.append(tourTrajLayer.svg);
+        drawTournamentTrajectory();
+    }
+
+    /** Dibuja las flechas de la dupla o el jugador elegido (todas como si jugara arriba). */
+    function drawTournamentTrajectory() {
+        const { teams, players } = tourTrajectories;
+        const entry = [...teams, ...players].find((e) => e.key === tourTrajKey);
+        if (!entry) return;
+        const isTeam = Boolean(entry.players);
+        const names = isTeam ? entry.players : [entry.name];
+        const labels = labelsForNames(names);
+        // La capa busca la etiqueta por jugadorId: aquí, el nombre del jugador
+        const shots = entry.shots.map((shot) => ({ ...shot, jugadorId: shot.player }));
+        tourTrajLayer.setShots(shots, { labels });
+
+        const keyItems = names.map((name) => ({ label: labels[name], name, team: 'a', count: shots.filter((s) => s.player === name).length }));
+        byId('stats-tour-traj-key').innerHTML = trajectoryKeyHtml(keyItems);
+        const tourName = VP.storage.getTournament(tournamentSource)?.name || '';
+        trajectoryViews.tournament = {
+            title: isTeam ? entry.name : `${entry.name} (${entry.team})`,
+            subtitle: [t('tStats.trajTitle'), tourName].filter(Boolean).join(' · '),
+            shots,
+            labels,
+            keyItems
+        };
+        refreshViewer('tournament');
     }
 
     /** Pinta las estadísticas del torneo seleccionado. */
     function renderTournamentStats() {
+        trajectoryViews.tournament = null; // la vuelve a llenar mountTournamentTrajectories() si hay trayectorias
         const tour = tournamentSource ? VP.storage.getTournament(tournamentSource) : null;
         if (!tour) {
             el.tournamentBody.innerHTML = sectionCard(t('tStats.modeTournament'), emptyText(t('tStats.noTournamentsHint')));
@@ -976,6 +1128,7 @@
             return;
         }
         el.tournamentBody.innerHTML = renderTournamentSummary(tour) + renderMatchTournamentStats(tour);
+        mountTournamentTrajectories();
     }
 
     /** Muestra los controles y secciones del modo activo. */
@@ -1090,6 +1243,12 @@
             trajectoryBody: byId('trajectory-body'),
             trajectoryEmpty: byId('trajectory-empty'),
             trajectoryKey: byId('trajectory-key'),
+            trajectoryExpand: byId('trajectory-expand'),
+            // Visor de trayectorias a pantalla completa
+            trajDialog: byId('trajectory-dialog'),
+            trajDialogTitle: byId('trajectory-dialog-title'),
+            trajDialogSubtitle: byId('trajectory-dialog-subtitle'),
+            trajDialogKey: byId('trajectory-dialog-key'),
             logBody: byId('global-table-body'),
             logSection: byId('global-log-section'),
             filterPlayers: byId('filter-players'),
@@ -1117,7 +1276,16 @@
 
         trajectoryLayer = VP.trajectory.createLayer('stats');
         byId('trajectory-court').append(trajectoryLayer.svg);
+        viewerLayer = VP.trajectory.createLayer('traj-full');
+        byId('trajectory-dialog-court').append(viewerLayer.svg);
         initZoneMaps();
+
+        // ⛶ de las tarjetas de trayectorias (partido y torneo) → visor a pantalla completa
+        delegate(byId(VIEW_ID), 'click', '[data-traj-expand]', (_event, button) => openTrajectoryViewer(button.dataset.trajExpand));
+        delegate(el.tournamentBody, 'change', '#stats-tour-traj', (_event, select) => {
+            tourTrajKey = select.value;
+            drawTournamentTrajectory();
+        });
 
         // Selector «Partido | Torneo»
         [el.modeMatch, el.modeTournament].forEach((radio) =>

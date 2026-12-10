@@ -21,7 +21,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
   heatmap de puntos, **mapa de calor por zonas de 1 m² (desde dónde se golpea / dónde cae)**, **trayectorias golpe → caída**,
   indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON;
   los archivos se llaman `VoleyPlaya_<DuplaA>_vs_<DuplaB>_<AAAA-MM-DD_HHhMM>_<Jugador>_<Set>`, con la hora de inicio del partido).
-  Modo **Torneo**: clasificación y rendimiento por dupla/jugador de un torneo y, en Queen & King, gráfica de evolución de puntos y destacados.
+  Modo **Torneo**: clasificación, rendimiento por dupla/jugador y trayectorias de Swipe de todo el torneo y, en Queen & King, gráfica de evolución de puntos y destacados. Las trayectorias se pueden ver en grande (⛶).
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
   **pantalla completa** para dibujar con más espacio, selector del **tema de la app** sin salir de la pizarra y control
@@ -83,7 +83,7 @@ voley playa/
 │   │   ├── tournament-engine.js  Generación de llaves, BYE, resultados, clasificación
 │   │   ├── prize-engine.js    Premios: pagos, bolsa, administración, reparto y puestos
 │   │   ├── stats-engine.js    Filtros, marcador, totales, premios, perfil de jugador
-│   │   ├── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos
+│   │   ├── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos, trayectorias
 │   │   ├── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
 │   │   ├── random-names.js    Nombres al azar de jugadores (mismo género que el compañero) y duplas (ES/EN)
 │   │   ├── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
@@ -543,6 +543,10 @@ flowchart LR
 - **Trayectorias:** tarjeta «Trayectorias (golpe → caída)» tras el mapa de calor (`stats-view.renderTrajectories`): dibuja las flechas
   de las jugadas **visibles** (respeta set, jugador, gesto y minutos) con la inicial de quien golpeó y una leyenda
   «A Ana · 2 jugadas». Sólo las tienen los rallies anotados en Swipe (`origen`); sin ellos explica dónde se registran.
+- **Trayectorias en grande (⛶):** el botón de la tarjeta (y el de la del torneo, ver 6.7) abre `#trajectory-dialog`
+  (`app-dialog--full`: ocupa toda la pantalla) con las mismas flechas, título y leyenda (`stats-view.openTrajectoryViewer`).
+  La cancha toma el mayor tamaño con proporción 1:2 (`trajectory-viewer`, `container-type: size`). Si cambian los filtros,
+  el partido en vivo o el idioma con el visor abierto, se pone al día (`refreshViewer`).
 
 ### 6.7 Estadísticas por torneo
 
@@ -558,6 +562,7 @@ flowchart LR
     KA --> G["📈 Gráfica de evolución<br/>(ui/line-chart.js)"] & HL["🏅 Destacados"] & KT["Defensa % · Retos % · Racha"]
     T -->|Round Robin / Eliminación| H["voley-history<br/>partidos con tournamentId"]
     H --> MS[computeMatchStats] --> DT["Dupla: puntos, sets,<br/>side-out, break point"] & PT["Jugador: pts, errores,<br/>eficacia (sólo Scout)"] & AN["«Analizar» → modo partido"]
+    H --> TR["collectTrajectories<br/>(sólo jugadas de Swipe)"] --> TT["🎯 Trayectorias por dupla o jugador<br/>(+ ⛶ en grande)"]
     T -->|Round Robin / Eliminación| CL["tournamentEngine.computeStandings<br/>(incluye resultados manuales)"]
 ```
 
@@ -569,6 +574,11 @@ flowchart LR
   sólo con ≤ 4 series que no se pisen, cruceta + tooltip con ratón, dedo o flechas ← →. Máximo 8 series.
 - **Partidos:** el Marcador Vivo sólo guarda quién gana el punto (`Fast_A/B`): la tabla de jugadores sólo
   aparece con partidos anotados en Scout. El selector de partidos agrupa con `<optgroup>` por torneo.
+- **Trayectorias del torneo:** tarjeta «🎯 Trayectorias del torneo» con un selector (`<optgroup>` Duplas / Jugadores,
+  de más a menos jugadas) y su cancha. `collectTrajectories` junta las jugadas con `origen` de todos los partidos del
+  torneo y **gira 180° las que la dupla jugó como B**, para que todas se vean como si atacara desde arriba (su izquierda
+  y derecha se conservan); por eso todas salen con el color del equipo A y se distinguen por la inicial. Sin partidos
+  de Swipe explica dónde se registran. No existe en Queen & King (no tiene partidos).
 
 ---
 
@@ -757,7 +767,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 96 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+npm test          # 98 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe, pizarra, nombres al azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```

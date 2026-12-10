@@ -443,6 +443,33 @@
     border-top-style: dashed;
 }
 
+/* Selector de dupla/jugador de las trayectorias del torneo (mix con .form-select):
+   puede encogerse junto al botón ⛶ aunque los nombres sean largos */
+.trajectory-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* -------------------------------------------------------------------------
+   Bloque: trajectory-viewer (trayectorias en grande, en #trajectory-dialog)
+   Ocupa el alto que deja el panel y la cancha toma el mayor tamaño que quepa
+   con su proporción 1:2 (unidades de contenedor, como la Pizarra).
+   ------------------------------------------------------------------------- */
+.trajectory-viewer {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    container-type: size;
+}
+
+/* 4rem = la zona libre de .court-zone--compact a los dos lados (2rem en escritorio) */
+.trajectory-viewer__court {
+    width: min(calc(100cqw - 4rem), calc((100cqh - 4rem) / 2));
+    max-width: none;
+}
+
 /* -------------------------------------------------------------------------
    Bloque: court-svg (cancha a escala en SVG: js/ui/court-svg.js)
    viewBox 0 0 120 200 (10 unidades = 1 m): los grosores están en esas unidades.

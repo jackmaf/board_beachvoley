@@ -978,7 +978,12 @@
                     <div class="col-12 stats__match-only">
                         <div class="card card--glass">
                             <div class="card-body vstack gap-3">
-                                <h2 class="section-title" data-i18n="stats.trajTitle">Trayectorias (golpe → caída)</h2>
+                                <div class="d-flex align-items-start justify-content-between gap-2">
+                                    <h2 class="section-title flex-grow-1" data-i18n="stats.trajTitle">Trayectorias (golpe → caída)</h2>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="trajectory-expand"
+                                        data-traj-expand="match" title="Ver las trayectorias en grande" aria-label="Ver las trayectorias en grande"
+                                        data-i18n-attr="title:stats.trajExpand;aria-label:stats.trajExpand" hidden>⛶</button>
+                                </div>
                                 <p class="small text-body-secondary text-center mb-0" data-i18n="stats.trajHint">
                                     Cada flecha va de donde se golpeó el balón a donde cayó, con la inicial de quien lo golpeó. Respeta los filtros de arriba.
                                 </p>
@@ -1496,6 +1501,29 @@
                 <button type="button" id="btn-delete-tournament" class="btn btn-danger flex-fill"
                     data-i18n="detail.delete">Eliminar torneo</button>
             </footer>
+        </div>
+    </dialog>
+
+    <!-- Trayectorias a pantalla completa (Stats: partido o torneo). Lo rellena stats-view.js → openTrajectoryViewer() -->
+    <dialog id="trajectory-dialog" class="app-dialog app-dialog--full" aria-labelledby="trajectory-dialog-title">
+        <div class="app-dialog__panel app-dialog__panel--full">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <div class="pe-5">
+                <h2 id="trajectory-dialog-title" class="h5 fw-bold mb-0"></h2>
+                <p class="small text-body-secondary mb-0" id="trajectory-dialog-subtitle"></p>
+            </div>
+            <ul class="trajectory-key" id="trajectory-dialog-key"></ul>
+            <div class="trajectory-viewer">
+                <div class="court-zone court-zone--compact court-zone--static">
+                    <div class="court trajectory-viewer__court" id="trajectory-dialog-court">
+                        <div class="court__half court__half--a"></div>
+                        <div class="court__net"></div>
+                        <div class="court__center-line"></div>
+                        <div class="court__half court__half--b"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </dialog>
 

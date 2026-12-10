@@ -595,6 +595,7 @@ Datos del partido (JSON):
             trajNone: 'Aún no hay trayectorias: se registran en la pestaña «Swipe».',
             trajShots_one: '{{count}} jugada',
             trajShots_other: '{{count}} jugadas',
+            trajExpand: 'Ver las trayectorias en grande',
             heatmapTitle: 'Mapa de calor',
             legendA: 'Acción Eq. A',
             legendB: 'Acción Eq. B',
@@ -680,7 +681,13 @@ Datos del partido (JSON):
             noScout: 'Para ver estadísticas por jugador, anota los partidos desde «Scout»: el Marcador Vivo sólo registra quién gana el punto.',
             matchesTitle: '🗂️ Partidos registrados',
             matchScore: 'Sets {{sets}} · Puntos {{points}}',
-            analyze: '🔍 Analizar'
+            analyze: '🔍 Analizar',
+            trajTitle: '🎯 Trayectorias del torneo',
+            trajHint: 'Todas las jugadas anotadas en «Swipe» en los partidos del torneo. Se dibujan como si la dupla jugara siempre arriba, para juntar partidos jugados en cualquier lado (su izquierda y su derecha se conservan).',
+            trajNone: 'Ningún partido de este torneo se anotó en «Swipe», que es donde se registran las trayectorias.',
+            trajShow: 'Ver',
+            trajTeams: 'Duplas',
+            trajPlayers: 'Jugadores'
         },
         pro: {
             sideOutHint: 'Puntos ganados cuando el equipo RECIBÍA el saque / rallies recibiendo',
