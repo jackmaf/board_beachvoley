@@ -170,6 +170,33 @@
     }
 
     /**
+     * Cuándo empezó un partido (epoch ms). `matchStartTime` se fija con el primer punto;
+     * en datos antiguos sin él se usa el primer punto con hora y, si no, el final.
+     * @param {Object} match Partido en curso o del historial.
+     * @returns {number|null}
+     */
+    function getMatchStartedAt(match) {
+        if (!match) return null;
+        if (match.matchStartTime) return match.matchStartTime;
+        const first = (match.points || []).find((p) => p && p.timestamp);
+        return first ? first.timestamp : match.finishedAt || null;
+    }
+
+    /**
+     * Fecha y hora local para un nombre de archivo, sin caracteres que algunos
+     * sistemas no admiten (":" en Windows): 2026-12-10_18h05.
+     * @param {number} epoch
+     * @returns {string} '' si no hay fecha válida.
+     */
+    function fileTimestamp(epoch) {
+        if (!epoch) return '';
+        const date = new Date(epoch);
+        if (Number.isNaN(date.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}h${pad(date.getMinutes())}`;
+    }
+
+    /**
      * Retrasa la ejecución de `fn` hasta que pasen `wait` ms sin nuevas llamadas.
      * Útil para inputs que recalculan estadísticas en cada tecla.
      */
@@ -225,6 +252,8 @@
         toCsvCell,
         toCsv,
         slugify,
+        getMatchStartedAt,
+        fileTimestamp,
         debounce,
         deepClone,
         toInt,

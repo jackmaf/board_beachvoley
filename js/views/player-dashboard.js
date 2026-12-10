@@ -193,6 +193,7 @@
      * @param {string} params.playerId 'A1'…'B2'
      * @param {Object} params.config  Config del partido analizado.
      * @param {'all'|number} params.set Filtro de set activo.
+     * @param {number|null} [params.startedAt] Inicio del partido (epoch ms), para el nombre de las descargas.
      */
     function open(params) {
         lastParams = params;
@@ -202,7 +203,7 @@
     }
 
     /** Pinta el reporte (sin abrir el modal). */
-    function render({ points, playerId, config, set }) {
+    function render({ points, playerId, config, set, startedAt = null }) {
         const profile = VP.statsEngine.computePlayerProfile(points, playerId);
         // La recepción la registra el rally (no la acción del jugador), por eso va aparte
         const reception = VP.statsEngine.computeProIndicators(points).players[playerId];
@@ -213,6 +214,9 @@
             playerName,
             playerId,
             teamName,
+            teamA: config.teamA,
+            teamB: config.teamB,
+            startedAt,
             setLabel: set === 'all' ? 'All' : `Set_${set}`,
             profile,
             reception

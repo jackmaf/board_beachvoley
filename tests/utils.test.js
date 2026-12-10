@@ -21,3 +21,18 @@ test('getSquareCrop: recorte cuadrado centrado que nunca amplía la imagen', () 
     // Imagen pequeña: se conserva su tamaño
     assert.deepEqual(utils.getSquareCrop(100, 120, 256), { sx: 0, sy: 10, side: 100, output: 100 });
 });
+
+test('getMatchStartedAt: usa matchStartTime, si no el primer punto con hora y si no el final', () => {
+    assert.equal(utils.getMatchStartedAt({ matchStartTime: 1000, points: [{ timestamp: 5 }] }), 1000);
+    assert.equal(utils.getMatchStartedAt({ points: [{}, { timestamp: 2000 }], finishedAt: 9000 }), 2000);
+    assert.equal(utils.getMatchStartedAt({ points: [], finishedAt: 9000 }), 9000);
+    assert.equal(utils.getMatchStartedAt({}), null);
+    assert.equal(utils.getMatchStartedAt(null), null);
+});
+
+test('fileTimestamp: fecha y hora local sin ":" para nombres de archivo', () => {
+    const epoch = new Date(2026, 11, 10, 8, 5).getTime(); // 10 dic 2026, 08:05 hora local
+    assert.equal(utils.fileTimestamp(epoch), '2026-12-10_08h05');
+    assert.equal(utils.fileTimestamp(null), '');
+    assert.equal(utils.fileTimestamp(NaN), '');
+});

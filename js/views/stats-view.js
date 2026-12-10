@@ -1183,7 +1183,13 @@
 
             if (button.dataset.action === 'dashboard') {
                 const { bySet } = stats.selectPoints(getAnnotatedPoints(match), filters);
-                VP.views.playerDashboard.open({ points: bySet, playerId, config: match.config, set: filters.set });
+                VP.views.playerDashboard.open({
+                    points: bySet,
+                    playerId,
+                    config: match.config,
+                    set: filters.set,
+                    startedAt: VP.utils.getMatchStartedAt(match)
+                });
             } else {
                 // "Bitácora": filtra por el jugador y baja hasta la tabla
                 filters.player = playerId;

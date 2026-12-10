@@ -19,7 +19,8 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Marcador Vivo**: marcador grande tipo TV, con atajos de teclado.
 - **Estadísticas**: partido en curso o cualquiera del historial, **análisis por set**, filtros, línea de tiempo animada,
   heatmap de puntos, **mapa de calor por zonas de 1 m² (desde dónde se golpea / dónde cae)**, **trayectorias golpe → caída**,
-  indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON).
+  indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON;
+  los archivos se llaman `VoleyPlaya_<DuplaA>_vs_<DuplaB>_<AAAA-MM-DD_HHhMM>_<Jugador>_<Set>`, con la hora de inicio del partido).
   Modo **Torneo**: clasificación y rendimiento por dupla/jugador de un torneo y, en Queen & King, gráfica de evolución de puntos y destacados.
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
@@ -755,7 +756,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 94 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+npm test          # 96 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe, pizarra, nombres al azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```

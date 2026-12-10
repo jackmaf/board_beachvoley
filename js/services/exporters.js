@@ -14,7 +14,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { toCsv, slugify, getAvatarUrl } = VP.utils;
+    const { toCsv, slugify, getAvatarUrl, fileTimestamp } = VP.utils;
     const { SKILLS } = VP.constants;
     /** Traducción en el momento de exportar (i18n se carga después de este archivo). */
     const t = (key, params) => VP.i18n.t(key, params);
@@ -39,14 +39,27 @@
         link.remove();
     }
 
-    /** Nombre base de los archivos del reporte: VoleyPlaya_Scouting_<Jugador>_<Set>. */
-    const reportBaseName = (report) => `VoleyPlaya_Scouting_${slugify(report.playerName)}_${report.setLabel}`;
+    /**
+     * Nombre base de los archivos del reporte, para reconocer el partido sin abrirlo:
+     * VoleyPlaya_<DuplaA>_vs_<DuplaB>_<2026-12-10_18h05>_<Jugador>_<Set>.
+     * La fecha es cuando empezó el partido; si no se conoce, se omite.
+     */
+    function reportBaseName(report) {
+        const parts = ['VoleyPlaya', slugify(report.teamA), 'vs', slugify(report.teamB)];
+        const stamp = fileTimestamp(report.startedAt);
+        if (stamp) parts.push(stamp);
+        parts.push(slugify(report.playerName), report.setLabel);
+        return parts.join('_');
+    }
 
     /**
      * @typedef {Object} PlayerReport
      * @property {string} playerName
      * @property {string} playerId
      * @property {string} teamName
+     * @property {string} teamA     Dupla A del partido (para el nombre del archivo)
+     * @property {string} teamB     Dupla B del partido
+     * @property {number|null} startedAt Epoch (ms) del inicio del partido
      * @property {string} setLabel  'All' o 'Set_2'
      * @property {Object} profile   Resultado de statsEngine.computePlayerProfile
      * @property {Object} reception Recepción del jugador (statsEngine.computeProIndicators)
@@ -72,6 +85,11 @@
             jugador: report.playerName,
             id: report.playerId,
             equipo: report.teamName,
+            partido: {
+                equipoA: report.teamA,
+                equipoB: report.teamB,
+                inicio: report.startedAt ? new Date(report.startedAt).toISOString() : null
+            },
             filtroSet: report.setLabel,
             recepcion: report.reception,
             ...report.profile
