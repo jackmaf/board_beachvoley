@@ -268,6 +268,12 @@ stateDiagram-v2
 | Pista Q&K | `vista-kotc` | Fuera de la barra: se abre desde la tarjeta del torneo |
 | Pizarra | `vista-pizarra` | Fuera de la barra (ya tiene 6 accesos): botón 🖍️ de la cabecera, siempre disponible |
 
+**Partido de torneo en Config:** «Pitar» deja un enlace pendiente (`pendingTournamentLink`) que se olvida al salir de Config
+sin empezar (hook `onLeave` del router). Mientras el partido es de torneo (por empezar o en curso), los nombres de las duplas y
+las reglas quedan bloqueados (los fija el torneo y de ellos dependen la clasificación y Stats del torneo); los jugadores sí se
+corrigen. Volver a pulsar «Empezar» sin puntos conserva el enlace. En el detalle del torneo, el partido en juego muestra
+«🔴 En juego» y «▶️ Retomar», sin «Colocar marcador» ni «Editar».
+
 ---
 
 ## 5. Datos y persistencia

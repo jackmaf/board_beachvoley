@@ -47,9 +47,27 @@
     /**
      * Partido de torneo pendiente de empezar. Se rellena al pulsar "Pitar" en
      * un torneo y se consume al enviar el formulario.
-     * @type {{tournamentId:string, tournamentMatchId:string, tournamentName:string}|null}
+     * `locked` guarda las duplas y reglas del torneo para ese partido.
+     * @type {{tournamentId:string, tournamentMatchId:string, tournamentName:string, locked:Object}|null}
      */
     let pendingTournamentLink = null;
+
+    /** Botones 🎲 por clave de FIELD_MAP (los de las duplas se desactivan en partidos de torneo). */
+    const randomButtons = {};
+
+    /**
+     * Campos que fija el torneo: el nombre de la dupla identifica sus resultados y
+     * estadísticas del torneo, y las reglas son las mismas para todos sus partidos.
+     */
+    const TOURNAMENT_LOCKED_NAMES = ['input-team-a', 'input-team-b'];
+    const TOURNAMENT_LOCKED_RULES = ['input-max-sets', 'input-pts-normal', 'input-pts-tiebreak'];
+
+    /** Lo que fija el torneo dentro de una config de partido. */
+    const pickLocked = (config) => ({
+        teamA: config.teamA,
+        teamB: config.teamB,
+        ...VP.rules.normalizeRules(config)
+    });
 
     // ---------------------------------------------------------------------
     // Formulario del partido
@@ -88,21 +106,60 @@
         picker.refresh(...nameInputs());
     }
 
+    /** Deja el formulario vacío, con sus valores por defecto. */
+    function resetForm() {
+        byId('config-form').reset();
+        syncFirstServerLabels();
+        picker.refresh(...nameInputs());
+    }
+
+    /**
+     * En un partido de torneo (por empezar o en curso) los nombres de las duplas
+     * y las reglas no se editan aquí: se cambian desde el torneo.
+     */
+    function syncTournamentLock(locked) {
+        const hint = locked ? t('config.lockedByTournament') : '';
+        TOURNAMENT_LOCKED_NAMES.forEach((id) => {
+            byId(id).readOnly = locked;
+            byId(id).title = hint;
+        });
+        TOURNAMENT_LOCKED_RULES.forEach((id) => {
+            byId(id).disabled = locked;
+            byId(id).title = hint;
+        });
+        randomButtons.teamA.disabled = locked;
+        randomButtons.teamB.disabled = locked;
+    }
+
     /** Ajusta textos y botones según haya (o no) partido en curso. */
     function render() {
-        const isUpdating = store.hasPoints() && !pendingTournamentLink;
-        byId('btn-start-match').textContent = t(isUpdating ? 'config.update' : 'config.start');
-        byId('btn-discard-match').hidden = !store.hasMatch() || Boolean(pendingTournamentLink);
-
-        const notice = byId('config-tournament-notice');
         const link = pendingTournamentLink;
-        notice.hidden = !link;
-        if (link) {
-            notice.textContent = t('config.tournamentNotice', { name: link.tournamentName });
-        }
+        const isUpdating = store.hasPoints() && !link;
+        byId('btn-start-match').textContent = t(isUpdating ? 'config.update' : 'config.start');
+        byId('btn-discard-match').hidden = !store.hasMatch() || Boolean(link);
 
-        if (store.hasMatch() && !pendingTournamentLink) fillForm(store.getState().config);
+        // Aviso: partido de torneo por empezar o, si no, el que está en curso
+        const playing = !link && store.isTournamentMatch() ? VP.storage.getTournament(store.getState().tournamentId) : null;
+        const notice = byId('config-tournament-notice');
+        notice.hidden = !link && !playing;
+        if (link) notice.textContent = t('config.tournamentNotice', { name: link.tournamentName });
+        else if (playing) notice.textContent = t('config.tournamentPlaying', { name: playing.name });
+
+        if (store.hasMatch() && !link) fillForm(store.getState().config);
+        syncTournamentLock(Boolean(link) || store.isTournamentMatch());
         renderAiOptions();
+    }
+
+    /**
+     * Al salir de Config sin pulsar «Empezar partido», el partido de torneo
+     * precargado se olvida. Si no, el siguiente envío del formulario (quizá un
+     * amistoso, horas después) quedaría enlazado a ese partido del torneo.
+     */
+    function cancelPendingTournament() {
+        if (!pendingTournamentLink) return;
+        pendingTournamentLink = null;
+        if (store.hasMatch()) fillForm(store.getState().config);
+        else resetForm();
     }
 
     /**
@@ -115,8 +172,15 @@
         const form = event.currentTarget;
         if (!form.reportValidity()) return;
 
-        const config = readForm();
         const link = pendingTournamentLink;
+        const state = store.getState();
+        // Partido de torneo ya empezado (aunque aún sin puntos): sigue enlazado a su torneo
+        const currentLink = !link && store.isTournamentMatch()
+            ? { tournamentId: state.tournamentId, tournamentMatchId: state.tournamentMatchId }
+            : null;
+        // Duplas y reglas las fija el torneo (los campos ya están bloqueados; esto es la red de seguridad)
+        const locked = link ? link.locked : currentLink ? pickLocked(state.config) : null;
+        const config = { ...readForm(), ...locked };
         // Antes de start/updateConfig: así el marcador ya se pinta con las fotos nuevas
         commitPhotos(config);
 
@@ -124,7 +188,7 @@
             store.updateConfig(config);
             toast(t('config.updated'), { type: 'success' });
         } else {
-            store.start(config, link || {});
+            store.start(config, link || currentLink || {});
             toast(t('config.started', { teamA: config.teamA, teamB: config.teamB }), { type: 'success' });
         }
         pendingTournamentLink = null;
@@ -140,20 +204,20 @@
         const { getSlotTeam } = VP.tournamentEngine;
         const a = getSlotTeam(match, 'teamA');
         const b = getSlotTeam(match, 'teamB');
+        const locked = { teamA: a.name, teamB: b.name, ...VP.rules.normalizeRules(tournament.config_sets) };
         // Si no hay jugadores cargados se usan nombres genéricos "Dupla 1", "Dupla 2"
         fillForm({
-            teamA: a.name,
-            teamB: b.name,
+            ...locked,
             pA1: a.p1 || `${a.name} 1`,
             pA2: a.p2 || `${a.name} 2`,
             pB1: b.p1 || `${b.name} 1`,
-            pB2: b.p2 || `${b.name} 2`,
-            ...VP.rules.normalizeRules(tournament.config_sets)
+            pB2: b.p2 || `${b.name} 2`
         });
         pendingTournamentLink = {
             tournamentId: tournament.id,
             tournamentMatchId: match.id,
-            tournamentName: tournament.name
+            tournamentName: tournament.name,
+            locked
         };
         VP.router.go('vista-configuracion');
     }
@@ -167,9 +231,7 @@
         });
         if (!accepted) return;
         store.discard();
-        byId('config-form').reset();
-        syncFirstServerLabels();
-        picker.refresh(...nameInputs());
+        resetForm();
         render();
         toast(t('config.discarded'), { type: 'info' });
     }
@@ -364,6 +426,7 @@
         const button = fragment.querySelector('.random-name');
         button.addEventListener('click', () => fillRandomName(input, key));
         input.after(button);
+        randomButtons[key] = button;
     }
 
     // ---------------------------------------------------------------------
@@ -412,7 +475,7 @@
             render();
         });
 
-        VP.router.register('vista-configuracion', { onEnter: render });
+        VP.router.register('vista-configuracion', { onEnter: render, onLeave: cancelPendingTournament });
     }
 
     VP.views = VP.views || {};

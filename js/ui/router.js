@@ -6,7 +6,8 @@
  * barra inferior lleva `data-view="vista-…"`. Cambiar de vista consiste en:
  *   1. Activar el modificador `view--active` en la sección destino.
  *   2. Marcar el botón correspondiente con `bottom-nav__item--active`.
- *   3. Ejecutar el hook `onEnter` registrado por la vista (p. ej. repintar).
+ *   3. Ejecutar el hook `onLeave` de la vista que se deja y el `onEnter` de la
+ *      nueva (p. ej. repintar).
  */
 (function (root) {
     'use strict';
@@ -17,14 +18,15 @@
     /** Vistas que sólo tienen sentido con un partido en curso. */
     const MATCH_VIEWS = ['vista-marcador-vivo', 'vista-registro', 'vista-swipe'];
 
-    /** @type {Map<string, {onEnter?: Function}>} */
+    /** @type {Map<string, {onEnter?: Function, onLeave?: Function}>} */
     const routes = new Map();
     let currentView = null;
 
     /**
      * Registra los hooks de una vista.
      * @param {string} viewId
-     * @param {{onEnter?: () => void}} hooks
+     * @param {{onEnter?: () => void, onLeave?: () => void}} hooks
+     *   `onLeave` se llama al ir a OTRA vista (no al volver a pedir la misma).
      */
     function register(viewId, hooks) {
         routes.set(viewId, hooks);
@@ -34,6 +36,7 @@
     function go(viewId) {
         const target = byId(viewId);
         if (!target) return;
+        if (currentView && currentView !== viewId) routes.get(currentView)?.onLeave?.();
 
         qsa('.view').forEach((view) => view.classList.toggle('view--active', view === target));
         qsa('.bottom-nav__item').forEach((item) => {

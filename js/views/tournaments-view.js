@@ -369,9 +369,27 @@
             </div>`;
     }
 
+    /**
+     * Id del partido de este torneo que está en curso en Marcador/Scout/Swipe (o null).
+     * Mientras se juega no se le pone resultado a mano ni se cambian sus duplas:
+     * al finalizarlo se pisaría o no cuadraría con lo anotado.
+     */
+    function getLiveMatchId(tour) {
+        const state = VP.matchStore.getState();
+        return VP.matchStore.hasMatch() && state.tournamentId === tour.id ? state.tournamentMatchId : null;
+    }
+
     /** HTML de la zona de acciones según el estado del partido. */
-    function matchActionsHtml(match) {
+    function matchActionsHtml(match, isLive) {
         const id = escapeHtml(match.id);
+        if (isLive) {
+            const won = VP.matchStore.getSetsWon();
+            return `
+                <span class="badge text-bg-danger">${escapeHtml(t('tournaments.live', { a: won.A, b: won.B }))}</span>
+                <button type="button" class="btn btn-primary btn-sm" data-action="start-match" data-match-id="${id}">
+                    ${escapeHtml(t('tournaments.resume'))}
+                </button>`;
+        }
         if (match.walkover) {
             return `<p class="match-card__status small fst-italic text-body-secondary">${escapeHtml(t('tournaments.walkover'))}</p>`;
         }
@@ -403,11 +421,13 @@
             return i18n.roundLabel(index, rounds.length);
         };
 
+        const liveId = getLiveMatchId(tour);
         el.matches.innerHTML = tour.matches
             .map((match, index) => {
                 const winnerSlot = engine.getWinnerSlot(match);
                 const isFinished = match.status === MATCH_STATUS.FINISHED;
-                const canEdit = !isFinished;
+                const isLive = !isFinished && match.id === liveId;
+                const canEdit = !isFinished && !isLive;
                 const modifier = isFinished ? 'match-card--finished' : engine.isPlayable(match) ? '' : 'match-card--waiting';
                 return `
                 <article class="card match-card ${modifier}">
@@ -422,7 +442,7 @@
                             ${teamSlotHtml(match, 'teamB', { canEdit, isWinner: winnerSlot === 'teamB' })}
                         </div>
                         <footer class="match-card__actions d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 border-top">
-                            ${matchActionsHtml(match)}
+                            ${matchActionsHtml(match, isLive)}
                         </footer>
                     </div>
                 </article>`;
