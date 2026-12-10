@@ -160,6 +160,16 @@
     const savePhotos = (photos) => write(STORAGE_KEYS.PHOTOS, photos);
 
     // ---------------------------------------------------------------------
+    // Pizarra táctica
+    // ---------------------------------------------------------------------
+
+    /** @returns {*} Lo guardado tal cual (lo valida `VP.board.sanitizeBoard`) o `null`. */
+    const getBoard = () => read(STORAGE_KEYS.BOARD, null);
+
+    /** @returns {boolean} `false` si no cupo. */
+    const saveBoard = (board) => write(STORAGE_KEYS.BOARD, board);
+
+    // ---------------------------------------------------------------------
     // Preferencias
     // ---------------------------------------------------------------------
 
@@ -205,7 +215,7 @@
     // ---------------------------------------------------------------------
 
     /**
-     * Borra TODOS los datos de juego (partidos, historial, torneos y fotos).
+     * Borra TODOS los datos de juego (partidos, historial, torneos, fotos y pizarra).
      * El tema visual y el idioma se conservan porque son preferencias, no datos.
      */
     function clearAllData() {
@@ -214,7 +224,8 @@
             STORAGE_KEYS.LAST_MATCH,
             STORAGE_KEYS.HISTORY,
             STORAGE_KEYS.TOURNAMENTS,
-            STORAGE_KEYS.PHOTOS
+            STORAGE_KEYS.PHOTOS,
+            STORAGE_KEYS.BOARD
         ].forEach(remove);
     }
 
@@ -229,7 +240,8 @@
                 lastMatch: getLastMatch(),
                 history: getHistory(),
                 tournaments: getTournaments(),
-                photos: getPhotos()
+                photos: getPhotos(),
+                board: getBoard()
             }
         };
     }
@@ -242,7 +254,7 @@
         if (!backup || backup.app !== 'voley-playa-scout' || !backup.data) {
             return { ok: false, code: 'notBackup', error: 'El archivo no es una copia de seguridad de Voley Playa Scout.' };
         }
-        const { currentMatch, lastMatch, history, tournaments, photos } = backup.data;
+        const { currentMatch, lastMatch, history, tournaments, photos, board } = backup.data;
         if (!Array.isArray(history) || !Array.isArray(tournaments)) {
             return { ok: false, code: 'backupDamaged', error: 'La copia de seguridad está incompleta o dañada.' };
         }
@@ -251,6 +263,7 @@
         if (lastMatch) saveLastMatch(lastMatch);
         write(STORAGE_KEYS.HISTORY, history);
         saveTournaments(tournaments);
+        if (board) saveBoard(board); // copias anteriores a la pizarra no la traen
         // Las fotos van al final: si no caben, al menos los partidos ya están restaurados
         if (photos && !savePhotos(photos)) {
             return { ok: true, warningCode: 'photosNotSaved', warning: 'Los datos se importaron, pero las fotos no cupieron en el almacenamiento.' };
@@ -272,6 +285,8 @@
         deleteTournament,
         getPhotos,
         savePhotos,
+        getBoard,
+        saveBoard,
         getTheme,
         saveTheme,
         getLanguage,

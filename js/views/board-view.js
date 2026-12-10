@@ -1,0 +1,394 @@
+/**
+ * @file board-view.js
+ * @description Vista «Pizarra táctica»: una cancha limpia donde el entrenador
+ * dibuja jugadas, traza flechas y mueve las fichas para explicar y recomendar.
+ *
+ *  - ✏️ Lápiz y ↗️ Flecha dibujan a mano alzada (la flecha acaba en punta).
+ *  - 🧽 Goma: borra el trazo que se toca o sobre el que se arrastra.
+ *  - Las fichas A1, A2, B1, B2 y el balón se arrastran con el dedo con
+ *    cualquier herramienta (tocar una ficha nunca dibuja).
+ *  - Deshacer, recolocar fichas, limpiar y descargar en PNG.
+ *  - Se guarda sola en `voley-board` (no depende de ningún partido) y, si hay
+ *    un partido en curso, las fichas llevan la inicial de sus jugadores.
+ *
+ * La geometría (simplificar, borrar, validar) está en core/board.js.
+ * El SVG usa unidades de pizarra: viewBox 0 0 120 200 (10 unidades = 1 m).
+ */
+(function (root) {
+    'use strict';
+
+    const VP = (root.VP = root.VP || {});
+    const { byId, qs, qsa } = VP.dom;
+    const { t } = VP.i18n;
+    const boardCore = VP.board;
+    const { BOARD } = boardCore;
+
+    const { svgEl, drawCourt } = VP.courtSvg;
+
+    /** Instantáneas para deshacer (trazos y fichas). */
+    const MAX_UNDO = 100;
+
+    /** Factor de escala del PNG descargado respecto al viewBox (120×200 → 960×1600). */
+    const PNG_SCALE = 8;
+
+    /** Propiedades de estilo que se copian al SVG exportado (las clases CSS no viajan). */
+    const EXPORT_STYLES = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
+        'stroke-linejoin', 'stroke-dasharray', 'opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor',
+        'dominant-baseline'];
+
+    /** @type {import('../core/board.js').BoardState} */
+    let state = boardCore.createBoard();
+    const undoStack = [];
+
+    /** Gesto en curso: dibujo, goma o arrastre de ficha. */
+    let gesture = null;
+
+    let el = {};
+
+    // ---------------------------------------------------------------------
+    // Utilidades SVG
+    // ---------------------------------------------------------------------
+
+    /** Posición del puntero en unidades de pizarra (respeta el escalado del SVG). */
+    function toBoardPoint(event) {
+        const matrix = el.svg.getScreenCTM();
+        if (!matrix) return [0, 0];
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        return boardCore.clampPoint(point);
+    }
+
+    const currentTool = () => qs('input[name="boardTool"]:checked', el.view)?.value || 'pen';
+    const currentColor = () => qs('input[name="boardColor"]:checked', el.view)?.value || 'ink';
+
+    // ---------------------------------------------------------------------
+    // Construcción de la superficie
+    // ---------------------------------------------------------------------
+
+    /** Punta de flecha por color (los marcadores SVG no heredan el color del trazo). */
+    function buildMarkers(defs) {
+        boardCore.COLORS.forEach((color) => {
+            const marker = svgEl('marker', {
+                id: `board-head-${color}`,
+                viewBox: '0 0 10 10',
+                refX: '6',
+                refY: '5',
+                markerWidth: '4',
+                markerHeight: '4',
+                orient: 'auto-start-reverse'
+            });
+            marker.append(svgEl('path', { d: 'M0 0L10 5L0 10z' }, `board__head board__head--${color}`));
+            defs.append(marker);
+        });
+    }
+
+    /** Cancha (arena, campo, líneas y red, de ui/court-svg.js) y capas de dibujo. Sólo una vez. */
+    function buildSurface() {
+        const svg = el.svg;
+        const defs = svgEl('defs');
+        buildMarkers(defs);
+        svg.append(defs);
+        drawCourt(svg);
+        el.strokes = svgEl('g', {}, 'board__strokes');
+        el.live = svgEl('path', {}, 'board__stroke');
+        el.live.toggleAttribute('hidden', true);
+        el.tokens = svgEl('g', {}, 'board__tokens');
+        svg.append(el.strokes, el.live, el.tokens);
+    }
+
+    // ---------------------------------------------------------------------
+    // Pintado
+    // ---------------------------------------------------------------------
+
+    /** Clase y punta de un trazo según herramienta y color. */
+    function styleStroke(path, stroke) {
+        path.setAttribute('class', `board__stroke board__stroke--${stroke.color}`);
+        if (stroke.tool === 'arrow' && stroke.points.length > 1) path.setAttribute('marker-end', `url(#board-head-${stroke.color})`);
+        else path.removeAttribute('marker-end');
+    }
+
+    function renderStrokes() {
+        el.strokes.replaceChildren(
+            ...state.strokes.map((stroke) => {
+                const path = svgEl('path', { d: boardCore.pathData(stroke.points) });
+                styleStroke(path, stroke);
+                return path;
+            })
+        );
+    }
+
+    /**
+     * Texto de cada ficha: la inicial del jugador si hay partido en curso
+     * (mismas etiquetas que las trayectorias del Swipe), si no «A1»…
+     */
+    function tokenLabels() {
+        const config = VP.matchStore.hasMatch() ? VP.matchStore.getState().config : null;
+        return config ? VP.swipeScout.playerLabels(config) : {};
+    }
+
+    function tokenName(token) {
+        if (token.id === 'ball') return t('board.ball');
+        const config = VP.matchStore.hasMatch() ? VP.matchStore.getState().config : null;
+        return (config && config[`p${token.id}`]) || token.id;
+    }
+
+    function renderTokens() {
+        const labels = tokenLabels();
+        el.tokens.replaceChildren(
+            ...state.tokens.map((token) => {
+                const group = svgEl('g', { transform: `translate(${token.x} ${token.y})`, 'data-token': token.id });
+                group.setAttribute('class', `board__token${gesture?.tokenId === token.id ? ' board__token--dragging' : ''}`);
+                const title = svgEl('title');
+                title.textContent = tokenName(token);
+                if (token.id === 'ball') {
+                    group.append(title, svgEl('circle', { r: 3.6 }, 'board__ball'), svgEl('path', { d: 'M-3.6 0Q0 -2 3.6 0M0 -3.6Q-1.6 0 0 3.6' }, 'board__ball-seam'));
+                } else {
+                    const team = token.team.toLowerCase();
+                    const label = svgEl('text', { y: 0.4, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, 'board__token-label');
+                    label.textContent = labels[token.id] || token.id;
+                    group.append(title, svgEl('circle', { r: 6 }, `board__token-body board__token-body--${team}`), label);
+                }
+                return group;
+            })
+        );
+    }
+
+    function render() {
+        renderStrokes();
+        renderTokens();
+        el.undo.disabled = undoStack.length === 0;
+        el.clear.disabled = state.strokes.length === 0;
+    }
+
+    // ---------------------------------------------------------------------
+    // Estado: deshacer y guardado
+    // ---------------------------------------------------------------------
+
+    const snapshot = () => JSON.stringify(state);
+
+    function pushUndo(before) {
+        undoStack.push(before);
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+    }
+
+    function save() {
+        if (!VP.storage.saveBoard(state)) VP.feedback.toast(t('board.notSaved'), { type: 'error' });
+    }
+
+    /** Aplica un cambio guardando antes la instantánea para poder deshacerlo. */
+    function commit(mutator) {
+        const before = snapshot();
+        mutator();
+        if (snapshot() === before) return;
+        pushUndo(before);
+        save();
+        render();
+    }
+
+    function undo() {
+        const previous = undoStack.pop();
+        if (!previous) return;
+        state = boardCore.sanitizeBoard(JSON.parse(previous));
+        save();
+        render();
+    }
+
+    async function clearDrawing() {
+        if (!state.strokes.length) return;
+        const ok = await VP.feedback.confirm({
+            title: t('board.clearTitle'),
+            message: t('board.clearMessage'),
+            confirmLabel: t('board.clearConfirm'),
+            danger: true
+        });
+        if (ok) commit(() => { state.strokes = []; });
+    }
+
+    function resetTokens() {
+        commit(() => { state.tokens = boardCore.defaultTokens(); });
+    }
+
+    // ---------------------------------------------------------------------
+    // Gestos: dibujar, borrar, mover fichas
+    // ---------------------------------------------------------------------
+
+    function eraseAt(point) {
+        const index = boardCore.findStrokeAt(state.strokes, point);
+        if (index === -1) return false;
+        state.strokes.splice(index, 1);
+        renderStrokes();
+        return true;
+    }
+
+    function handlePointerDown(event) {
+        if (gesture || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        const point = toBoardPoint(event);
+        const tokenNode = event.target.closest('[data-token]');
+        el.svg.setPointerCapture(event.pointerId);
+        event.preventDefault();
+
+        if (tokenNode) {
+            const token = state.tokens.find((item) => item.id === tokenNode.dataset.token);
+            gesture = { type: 'token', id: event.pointerId, tokenId: token.id, before: snapshot(), dx: token.x - point[0], dy: token.y - point[1] };
+            renderTokens();
+            return;
+        }
+        const tool = currentTool();
+        if (tool === 'erase') {
+            gesture = { type: 'erase', id: event.pointerId, before: snapshot(), erased: eraseAt(point) };
+            return;
+        }
+        gesture = { type: 'draw', id: event.pointerId, stroke: { tool, color: currentColor(), points: [point] } };
+        el.live.toggleAttribute('hidden', false);
+        styleStroke(el.live, gesture.stroke);
+        el.live.setAttribute('d', boardCore.pathData(gesture.stroke.points));
+    }
+
+    function handlePointerMove(event) {
+        if (!gesture || event.pointerId !== gesture.id) return;
+        const point = toBoardPoint(event);
+        if (gesture.type === 'token') {
+            const token = state.tokens.find((item) => item.id === gesture.tokenId);
+            [token.x, token.y] = boardCore.clampPoint({ x: point[0] + gesture.dx, y: point[1] + gesture.dy });
+            qs(`[data-token="${token.id}"]`, el.tokens).setAttribute('transform', `translate(${token.x} ${token.y})`);
+        } else if (gesture.type === 'erase') {
+            if (eraseAt(point)) gesture.erased = true;
+        } else {
+            const points = gesture.stroke.points;
+            const last = points[points.length - 1];
+            if (last[0] === point[0] && last[1] === point[1]) return;
+            points.push(point);
+            styleStroke(el.live, gesture.stroke);
+            el.live.setAttribute('d', boardCore.pathData(points));
+        }
+    }
+
+    function handlePointerUp(event) {
+        if (!gesture || event.pointerId !== gesture.id) return;
+        const done = gesture;
+        gesture = null;
+        el.live.toggleAttribute('hidden', true);
+
+        if (done.type === 'draw') {
+            const stroke = { ...done.stroke, points: boardCore.simplify(done.stroke.points) };
+            commit(() => {
+                state.strokes.push(stroke);
+                if (state.strokes.length > boardCore.MAX_STROKES) state.strokes.shift();
+            });
+            return;
+        }
+        // Ficha o goma: el estado ya cambió en vivo; sólo falta guardarlo y apuntar el deshacer
+        if (snapshot() !== done.before) {
+            pushUndo(done.before);
+            save();
+        }
+        render();
+    }
+
+    function handlePointerCancel(event) {
+        if (!gesture || event.pointerId !== gesture.id) return;
+        if (gesture.before) state = boardCore.sanitizeBoard(JSON.parse(gesture.before));
+        gesture = null;
+        el.live.toggleAttribute('hidden', true);
+        render();
+    }
+
+    // ---------------------------------------------------------------------
+    // Descarga en PNG
+    // ---------------------------------------------------------------------
+
+    /**
+     * Copia el SVG con los estilos calculados en línea (fuera de la página las
+     * clases y los var() no existen) y lo rasteriza en un canvas.
+     */
+    function downloadPng() {
+        const clone = el.svg.cloneNode(true);
+        const sources = [el.svg, ...el.svg.querySelectorAll('*')];
+        const targets = [clone, ...clone.querySelectorAll('*')];
+        sources.forEach((node, i) => {
+            const computed = getComputedStyle(node);
+            const style = EXPORT_STYLES.map((prop) => `${prop}:${computed.getPropertyValue(prop)}`).join(';');
+            targets[i].setAttribute('style', style);
+            targets[i].removeAttribute('class');
+        });
+        clone.setAttribute('width', BOARD.width * PNG_SCALE);
+        clone.setAttribute('height', BOARD.height * PNG_SCALE);
+        qsa('title', clone).forEach((node) => node.remove());
+
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml' }));
+        const image = new Image();
+        image.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = BOARD.width * PNG_SCALE;
+            canvas.height = BOARD.height * PNG_SCALE;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-surface').trim() || '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL('image/png');
+            link.download = `${t('board.fileName')}-${new Date().toISOString().slice(0, 10)}.png`;
+            document.body.append(link);
+            link.click();
+            link.remove();
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(url);
+            VP.feedback.toast(t('board.downloadError'), { type: 'error' });
+        };
+        image.src = url;
+    }
+
+    // ---------------------------------------------------------------------
+    // Inicialización
+    // ---------------------------------------------------------------------
+
+    function open() {
+        VP.router.go('vista-pizarra');
+    }
+
+    function init() {
+        el = {
+            view: byId('vista-pizarra'),
+            svg: byId('board-surface'),
+            undo: byId('board-undo'),
+            clear: byId('board-clear'),
+            reset: byId('board-reset'),
+            download: byId('board-download')
+        };
+        state = boardCore.sanitizeBoard(VP.storage.getBoard());
+        buildSurface();
+
+        el.svg.addEventListener('pointerdown', handlePointerDown);
+        el.svg.addEventListener('pointermove', handlePointerMove);
+        el.svg.addEventListener('pointerup', handlePointerUp);
+        el.svg.addEventListener('pointercancel', handlePointerCancel);
+
+        el.undo.addEventListener('click', undo);
+        el.clear.addEventListener('click', clearDrawing);
+        el.reset.addEventListener('click', resetTokens);
+        el.download.addEventListener('click', downloadPng);
+        byId('btn-board').addEventListener('click', open);
+
+        // Z / Ctrl+Z deshace mientras la pizarra está a la vista
+        document.addEventListener('keydown', (event) => {
+            if (VP.router.getCurrent() !== 'vista-pizarra' || VP.dom.isAnyModalOpen()) return;
+            if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+            if (event.key === 'z' || event.key === 'Z') {
+                event.preventDefault();
+                undo();
+            }
+        });
+
+        // Las iniciales de las fichas dependen del partido en curso
+        VP.router.register('vista-pizarra', { onEnter: render });
+        VP.matchStore.subscribe((event) => {
+            if (event === 'change' && VP.router.getCurrent() === 'vista-pizarra') renderTokens();
+        });
+        VP.i18n.onChange(render);
+        render();
+    }
+
+    VP.views = VP.views || {};
+    VP.views.board = Object.freeze({ init, open });
+})(window);

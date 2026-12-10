@@ -13,9 +13,17 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Premios** (opcional en cualquier formato): inscripción por jugador, pagos marcados jugador a jugador, bolsa calculada sobre lo **pagado**, % de administración y reparto por puestos.
 - **Idiomas**: español / inglés con el selector ES · EN de la cabecera (i18next).
 - **Scout táctico**: se toca la cancha donde cayó el balón y se elige jugador, punto/error y gesto técnico.
+- **Scout por gesto («Swipe»)**: se desliza desde donde se golpeó hasta donde cayó; la app propone equipo, punto/error y
+  gesto, y un toque en el jugador registra. Cada flecha lleva la inicial de quien golpeó.
+- **Carriles de scroll** a los lados de la cancha en Scout, Swipe y Pizarra: la página se desplaza sin tocar la cancha.
 - **Marcador Vivo**: marcador grande tipo TV, con atajos de teclado.
-- **Estadísticas**: partido en curso o cualquiera del historial, filtros, línea de tiempo animada, heatmap, Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON).
+- **Estadísticas**: partido en curso o cualquiera del historial, **análisis por set**, filtros, línea de tiempo animada,
+  heatmap de puntos, **trayectorias golpe → caída**,
+  indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON).
   Modo **Torneo**: clasificación y rendimiento por dupla/jugador de un torneo y, en Queen & King, gráfica de evolución de puntos y destacados.
+- **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
+  trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola.
+- **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
 - **Datos**: `localStorage` con copia de seguridad (exportar/importar).
 
@@ -42,7 +50,9 @@ voley playa/
 │   ├── components.css         Modificadores BEM de Bootstrap (btn--pulse, card--glass…) y
 │   │                          bloques propios: app-dialog, avatar, kpi, zone-bar, toast-stack…
 │   ├── court.css              court, court-zone, court-marker, heat-dot, legend,
-│   │                          trajectory (flechas golpe → caída), trajectory-key
+│   │                          court-stage + scroll-rail (carriles de scroll compartidos),
+│   │                          trajectory (flechas golpe → caída), trajectory-key,
+│   │                          court-svg (cancha SVG a escala)
 │   ├── tournaments.css        tournament-card, team-row, match-card, bracket, manual-set
 │   ├── kotc.css               kotc: pista Queen & King (trono, retador, cola, tabla, historial)
 │   ├── match.css              team-form, sets-tracker, match-clock, scoreboard,
@@ -51,7 +61,8 @@ voley playa/
 │   │                          timeline, player-dash, skill-tile, export-btn
 │   ├── prizes.css             prize-settings, prize-preview, prize-kpi, prize-pool,
 │   │                          prize-award, payment-row
-│   └── swipe.css              swipe-scout, swipe-score, swipe-stage (carriles + zona), swipe-sheet
+│   ├── swipe.css              swipe-scout, swipe-score, swipe-zone, swipe-sheet
+│   └── board.css              board: pizarra táctica (herramientas, colores, trazos, fichas)
 ├── js/
 │   ├── core/                  ⚙️ PURO: sin DOM ni storage → testeable en Node
 │   │   ├── constants.js       Reglas por defecto, claves de storage, gestos técnicos…
@@ -63,46 +74,50 @@ voley playa/
 │   │   ├── prize-engine.js    Premios: pagos, bolsa, administración, reparto y puestos
 │   │   ├── stats-engine.js    Filtros, marcador, totales, premios, perfil de jugador
 │   │   ├── tournament-stats.js  Estadísticas por torneo: rallies de Q&K, agregados de partidos
-│   │   └── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
+│   │   ├── swipe-scout.js     Scout por gesto: propone equipo, punto/error y gesto desde origen → caída
+│   │   └── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
-│   │   ├── storage.js         ÚNICO acceso a localStorage + backup
+│   │   ├── storage.js         ÚNICO acceso a localStorage + backup (incluye fotos y pizarra)
 │   │   ├── i18n.js            t(), idioma activo, dinero COP, traducción de códigos del núcleo
 │   │   ├── photos.js          Fotos de jugadores/duplas: biblioteca por nombre, compresión, URLs
 │   │   └── exporters.js       Descargas PDF / CSV / JSON / backup
 │   ├── state/
 │   │   └── match-store.js     Store del partido en curso (patrón observador)
 │   ├── ui/
-│   │   ├── dom.js             Selectores, delegación de eventos, modales
+│   │   ├── dom.js             Selectores, delegación de eventos, modales, flechas de los carriles de scroll
 │   │   ├── feedback.js        toast, callout, confirm (Promise), spinner
 │   │   ├── photo-picker.js    Selector 📷 que se engancha a un input de nombre
 │   │   ├── router.js          Navegación entre vistas
 │   │   ├── line-chart.js      Gráfica SVG de líneas escalonadas (evolución de puntos)
 │   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)
+│   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), la usa la Pizarra
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
 │   │   ├── match-actions.js   Deshacer / finalizar / anunciar (compartido Scout + Vivo)
 │   │   ├── prize-panel.js     Sección de premios al crear + pestaña «Premios» del detalle
 │   │   ├── tournaments-view.js
 │   │   ├── kotc-view.js       Pista en vivo de Queen & King of the Court
-│   │   ├── config-view.js
+│   │   ├── config-view.js     Formulario del partido, tema, backup
 │   │   ├── scout-view.js
 │   │   ├── swipe-view.js      Scout por gesto («Swipe»): deslizar golpe → caída + un toque
+│   │   ├── board-view.js      Pizarra táctica: dibujar, flechas, goma, fichas, deshacer, PNG
 │   │   ├── live-view.js
 │   │   ├── player-dashboard.js
 │   │   └── stats-view.js
 │   └── main.js                Arranque
-└── tests/                     node:test sobre js/core/*
+└── tests/                     node:test sobre js/core/* + paridad de diccionarios i18n (load-core.js carga el núcleo)
 ```
 
 ```mermaid
-pie showData title Líneas por capa (≈8.800)
-    "CSS (BEM)" : 3225
-    "Vistas JS" : 1999
-    "Núcleo puro JS" : 1231
-    "Store + servicios + UI JS" : 1220
-    "index.html" : 825
-    "Tests" : 271
+pie showData title Líneas por capa (≈19.800)
+    "Vistas JS" : 4855
+    "CSS (BEM)" : 4501
+    "Núcleo puro JS" : 3368
+    "Store + servicios + UI JS" : 2659
+    "index.html" : 1669
+    "Diccionarios i18n" : 1620
+    "Tests" : 1142
 ```
 
 ---
@@ -118,15 +133,21 @@ flowchart TB
         CV[config-view]
         SV[scout-view]
         LV[live-view]
+        SWV[swipe-view]
+        KV[kotc-view]
+        BV[board-view]
         STV[stats-view]
         PD[player-dashboard]
+        PP[prize-panel]
         MA[match-actions]
     end
 
     subgraph UI["🧩 UI (js/ui)"]
         ROUTER[router]
         FB["feedback<br/>toast · confirm · callout"]
-        DOM["dom<br/>delegate · modales"]
+        DOM["dom<br/>delegate · modales · carriles"]
+        SVG["trajectory · court-svg<br/>line-chart"]
+        PICK[photo-picker]
     end
 
     subgraph ST["📦 Estado (js/state)"]
@@ -136,6 +157,7 @@ flowchart TB
     subgraph SVC["🔌 Servicios (js/services)"]
         STORAGE[storage]
         EXP[exporters]
+        PH[photos]
     end
 
     subgraph CORE["⚙️ Núcleo puro (js/core) — testeado con Node"]
@@ -143,6 +165,11 @@ flowchart TB
         TE[tournament-engine]
         SE[stats-engine]
         PE[prize-engine]
+        KE[kotc-engine]
+        TS[tournament-stats]
+        SW[swipe-scout]
+        BD[board]
+        AV[avatars]
         UT[utils]
         C[constants]
     end
@@ -151,10 +178,16 @@ flowchart TB
     EXT["☁️ DiceBear · html2pdf"]
 
     V --> UI
-    SV & LV & MA --> STORE
-    TV & CV --> STORAGE
+    SV & SWV & LV & MA --> STORE
+    TV & CV & BV & KV --> STORAGE
     STV & PD --> SE
-    TV --> TE & PE
+    STV --> TS
+    SWV --> SW
+    BV --> BD
+    KV --> KE
+    TV & PP --> TE & PE
+    SVG --> BD
+    PICK --> PH --> AV
     V --> I18N["i18n + language<br/>(i18next)"]
     PD & CV --> EXP
     STORE --> RULES & STORAGE & TE
@@ -198,6 +231,8 @@ stateDiagram-v2
     Scout --> Estadisticas: Finalizar (selecciona ese partido)
     MarcadorVivo --> Torneos: Finalizar (reabre el detalle)
     Estadisticas --> DashboardJugador: «Heptagrama»
+    Torneos --> PistaQK: abrir torneo Queen & King
+    Cualquiera --> Pizarra: botón 🖍️ de la cabecera
 ```
 
 | Vista | `data-view` | Notas |
@@ -208,6 +243,8 @@ stateDiagram-v2
 | Scout | `vista-registro` | Habilitada sólo con partido en curso |
 | Swipe | `vista-swipe` | Scout por gesto (prueba, convive con el clásico). Habilitada sólo con partido en curso |
 | Stats | `vista-estadisticas` | Siempre disponible (historial) |
+| Pista Q&K | `vista-kotc` | Fuera de la barra: se abre desde la tarjeta del torneo |
+| Pizarra | `vista-pizarra` | Fuera de la barra (ya tiene 6 accesos): botón 🖍️ de la cabecera, siempre disponible |
 
 ---
 
@@ -224,6 +261,7 @@ stateDiagram-v2
 | `voley-theme` | `classic` · `dark` · `high-contrast` (texto plano) |
 | `voley-language` | `es` · `en` (texto plano; sin valor → español) |
 | `voley-photos` | `{ players: {nombre→valor}, teams: {nombre→valor} }`; valor = data URL de la foto o `avatar:<id>` (ver 5.3) |
+| `voley-board` | Pizarra táctica: `{ strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }` (ver 6.9) |
 
 Los datos antiguos se **migran solos**: `match-store.load()` completa campos nuevos y `tournament-engine` deduce rondas y ganadores de torneos sin `round`/`winner`, y repara BYE atascados.
 
@@ -357,9 +395,13 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
   No pide calidad de recepción.
 - La cancha se dimensiona con el alto de pantalla (`.court--fit`) para que quepa entera sin scroll; el gesto usa
   Pointer Events con `touch-action: none`, así que la página no se desplaza si se empieza el arrastre sobre la cancha.
-- **Carriles de scroll:** a izquierda y derecha de la cancha (`.swipe-rail`, `touch-action: pan-y`) se arrastra con el dedo
+- **Carriles de scroll:** a izquierda y derecha de la cancha (`.scroll-rail`, `touch-action: pan-y`) se arrastra con el dedo
   para desplazar la pantalla; sus flechas ▲▼ (`position: sticky`, siempre a la vista) lo hacen con un toque. Mientras la hoja
-  de confirmación está abierta cubre los carriles.
+  de confirmación está abierta cubre los carriles. Son un bloque compartido (`court-stage` + `scroll-rail` en `court.css`,
+  `.court-stage__zone` para la cancha) que también usan el Scout clásico y la Pizarra; las flechas las conecta una sola vez
+  `VP.dom.initScrollRails()` (cualquier `[data-scroll="±1"]`).
+- **Botonera en móvil:** por debajo de 420 px Deshacer y Finalizar se quedan en icono (el nombre sigue en `aria-label`/`title`),
+  para que la fila no desborde ni ensanche la barra inferior fija.
 - **Quién hizo cada flecha:** cada trayectoria parte de un círculo con la inicial del jugador (`swipeScout.playerLabels`: «Ana» → «A»;
   si dos comparten inicial, todas pasan a 2 letras; con nombres idénticos se usa «A1»). Se dibujan las 6 últimas del set,
   atenuadas según su antigüedad (discontinuas = error). El dibujo es de `ui/trajectory.js`, compartido con Stats.
@@ -497,7 +539,7 @@ flowchart LR
 
 ---
 
-### 6.6 Premios de torneo
+### 6.8 Premios de torneo
 
 `tournament.prize = { enabled, feePerPlayer, poolPercent, distribution: [60, 30, 10], entries: [{ name, p1, p2, paid: { p1, p2 } }] }`
 
@@ -517,6 +559,32 @@ flowchart LR
 - *Queen & King of the Court*: los puestos salen de su tabla (`kotcEngine.computeStandings`) y los jugadores de
   `tournament.kotc.teams`. Como no tiene detalle con pestañas, la pista abre el mismo panel en el diálogo `#modal-prizes`
   (`prizePanel.render(id, { host })`).
+
+### 6.9 Pizarra táctica
+
+Vista `vista-pizarra` (botón 🖍️ de la cabecera; no ocupa sitio en la barra inferior). Una cancha limpia, sin partido
+necesario, para explicar jugadas.
+
+```mermaid
+flowchart LR
+    PD[pointerdown] --> Q{¿Sobre una ficha?}
+    Q -->|sí| DRAG["Arrastrar ficha<br/>(con cualquier herramienta)"]
+    Q -->|no| TOOL{Herramienta}
+    TOOL -->|✏️ Lápiz / ↗️ Flecha| DRAW["Trazo a mano alzada → simplify (RDP)<br/>→ pathData (curvas suaves); la flecha lleva punta"]
+    TOOL -->|🧽 Goma| ERASE["findStrokeAt: borra el trazo<br/>a ≤ 0,4 m del dedo (también arrastrando)"]
+    DRAG & DRAW & ERASE --> SAVE["instantánea para Deshacer (máx. 100)<br/>+ storage.saveBoard"]
+```
+
+- **Coordenadas** (`core/board.js`): unidades de pizarra, 10 = 1 m. Superficie 12 × 20 m (cancha de 8 × 16 m + 2 m de zona
+  libre) → `viewBox 0 0 120 200`, cancha de (20, 20) a (100, 180), red en y = 100, el equipo A arriba.
+- **Colores:** tinta, equipo A, equipo B y rotulador (grueso y translúcido). Son tokens, así que funcionan en los 3 temas.
+- **Fichas:** A1, A2, B1, B2 y balón, en una posición de recepción de partida («🔄 Recolocar fichas»). Con un partido en
+  curso llevan la inicial de cada jugador (`swipeScout.playerLabels`); si no, «A1»…
+- **Persistencia:** `voley-board` (sin depender de ningún partido); `sanitizeBoard` repara lo guardado. Entra en la copia de
+  seguridad y en el borrado total. Máximo 200 trazos.
+- **PNG:** se clona el SVG copiando en línea los estilos calculados (fuera de la página no existen las clases ni los `var()`)
+  y se rasteriza en un canvas a 960 × 1600.
+- **Atajos:** Z deshace mientras la pizarra está a la vista.
 
 ## 7. Convenciones de código
 
@@ -552,6 +620,13 @@ flowchart LR
 - Mostrar/ocultar con el atributo HTML `hidden` (gana siempre gracias a `[hidden]{display:none!important}` en
   `base.css`: el de Reboot no basta, porque las utilidades `.d-flex`/`.vstack` se declaran después con `!important`).
 - **Cero estilos inline** en el HTML. Sólo JS asigna `left/top/width` dinámicos.
+- **SVG y `hidden`:** los elementos SVG no tienen la propiedad `.hidden`; se usa `node.toggleAttribute('hidden', bool)`.
+  Las clases de SVG llevan sus grosores en unidades del `viewBox`, no en píxeles.
+- **Móvil sin scroll horizontal:** todo hijo de un flex que pueda encogerse lleva `min-width: 0`; las etiquetas largas se
+  recortan (`text-overflow: ellipsis`) o se quedan en icono bajo un ancho dado, manteniendo `aria-label`/`title`. Hay que
+  comprobarlo a 320 px: un solo botón que desborde ensancha también la barra inferior fija.
+- **Gestos con el dedo:** las superficies que dibujan o deslizan llevan `touch-action: none` y usan Pointer Events con
+  `setPointerCapture`; para que la página siga pudiendo desplazarse se ponen carriles de scroll a los lados.
 
 ### JavaScript
 
@@ -576,10 +651,16 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 73 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas) + diccionarios i18n
+npm test          # 79 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas,
+                  # Swipe, pizarra, avatares) + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
-Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless (Puppeteer, fuera del repo) con 56 comprobaciones: partidos completos, deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro, móvil sin scroll horizontal, migración de datos v1, backup y descargas PDF/CSV/JSON.
+Además, durante el desarrollo se usan pruebas end-to-end con Chrome headless (por CDP, fuera del repo): partidos completos,
+deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro,
+migración de datos v1, backup y descargas; Swipe (gesto, propuesta, etiquetas, carriles); pizarra (dibujar, flecha, goma,
+fichas, deshacer, guardado, PNG); y **cada vista a 320, 360,
+375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
+táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 
 ---
 
@@ -603,6 +684,8 @@ Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
 | Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
+| Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
+| Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 
 ---
@@ -613,4 +696,4 @@ Además, durante el desarrollo se usó una prueba end-to-end con Chrome headless
 
 **Funcionalidades nuevas:** clasificación Round Robin · campeón y barra de progreso · nombres de ronda en las llaves · historial de partidos en Estadísticas · copia de seguridad · avisos no bloqueantes y diálogos accesibles · atajos de teclado en Marcador Vivo · indicador de saque en Scout · avisos de fin de set y cambio de lado también en Scout · cronómetro que arranca con el primer punto · timeouts visibles en la bitácora · filtros con nombres de jugadores · botón «Limpiar filtros» · jugadores de cada dupla guardados en el torneo.
 
-**Deuda técnica pendiente:** las vistas aún generan HTML con template strings (un micro-framework de componentes sería el siguiente paso) · no hay tests automáticos de UI dentro del repo · Bootstrap se carga por CDN: sin conexión la app pierde los estilos (para una PWA conviene copiarlo a `vendor/`).
+**Deuda técnica pendiente:** el avatar por defecto se elige por hash del nombre, sin tener en cuenta el género · las vistas aún generan HTML con template strings (un micro-framework de componentes sería el siguiente paso) · no hay tests automáticos de UI dentro del repo · Bootstrap se carga por CDN: sin conexión la app pierde los estilos (para una PWA conviene copiarlo a `vendor/`).

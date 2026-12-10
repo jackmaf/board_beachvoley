@@ -50,6 +50,77 @@
 }
 
 /* -------------------------------------------------------------------------
+   Bloques: court-stage (carril | cancha | carril) y scroll-rail
+   Se usan en Scout, Swipe y Pizarra. Donde la cancha bloquea el scroll del
+   navegador (gesto, dibujo) el dedo no puede mover la página; los carriles de los
+   lados sí lo permiten: arrastrar sobre ellos desplaza la pantalla y sus flechas
+   lo hacen con un toque (VP.dom.initScrollRails).
+   ------------------------------------------------------------------------- */
+.court-stage {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+/* La zona de la cancha ocupa el hueco entre carriles y puede encogerse en móviles */
+.court-stage__zone {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+
+.scroll-rail {
+    display: flex;
+    flex: 0 0 2.5rem;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-1) 0;
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-glass);
+    color: var(--color-text-muted);
+    touch-action: pan-y;
+}
+
+/* Se queda a la vista aunque se desplace la pantalla (sin pisar la cabecera ni la barra inferior) */
+.scroll-rail__nav {
+    position: sticky;
+    top: var(--space-2);
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.scroll-rail__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-heading);
+    font-size: 1rem;
+    touch-action: manipulation;
+}
+
+.scroll-rail__btn:active {
+    background: var(--color-border-soft);
+}
+
+/* Franja con rayas: indica que ahí se arrastra para desplazar */
+.scroll-rail__grip {
+    flex: 1 1 auto;
+    width: 0.6rem;
+    margin: var(--space-1) 0;
+    background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 8px);
+    opacity: 0.4;
+}
+
+/* -------------------------------------------------------------------------
    Bloque: court
    Elementos: __half (--a / --b), __net, __center-line, __layer
    Modificadores: --mini (heatmap), --tiny (dashboard)
@@ -371,3 +442,29 @@
 .trajectory-key__line--error {
     border-top-style: dashed;
 }
+
+/* -------------------------------------------------------------------------
+   Bloque: court-svg (cancha a escala en SVG: js/ui/court-svg.js)
+   viewBox 0 0 120 200 (10 unidades = 1 m): los grosores están en esas unidades.
+   La usan la Pizarra y el mapa de calor por zonas.
+   ------------------------------------------------------------------------- */
+.court-svg__sand {
+    fill: var(--color-surface-muted);
+}
+
+.court-svg__court {
+    fill: var(--color-court);
+}
+
+.court-svg__line {
+    fill: none;
+    stroke: var(--color-court-line);
+    stroke-width: 1;
+}
+
+.court-svg__net {
+    stroke: var(--color-net);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+}
+

@@ -1,6 +1,7 @@
 /* =========================================================================
    SCOUT POR GESTO («Swipe»)
-   Bloques: swipe-scout, swipe-score, swipe-stage (carriles + zona de gesto), swipe-sheet.
+   Bloques: swipe-scout, swipe-score, swipe-zone (zona de gesto), swipe-sheet.
+   Los carriles de scroll a los lados de la cancha (court-stage / scroll-rail) están en court.css.
    La cancha, la red y los botones de jugador/tiempo muerto se reutilizan de
    court.css y match.css; aquí sólo va lo propio de esta vista.
    ========================================================================= */
@@ -34,6 +35,19 @@
     color: var(--color-text-muted);
     font-size: 0.8rem;
     text-align: center;
+}
+
+/* Deshacer / Finalizar: en móviles estrechos sólo queda el icono (el nombre sigue en
+   aria-label y title) para que la fila no desborde y no empuje la barra inferior. */
+.swipe-scout__action {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+@media (max-width: 419.98px) {
+    .swipe-scout__label {
+        display: none;
+    }
 }
 
 /* Tiempos muertos compactos al lado de Deshacer / Finalizar */
@@ -95,76 +109,10 @@
    ------------------------------------------------------------------------- */
 .swipe-zone {
     /* Arriba y abajo hay más margen: ahí empiezan los saques (detrás de la línea de fondo) */
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
     padding: 3rem 1rem;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
-}
-
-/* -------------------------------------------------------------------------
-   Bloque: swipe-stage (carril | zona de gesto | carril)
-   La zona de gesto bloquea el scroll del navegador (si no, el dedo mueve la
-   página en vez de dibujar la flecha). Los carriles de los lados sí lo permiten:
-   arrastrar sobre ellos desplaza la pantalla, y sus flechas lo hacen con un toque.
-   ------------------------------------------------------------------------- */
-.swipe-stage {
-    display: flex;
-    align-items: stretch;
-    gap: var(--space-2);
-    width: 100%;
-}
-
-.swipe-rail {
-    display: flex;
-    flex: 0 0 2.5rem;
-    flex-direction: column;
-    align-items: center;
-    padding: var(--space-1) 0;
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-glass);
-    color: var(--color-text-muted);
-    touch-action: pan-y;
-}
-
-/* Se queda a la vista aunque se desplace la pantalla (sin pisar la cabecera ni la barra inferior) */
-.swipe-rail__nav {
-    position: sticky;
-    top: var(--space-2);
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
-
-.swipe-rail__btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    border: none;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--color-heading);
-    font-size: 1rem;
-    touch-action: manipulation;
-}
-
-.swipe-rail__btn:active {
-    background: var(--color-border-soft);
-}
-
-/* Franja con rayas: indica que ahí se arrastra para desplazar */
-.swipe-rail__grip {
-    flex: 1 1 auto;
-    width: 0.6rem;
-    margin: var(--space-1) 0;
-    background: repeating-linear-gradient(to bottom, currentColor 0 2px, transparent 2px 8px);
-    opacity: 0.4;
 }
 
 /*

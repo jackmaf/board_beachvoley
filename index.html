@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="css/match.css">
     <link rel="stylesheet" href="css/stats.css">
     <link rel="stylesheet" href="css/swipe.css">
+    <link rel="stylesheet" href="css/board.css">
     <link rel="stylesheet" href="css/prizes.css">
 </head>
 
@@ -46,7 +47,14 @@
         <h1 class="app-header__title mb-0">🏐 Voley Playa Scout</h1>
 
         <!-- Selector de idioma: radios con aspecto de botón (.btn-check) -->
-        <div class="lang-switch btn-group btn-group-sm app-header__lang" role="radiogroup"
+        <div class="app-header__actions d-flex align-items-center gap-2">
+        <!-- Pizarra táctica: no va en la barra inferior (ya tiene 6 accesos), se abre desde aquí -->
+        <button type="button" class="btn btn-sm app-header__board" id="btn-board" title="Pizarra táctica"
+            aria-label="Pizarra táctica" data-i18n-attr="title:board.title;aria-label:board.title">
+            <span aria-hidden="true">🖍️</span> <span class="app-header__board-label" data-i18n="board.open">Pizarra</span>
+        </button>
+
+        <div class="lang-switch btn-group btn-group-sm" role="radiogroup"
             data-i18n-attr="aria-label:app.language">
             <input class="btn-check lang-switch__input" type="radio" name="appLanguage" id="lang-es" value="es"
                 autocomplete="off" checked>
@@ -54,6 +62,7 @@
             <input class="btn-check lang-switch__input" type="radio" name="appLanguage" id="lang-en" value="en"
                 autocomplete="off">
             <label class="btn lang-switch__option" for="lang-en" title="English" lang="en">EN</label>
+        </div>
         </div>
     </header>
 
@@ -300,14 +309,36 @@
                 <p id="scout-set-label" class="scout__set-label">Set 1</p>
 
                 <div class="court-area">
-                    <!-- La "zona libre" alrededor de la cancha permite marcar balones que caen fuera -->
-                    <div class="court-zone" id="free-zone" aria-label="Toca donde cayó el balón"
-                        data-i18n-attr="aria-label:scout.courtHint">
-                        <div class="court" id="main-court">
-                            <div class="court__half court__half--a"></div>
-                            <div class="court__net"></div>
-                            <div class="court__center-line"></div>
-                            <div class="court__half court__half--b"></div>
+                    <div class="court-stage">
+                        <div class="scroll-rail">
+                            <!-- Fijas mientras se desplaza: la flecha de bajar no puede quedar fuera de pantalla -->
+                            <div class="scroll-rail__nav">
+                                <button type="button" class="scroll-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollUp">▲</button>
+                                <button type="button" class="scroll-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollDown">▼</button>
+                            </div>
+                            <span class="scroll-rail__grip" aria-hidden="true"></span>
+                        </div>
+                        <!-- La "zona libre" alrededor de la cancha permite marcar balones que caen fuera -->
+                        <div class="court-zone court-stage__zone" id="free-zone" aria-label="Toca donde cayó el balón"
+                            data-i18n-attr="aria-label:scout.courtHint">
+                            <div class="court" id="main-court">
+                                <div class="court__half court__half--a"></div>
+                                <div class="court__net"></div>
+                                <div class="court__center-line"></div>
+                                <div class="court__half court__half--b"></div>
+                            </div>
+                        </div>
+                        <div class="scroll-rail">
+                            <!-- Fijas mientras se desplaza: la flecha de bajar no puede quedar fuera de pantalla -->
+                            <div class="scroll-rail__nav">
+                                <button type="button" class="scroll-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollUp">▲</button>
+                                <button type="button" class="scroll-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollDown">▼</button>
+                            </div>
+                            <span class="scroll-rail__grip" aria-hidden="true"></span>
                         </div>
                     </div>
 
@@ -437,19 +468,19 @@
 
                 <div class="court-area swipe-scout__court-area">
                     <!-- Los carriles de los lados dejan desplazar la pantalla (la zona de gesto no) -->
-                    <div class="swipe-stage">
-                        <div class="swipe-rail">
+                    <div class="court-stage">
+                        <div class="scroll-rail">
                             <!-- Fijas mientras se desplaza: la flecha de bajar no puede quedar fuera de pantalla -->
-                            <div class="swipe-rail__nav">
-                                <button type="button" class="swipe-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
-                                    data-i18n-attr="aria-label:swipe.scrollUp">▲</button>
-                                <button type="button" class="swipe-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
-                                    data-i18n-attr="aria-label:swipe.scrollDown">▼</button>
+                            <div class="scroll-rail__nav">
+                                <button type="button" class="scroll-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollUp">▲</button>
+                                <button type="button" class="scroll-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollDown">▼</button>
                             </div>
-                            <span class="swipe-rail__grip" aria-hidden="true"></span>
+                            <span class="scroll-rail__grip" aria-hidden="true"></span>
                         </div>
                         <!-- La "zona libre" alrededor de la cancha recoge balones fuera y saques desde detrás de la línea -->
-                        <div class="court-zone swipe-zone" id="swipe-zone">
+                        <div class="court-zone court-stage__zone swipe-zone" id="swipe-zone">
                             <div class="court court--fit" id="swipe-court">
                                 <div class="court__half court__half--a"></div>
                                 <div class="court__net"></div>
@@ -458,15 +489,15 @@
                                 <!-- Las trayectorias (SVG) las monta js/ui/trajectory.js al arrancar -->
                             </div>
                         </div>
-                        <div class="swipe-rail">
+                        <div class="scroll-rail">
                             <!-- Fijas mientras se desplaza: la flecha de bajar no puede quedar fuera de pantalla -->
-                            <div class="swipe-rail__nav">
-                                <button type="button" class="swipe-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
-                                    data-i18n-attr="aria-label:swipe.scrollUp">▲</button>
-                                <button type="button" class="swipe-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
-                                    data-i18n-attr="aria-label:swipe.scrollDown">▼</button>
+                            <div class="scroll-rail__nav">
+                                <button type="button" class="scroll-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollUp">▲</button>
+                                <button type="button" class="scroll-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollDown">▼</button>
                             </div>
-                            <span class="swipe-rail__grip" aria-hidden="true"></span>
+                            <span class="scroll-rail__grip" aria-hidden="true"></span>
                         </div>
                     </div>
                     <p class="swipe-scout__hint" id="swipe-hint" data-i18n="swipe.hint">👆 Desliza desde donde se golpeó hasta donde cayó el balón</p>
@@ -504,13 +535,83 @@
                     </div>
                 </div>
 
-                <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-warning flex-fill" id="swipe-undo" data-i18n="swipe.undo">↩️ Deshacer</button>
+                <div class="d-flex gap-2 swipe-scout__actions">
+                    <button type="button" class="btn btn-warning flex-fill swipe-scout__action" id="swipe-undo"
+                        title="Deshacer" aria-label="Deshacer" data-i18n-attr="title:swipe.undo;aria-label:swipe.undo">
+                        <span aria-hidden="true">↩️</span> <span class="swipe-scout__label" data-i18n="swipe.undo">Deshacer</span></button>
                     <button type="button" class="timeout-btn timeout-btn--a swipe-scout__timeout" id="swipe-timeout-a"
                         title="Tiempo muerto" data-i18n-attr="title:swipe.timeout">⏱️ <span id="swipe-to-a">0/1</span></button>
                     <button type="button" class="timeout-btn timeout-btn--b swipe-scout__timeout" id="swipe-timeout-b"
                         title="Tiempo muerto" data-i18n-attr="title:swipe.timeout">⏱️ <span id="swipe-to-b">0/1</span></button>
-                    <button type="button" class="btn btn-danger flex-fill" id="swipe-finish" data-i18n="swipe.finish">🏁 Finalizar</button>
+                    <button type="button" class="btn btn-danger flex-fill swipe-scout__action" id="swipe-finish"
+                        title="Finalizar" aria-label="Finalizar" data-i18n-attr="title:swipe.finish;aria-label:swipe.finish">
+                        <span aria-hidden="true">🏁</span> <span class="swipe-scout__label" data-i18n="swipe.finish">Finalizar</span></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =============================================================
+             VISTA: PIZARRA TÁCTICA (se abre con el botón 🖍️ de la cabecera)
+             ============================================================= -->
+        <section id="vista-pizarra" class="view px-3 py-4" aria-labelledby="board-title">
+            <div class="board vstack gap-3">
+                <div>
+                    <h2 id="board-title" class="h4 fw-bold mb-1" data-i18n="board.heading">🖍️ Pizarra táctica</h2>
+                    <p class="board__hint mb-0" data-i18n="board.hint">Dibuja jugadas, traza flechas y arrastra las fichas para explicar.</p>
+                </div>
+
+                <div class="board__toolbar">
+                    <div class="btn-group" role="radiogroup" aria-label="Herramienta" data-i18n-attr="aria-label:board.tool">
+                        <input class="btn-check" type="radio" name="boardTool" id="boardTool-pen" value="pen" autocomplete="off" checked>
+                        <label class="btn btn-outline-primary board__tool" for="boardTool-pen" title="" data-i18n-attr="title:board.pen"><span aria-hidden="true">✏️</span> <span class="board__tool-name" data-i18n="board.pen">Lápiz</span></label>
+                        <input class="btn-check" type="radio" name="boardTool" id="boardTool-arrow" value="arrow" autocomplete="off">
+                        <label class="btn btn-outline-primary board__tool" for="boardTool-arrow" title="" data-i18n-attr="title:board.arrow"><span aria-hidden="true">↗️</span> <span class="board__tool-name" data-i18n="board.arrow">Flecha</span></label>
+                        <input class="btn-check" type="radio" name="boardTool" id="boardTool-erase" value="erase" autocomplete="off">
+                        <label class="btn btn-outline-primary board__tool" for="boardTool-erase" title="" data-i18n-attr="title:board.erase"><span aria-hidden="true">🧽</span> <span class="board__tool-name" data-i18n="board.erase">Goma</span></label>
+                    </div>
+                    <div class="board__colors" role="radiogroup" aria-label="Color" data-i18n-attr="aria-label:board.colorLabel">
+                        <input class="btn-check" type="radio" name="boardColor" id="boardColor-ink" value="ink" autocomplete="off" checked>
+                        <label class="btn board__swatch board__swatch--ink" for="boardColor-ink" title="" data-i18n-attr="title:board.color.ink;aria-label:board.color.ink"></label>
+                        <input class="btn-check" type="radio" name="boardColor" id="boardColor-a" value="a" autocomplete="off">
+                        <label class="btn board__swatch board__swatch--a" for="boardColor-a" title="" data-i18n-attr="title:board.color.a;aria-label:board.color.a"></label>
+                        <input class="btn-check" type="radio" name="boardColor" id="boardColor-b" value="b" autocomplete="off">
+                        <label class="btn board__swatch board__swatch--b" for="boardColor-b" title="" data-i18n-attr="title:board.color.b;aria-label:board.color.b"></label>
+                        <input class="btn-check" type="radio" name="boardColor" id="boardColor-mark" value="mark" autocomplete="off">
+                        <label class="btn board__swatch board__swatch--mark" for="boardColor-mark" title="" data-i18n-attr="title:board.color.mark;aria-label:board.color.mark"></label>
+                    </div>
+                </div>
+
+                <div class="court-stage">
+                        <div class="scroll-rail">
+                            <div class="scroll-rail__nav">
+                                <button type="button" class="scroll-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollUp">▲</button>
+                                <button type="button" class="scroll-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollDown">▼</button>
+                            </div>
+                            <span class="scroll-rail__grip" aria-hidden="true"></span>
+                        </div>
+                    <div class="court-stage__zone board__zone">
+                        <!-- Superficie de 12 × 20 m (10 unidades = 1 m): la monta js/views/board-view.js -->
+                        <svg id="board-surface" class="board__surface" viewBox="0 0 120 200" role="img"
+                            aria-label="Pizarra táctica" data-i18n-attr="aria-label:board.title"></svg>
+                    </div>
+                        <div class="scroll-rail">
+                            <div class="scroll-rail__nav">
+                                <button type="button" class="scroll-rail__btn" data-scroll="-1" aria-label="Subir la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollUp">▲</button>
+                                <button type="button" class="scroll-rail__btn" data-scroll="1" aria-label="Bajar la pantalla"
+                                    data-i18n-attr="aria-label:common.scrollDown">▼</button>
+                            </div>
+                            <span class="scroll-rail__grip" aria-hidden="true"></span>
+                        </div>
+                </div>
+
+                <div class="board__actions">
+                    <button type="button" class="btn btn-warning" id="board-undo" data-i18n="board.undo">↩️ Deshacer</button>
+                    <button type="button" class="btn btn-outline-secondary" id="board-reset" data-i18n="board.resetTokens">🔄 Recolocar fichas</button>
+                    <button type="button" class="btn btn-outline-danger" id="board-clear" data-i18n="board.clear">🗑️ Limpiar</button>
+                    <button type="button" class="btn btn-primary" id="board-download" data-i18n="board.download">⬇️ PNG</button>
                 </div>
             </div>
         </section>
@@ -932,27 +1033,27 @@
         data-i18n-attr="aria-label:nav.label">
         <button type="button" class="bottom-nav__item" data-view="vista-torneos">
             <span class="bottom-nav__icon" aria-hidden="true">🏅</span>
-            <span data-i18n="nav.tournaments">Torneos</span>
+            <span class="bottom-nav__label" data-i18n="nav.tournaments">Torneos</span>
         </button>
         <button type="button" class="bottom-nav__item" data-view="vista-configuracion">
             <span class="bottom-nav__icon" aria-hidden="true">⚙️</span>
-            <span data-i18n="nav.config">Config</span>
+            <span class="bottom-nav__label" data-i18n="nav.config">Config</span>
         </button>
         <button type="button" class="bottom-nav__item" data-view="vista-marcador-vivo" disabled>
             <span class="bottom-nav__icon" aria-hidden="true">⏱️</span>
-            <span data-i18n="nav.live">Marcador</span>
+            <span class="bottom-nav__label" data-i18n="nav.live">Marcador</span>
         </button>
         <button type="button" class="bottom-nav__item" data-view="vista-registro" disabled>
             <span class="bottom-nav__icon" aria-hidden="true">📊</span>
-            <span data-i18n="nav.scout">Scout</span>
+            <span class="bottom-nav__label" data-i18n="nav.scout">Scout</span>
         </button>
         <button type="button" class="bottom-nav__item" data-view="vista-swipe" disabled>
             <span class="bottom-nav__icon" aria-hidden="true">👆</span>
-            <span data-i18n="nav.swipe">Swipe</span>
+            <span class="bottom-nav__label" data-i18n="nav.swipe">Swipe</span>
         </button>
         <button type="button" class="bottom-nav__item" data-view="vista-estadisticas">
             <span class="bottom-nav__icon" aria-hidden="true">📈</span>
-            <span data-i18n="nav.stats">Stats</span>
+            <span class="bottom-nav__label" data-i18n="nav.stats">Stats</span>
         </button>
     </nav>
 
@@ -1484,6 +1585,7 @@
     <script src="js/core/prize-engine.js" defer></script>
     <script src="js/core/stats-engine.js" defer></script>
     <script src="js/core/swipe-scout.js" defer></script>
+    <script src="js/core/board.js" defer></script>
     <script src="js/core/tournament-stats.js" defer></script>
 
     <!-- 2. Diccionarios, servicios y estado -->
@@ -1503,6 +1605,7 @@
     <script src="js/ui/language.js" defer></script>
     <script src="js/ui/line-chart.js" defer></script>
     <script src="js/ui/trajectory.js" defer></script>
+    <script src="js/ui/court-svg.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>
@@ -1512,6 +1615,7 @@
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
     <script src="js/views/swipe-view.js" defer></script>
+    <script src="js/views/board-view.js" defer></script>
     <script src="js/views/live-view.js" defer></script>
     <script src="js/views/player-dashboard.js" defer></script>
     <script src="js/views/stats-view.js" defer></script>

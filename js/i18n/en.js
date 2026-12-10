@@ -27,6 +27,8 @@
             stats: 'Stats'
         },
         common: {
+            scrollUp: 'Scroll the screen up',
+            scrollDown: 'Scroll the screen down',
             back: 'Back',
             cancel: 'Cancel',
             choose: 'Choose…',
@@ -405,17 +407,43 @@
             error: '✖ Error',
             whoHit: 'Who hit it? · {{team}}',
             switchTeam: '⇄ It was the other team',
-            scrollUp: 'Scroll the screen up',
-            scrollDown: 'Scroll the screen down',
             reasonLine: '📍 {{reason}} · {{meters}} m',
             reason: {
                 'in-opponent': 'Landed in the opponent court',
                 out: 'Landed out',
                 'own-side': 'Did not cross the net'
             },
-            undo: '↩️ Undo',
+            undo: 'Undo',
             timeout: 'Timeout',
-            finish: '🏁 Finish'
+            finish: 'Finish'
+        },
+        board: {
+            open: 'Board',
+            title: 'Tactics board',
+            heading: '🖍️ Tactics board',
+            hint: 'Draw plays, sketch arrows and drag the tokens to explain.',
+            tool: 'Tool',
+            pen: 'Pen',
+            arrow: 'Arrow',
+            erase: 'Eraser',
+            colorLabel: 'Colour',
+            color: {
+                ink: 'Ink',
+                a: 'Team A colour',
+                b: 'Team B colour',
+                mark: 'Highlighter'
+            },
+            ball: 'Ball',
+            undo: '↩️ Undo',
+            resetTokens: '🔄 Reset tokens',
+            clear: '🗑️ Clear',
+            download: '⬇️ PNG',
+            clearTitle: 'Clear the board',
+            clearMessage: 'All drawings will be erased. The tokens stay where they are.',
+            clearConfirm: 'Clear',
+            fileName: 'board',
+            notSaved: 'The board could not be saved (storage full).',
+            downloadError: 'The image could not be created.'
         },
         live: {
             viewLabel: 'Live scoreboard',

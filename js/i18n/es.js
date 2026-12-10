@@ -35,6 +35,8 @@
             stats: 'Stats'
         },
         common: {
+            scrollUp: 'Subir la pantalla',
+            scrollDown: 'Bajar la pantalla',
             back: 'Volver',
             cancel: 'Cancelar',
             choose: 'Elegir…',
@@ -413,17 +415,43 @@
             error: '✖ Error',
             whoHit: '¿Quién golpeó? · {{team}}',
             switchTeam: '⇄ Fue el otro equipo',
-            scrollUp: 'Subir la pantalla',
-            scrollDown: 'Bajar la pantalla',
             reasonLine: '📍 {{reason}} · {{meters}} m',
             reason: {
                 'in-opponent': 'Cayó dentro del campo rival',
                 out: 'Cayó fuera',
                 'own-side': 'No pasó la red'
             },
-            undo: '↩️ Deshacer',
+            undo: 'Deshacer',
             timeout: 'Tiempo muerto',
-            finish: '🏁 Finalizar'
+            finish: 'Finalizar'
+        },
+        board: {
+            open: 'Pizarra',
+            title: 'Pizarra táctica',
+            heading: '🖍️ Pizarra táctica',
+            hint: 'Dibuja jugadas, traza flechas y arrastra las fichas para explicar.',
+            tool: 'Herramienta',
+            pen: 'Lápiz',
+            arrow: 'Flecha',
+            erase: 'Goma',
+            colorLabel: 'Color',
+            color: {
+                ink: 'Tinta',
+                a: 'Color del equipo A',
+                b: 'Color del equipo B',
+                mark: 'Rotulador'
+            },
+            ball: 'Balón',
+            undo: '↩️ Deshacer',
+            resetTokens: '🔄 Recolocar fichas',
+            clear: '🗑️ Limpiar',
+            download: '⬇️ PNG',
+            clearTitle: 'Limpiar la pizarra',
+            clearMessage: 'Se borrarán todos los trazos. Las fichas se quedan donde están.',
+            clearConfirm: 'Limpiar',
+            fileName: 'pizarra',
+            notSaved: 'No se pudo guardar la pizarra (almacenamiento lleno).',
+            downloadError: 'No se pudo generar la imagen.'
         },
         live: {
             viewLabel: 'Marcador en vivo',

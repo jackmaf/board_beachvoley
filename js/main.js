@@ -18,6 +18,7 @@
     function start() {
         VP.language.init();
         VP.dom.initModals();
+        VP.dom.initScrollRails();
         VP.router.init();
 
         VP.views.config.init();
@@ -25,6 +26,7 @@
         VP.views.kotc.init();
         VP.views.scout.init();
         VP.views.swipe.init();
+        VP.views.board.init();
         VP.views.live.init();
         VP.views.playerDashboard.init();
         VP.views.stats.init();

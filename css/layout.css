@@ -30,9 +30,30 @@
     }
 }
 
-.app-header__lang {
+.app-header__actions {
     flex-shrink: 0;
+    grid-column: 3;
     justify-self: end;
+}
+
+/* Botón de la Pizarra: mismo aspecto que el selector de idioma sobre la cabecera oscura */
+.app-header__board {
+    --bs-btn-color: var(--color-on-strong);
+    --bs-btn-border-color: var(--color-on-strong);
+    --bs-btn-hover-color: var(--color-strong);
+    --bs-btn-hover-bg: var(--color-on-strong);
+    --bs-btn-hover-border-color: var(--color-on-strong);
+    --bs-btn-active-color: var(--color-strong);
+    --bs-btn-active-bg: var(--color-on-strong);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* En móvil sólo el icono 🖍️ (el nombre sigue en title y aria-label) */
+@media (max-width: 575.98px) {
+    .app-header__board-label {
+        display: none;
+    }
 }
 
 /* -------------------------------------------------------------------------
@@ -52,8 +73,12 @@
 }
 
 .app-header__title {
+    min-width: 0;
+    overflow: hidden;
     color: inherit;
     font-size: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 900;
     letter-spacing: 1px;
 }
@@ -108,10 +133,35 @@
     padding: var(--space-1);
     border: none;
     background: transparent;
+    min-width: 0; /* sin esto un nombre largo (EN, zoom de texto) ensancha la barra fija */
     color: rgba(255, 255, 255, 0.55);
     font-size: 0.75rem;
     font-weight: 500;
     transition: color var(--transition-base), transform var(--transition-base);
+}
+
+.bottom-nav__label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Móviles estrechos (≤ 380 px): icono y texto más pequeños para que quepan los 6 accesos */
+@media (max-width: 380px) {
+    .bottom-nav__item {
+        padding: var(--space-1) 0;
+        font-size: 0.68rem;
+    }
+
+    .bottom-nav__icon {
+        font-size: 1.2rem;
+    }
+
+    .app-header__title {
+        font-size: 1.05rem;
+        letter-spacing: 0;
+    }
 }
 
 .bottom-nav__icon {

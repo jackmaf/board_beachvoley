@@ -105,6 +105,19 @@
     /** ¿Hay algún modal abierto? (para desactivar atajos de teclado) */
     const isAnyModalOpen = () => qsa('dialog[open]').length > 0;
 
+    /** Fracción del alto de pantalla que desplaza cada flecha ▲▼ de los carriles. */
+    const SCROLL_STEP = 0.6;
+
+    /**
+     * Flechas de los carriles de scroll (`.scroll-rail [data-scroll]`, ±1) en cualquier vista:
+     * desplazan la pantalla con un toque. Arrastrar sobre el carril ya lo hace el navegador.
+     */
+    function initScrollRails() {
+        delegate(document, 'click', '[data-scroll]', (_event, button) => {
+            window.scrollBy({ top: Number(button.dataset.scroll) * window.innerHeight * SCROLL_STEP, behavior: 'smooth' });
+        });
+    }
+
     VP.dom = Object.freeze({
         byId,
         qs,
@@ -116,6 +129,7 @@
         openModal,
         closeModal,
         initModals,
+        initScrollRails,
         isAnyModalOpen
     });
 })(window);

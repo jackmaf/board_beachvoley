@@ -263,7 +263,6 @@
 
     function init() {
         el = {
-            stage: qs('.swipe-stage', byId('vista-swipe')),
             zone: byId('swipe-zone'),
             court: byId('swipe-court'),
             hint: byId('swipe-hint'),
@@ -293,11 +292,6 @@
 
         layer = VP.trajectory.createLayer('swipe');
         el.court.append(layer.svg);
-
-        // Flechas de los carriles: desplazan la pantalla (con el dedo basta arrastrar sobre el carril)
-        delegate(el.stage, 'click', '[data-scroll]', (_event, button) => {
-            window.scrollBy({ top: Number(button.dataset.scroll) * window.innerHeight * SCROLL_STEP, behavior: 'smooth' });
-        });
 
         el.zone.addEventListener('pointerdown', handlePointerDown);
         el.zone.addEventListener('pointermove', handlePointerMove);

@@ -29,7 +29,8 @@
         TOURNAMENTS: 'voley-tournaments',    // Array de torneos
         THEME: 'voley-theme',                // Tema visual elegido
         LANGUAGE: 'voley-language',          // Idioma de la interfaz ('es' | 'en')
-        PHOTOS: 'voley-photos'               // Fotos de jugadores y duplas (por nombre)
+        PHOTOS: 'voley-photos',              // Fotos de jugadores y duplas (por nombre)
+        BOARD: 'voley-board'                 // Pizarra táctica (trazos y fichas)
     });
 
     /**

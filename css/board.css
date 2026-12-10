@@ -1,0 +1,200 @@
+/* =========================================================================
+   PIZARRA TÁCTICA (BEM)
+   Bloque: board — cancha limpia para dibujar jugadas (js/views/board-view.js).
+   El SVG usa unidades de pizarra (viewBox 0 0 120 200, 10 = 1 m), así que los
+   grosores de trazo de abajo están en esas unidades, no en píxeles.
+   La cancha (court-svg) y los carriles de scroll de los lados están en court.css.
+   ========================================================================= */
+
+.board {
+    align-self: center; /* Ver nota en .scout: anula el `align-self: stretch` de .vstack */
+    width: 100%;
+    max-width: 560px;
+}
+
+.board__hint {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* -------------------------------------------------------------------------
+   Barra de herramientas: herramienta + colores en una fila que se parte en móvil
+   ------------------------------------------------------------------------- */
+.board__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.board__tool {
+    white-space: nowrap;
+}
+
+/* En móviles estrechos las herramientas se quedan en icono (el nombre sigue en title) */
+@media (max-width: 379.98px) {
+    .board__tool-name {
+        display: none;
+    }
+}
+
+.board__colors {
+    display: flex;
+    gap: var(--space-2);
+}
+
+/* Muestra de color: un .btn redondo; el aro del seleccionado sale de .btn-check:checked + .btn */
+.board__swatch {
+    --bs-btn-border-width: 3px;
+    --bs-btn-border-color: var(--color-border);
+    --bs-btn-hover-border-color: var(--color-text-muted);
+    --bs-btn-active-border-color: var(--color-heading);
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--color-surface);
+}
+
+.board__swatch--ink {
+    --bs-btn-bg: var(--color-heading);
+    --bs-btn-hover-bg: var(--color-heading);
+    --bs-btn-active-bg: var(--color-heading);
+}
+
+.board__swatch--a {
+    --bs-btn-bg: var(--color-team-a);
+    --bs-btn-hover-bg: var(--color-team-a);
+    --bs-btn-active-bg: var(--color-team-a);
+}
+
+.board__swatch--b {
+    --bs-btn-bg: var(--color-team-b);
+    --bs-btn-hover-bg: var(--color-team-b);
+    --bs-btn-active-bg: var(--color-team-b);
+}
+
+.board__swatch--mark {
+    --bs-btn-bg: var(--color-secondary);
+    --bs-btn-hover-bg: var(--color-secondary);
+    --bs-btn-active-bg: var(--color-secondary);
+}
+
+.board__actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: var(--space-2);
+}
+
+/* -------------------------------------------------------------------------
+   Superficie (SVG)
+   ------------------------------------------------------------------------- */
+.board__zone {
+    display: flex;
+    justify-content: center;
+}
+
+/* Cabe entera en pantalla: 19rem ≈ cabecera, título, herramientas y barra inferior */
+.board__surface {
+    display: block;
+    width: 100%;
+    max-width: min(420px, calc((100dvh - 19rem) * 0.6));
+    min-width: 160px;
+    height: auto;
+    aspect-ratio: 3 / 5;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    cursor: crosshair;
+    touch-action: none; /* el dedo dibuja; para desplazar están los carriles */
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.board__stroke {
+    fill: none;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+.board__stroke--ink {
+    stroke: var(--color-heading);
+}
+
+.board__stroke--a {
+    stroke: var(--color-team-a);
+}
+
+.board__stroke--b {
+    stroke: var(--color-team-b);
+}
+
+/* Rotulador: más grueso y translúcido, para resaltar zonas sin tapar lo de debajo */
+.board__stroke--mark {
+    stroke: var(--color-secondary);
+    stroke-width: 4;
+    stroke-opacity: 0.65;
+}
+
+.board__head--ink {
+    fill: var(--color-heading);
+}
+
+.board__head--a {
+    fill: var(--color-team-a);
+}
+
+.board__head--b {
+    fill: var(--color-team-b);
+}
+
+.board__head--mark {
+    fill: var(--color-secondary);
+}
+
+/* -------------------------------------------------------------------------
+   Fichas (jugadores y balón): se arrastran con cualquier herramienta
+   ------------------------------------------------------------------------- */
+.board__token {
+    cursor: grab;
+}
+
+.board__token--dragging {
+    cursor: grabbing;
+    filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.45));
+}
+
+.board__token-body {
+    stroke: var(--color-court-line);
+    stroke-width: 1;
+}
+
+.board__token-body--a {
+    fill: var(--color-team-a);
+}
+
+.board__token-body--b {
+    fill: var(--color-team-b);
+}
+
+.board__token-label {
+    fill: #FFFFFF;
+    font-size: 5.4px;
+    font-weight: 800;
+    pointer-events: none;
+}
+
+.board__ball {
+    fill: var(--color-net);
+    stroke: var(--color-heading);
+    stroke-width: 0.6;
+}
+
+.board__ball-seam {
+    fill: none;
+    stroke: var(--color-heading);
+    stroke-width: 0.45;
+    pointer-events: none;
+}
