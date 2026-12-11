@@ -103,7 +103,7 @@ test('los prompts completo y rápido (ES/EN) llevan todos los datos y su extensi
     Object.entries(dictionaries).forEach(([lang, dict]) => {
         const { prompt, promptQuick } = dict.ai;
         [prompt, promptQuick].forEach((text) => {
-            ['{{myTeam}}', '{{myId}}', '{{rival}}', '{{rivalId}}', '{{data}}'].forEach((variable) => {
+            ['{{modality}}', '{{myTeam}}', '{{myId}}', '{{rival}}', '{{rivalId}}', '{{data}}'].forEach((variable) => {
                 assert.ok(text.includes(variable), `${lang}: falta ${variable}`);
             });
             assert.ok(text.trimEnd().endsWith('{{data}}'), `${lang}: el JSON va al final`);

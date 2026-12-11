@@ -1,4 +1,4 @@
-# 🏐 Voley Playa Scout — Guía de Arquitectura (v2)
+# 🏐 Voley Scout — Guía de Arquitectura (v2)
 
 > Referencia para entender **cómo está construido el proyecto**: módulos, flujo de datos, persistencia, reglas de juego, convenciones (BEM, comentarios) y cómo probarlo.
 > Los diagramas están en **Mermaid** (se ven en GitHub y en VS Code con *Markdown Preview Mermaid Support*).
@@ -7,8 +7,11 @@
 
 ## 1. ¿Qué es?
 
-Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
+Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Voley Playa Scout», sólo 2 vs 2):
 
+- **Modalidades** (selector junto al nombre de la app, arriba a la izquierda): playa **2×2, 3×3, 4×4, 5×5** y **piso 6×6**.
+  Cada una es un espacio de trabajo: historial, torneos y pizarra se filtran por la activa, con un aviso de cuántos hay en
+  otras. Con un partido en curso de otra modalidad no se cambia: se termina o se guarda en un archivo para retomarlo (ver 6.12).
 - **Torneos**: Round Robin (con tabla de clasificación), Eliminación Directa (llaves con pases automáticos por BYE) y **Queen & King of the Court** (una cancha con cola de duplas y pista en vivo), campeón y progreso.
 - **Premios** (opcional en cualquier formato): inscripción por jugador, pagos marcados jugador a jugador, bolsa calculada sobre lo **pagado**, % de administración y reparto por puestos.
 - **Idiomas**: español / inglés con el selector ES · EN de la cabecera (i18next).
@@ -22,7 +25,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voley playa 2 vs 2:
 - **Estadísticas**: partido en curso o cualquiera del historial, **análisis por set**, filtros, línea de tiempo animada,
   heatmap de puntos, **mapa de calor por zonas de 1 m² (desde dónde se golpea / dónde cae)**, **trayectorias golpe → caída**,
   indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON;
-  los archivos se llaman `VoleyPlaya_<DuplaA>_vs_<DuplaB>_<AAAA-MM-DD_HHhMM>_<Jugador>_<Set>`, con la hora de inicio del partido).
+  los archivos se llaman `VoleyScout_<EquipoA>_vs_<EquipoB>_<AAAA-MM-DD_HHhMM>_<Jugador>_<Set>`, con la hora de inicio del partido).
   Modo **Torneo**: clasificación, rendimiento por dupla/jugador y trayectorias de Swipe de todo el torneo y, en Queen & King, gráfica de evolución de puntos y destacados. Las trayectorias se pueden ver en grande (⛶).
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
@@ -78,7 +81,8 @@ voley playa/
 │   └── board.css              board: pizarra táctica (herramientas, colores, trazos, fichas)
 ├── js/
 │   ├── core/                  ⚙️ PURO: sin DOM ni storage → testeable en Node
-│   │   ├── constants.js       Reglas por defecto, claves de storage, gestos técnicos…
+│   │   ├── constants.js       Reglas por defecto, claves de storage, gestos técnicos, MODALITIES…
+│   │   ├── modality.js        Modalidad de un partido/torneo: jugadores por equipo, ids A1…An, cancha, reglas
 │   │   ├── utils.js           escapeHtml, formatDuration, metros, nameKey, CSV…
 │   │   ├── avatars.js         Avatares de ejemplo propios (SVG) y el asignado por defecto
 │   │   ├── rules.js           Motor de reglas: sets, partido, cambio de lado, validación
@@ -94,7 +98,8 @@ voley playa/
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
 │   │   ├── storage.js         ÚNICO acceso a localStorage + backup (incluye fotos y pizarra)
-│   │   ├── i18n.js            t(), idioma activo, dinero COP, traducción de códigos del núcleo
+│   │   ├── active-modality.js Modalidad activa (espacio de trabajo): voley-modality + data-modality en <body>
+│   │   ├── i18n.js            t(), idioma activo, dinero COP, variantes «dupla»/«equipo», nombres de modalidad
 │   │   ├── photos.js          Fotos de jugadores/duplas: biblioteca por nombre, compresión, URLs
 │   │   └── exporters.js       Descargas PDF / CSV / JSON / backup · abrir el asistente de IA con el prompt
 │   ├── state/
@@ -109,6 +114,8 @@ voley playa/
 │   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), compartida por Pizarra y mapa de zonas
 │   │   ├── heat-grid.js       Mapa de calor por zonas de 1 m² (celdas, <title>, toque → detalle)
 │   │   ├── court-focus.js     Modo «cancha grande» de Scout y Swipe (pantalla completa + marcador mínimo)
+│   │   ├── roster.js          Botones de jugador y filas de recepción para N jugadores (Scout y Swipe)
+│   │   ├── modality-switch.js Selector de modalidad de la cabecera y diálogo de bloqueo con partido en curso
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
 │   │   ├── match-actions.js   Deshacer / finalizar / anunciar (compartido Scout + Vivo)
@@ -288,11 +295,12 @@ corrigen. Volver a pulsar «Empezar» sin puntos conserva el enlace. En el detal
 | `voley-tournaments` | `Array` de torneos |
 | `voley-theme` | `classic` · `dark` · `high-contrast` (texto plano) |
 | `voley-language` | `es` · `en` (texto plano; sin valor → español) |
+| `voley-modality` | Modalidad activa: `beach-2` (por defecto) · `beach-3` · `beach-4` · `beach-5` · `indoor-6` (texto plano) |
 | `voley-board-size` | Tamaño de botones y fichas de la pizarra: `m` (por defecto) · `l` · `xl` (texto plano) |
 | `voley-ai-depth` | Tipo de análisis de IA: `full` (por defecto) · `quick` (texto plano) |
 | `voley-ai-assistant` | Asistente de IA elegido en Config: `gemini` · `claude` · `chatgpt` · `deepseek` · `grok` (texto plano; sin valor o desconocido → Gemini) |
 | `voley-photos` | `{ players: {nombre→valor}, teams: {nombre→valor} }`; valor = data URL de la foto o `avatar:<id>` (ver 5.3) |
-| `voley-board` | Pizarra táctica: `{ strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }` (ver 6.9) |
+| `voley-board` | Pizarra táctica por modalidad: `{ byModality: { 'beach-2': { strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }, … } }`. El formato antiguo `{ strokes, tokens }` se lee como playa 2×2 (ver 6.9) |
 
 Los datos antiguos se **migran solos**: `match-store.load()` completa campos nuevos y `tournament-engine` deduce rondas y ganadores de torneos sin `round`/`winner`, y repara BYE atascados.
 
@@ -656,6 +664,9 @@ flowchart LR
 - **Colores:** tinta, equipo A, equipo B y rotulador (grueso y translúcido). Son tokens, así que funcionan en los 3 temas.
 - **Fichas:** A1, A2, B1, B2 y balón, en una posición de recepción de partida («🔄 Recolocar fichas»). Con un partido en
   curso llevan la inicial de cada jugador (`swipeScout.playerLabels`); si no, «A1»…
+- **Una por modalidad:** cancha, fichas (2 a 6 por equipo, en 6×6 en sus zonas de rotación) y guardado propios; en piso la
+  superficie es 13 × 22 m (`viewBox 0 0 120 200` pasa a `0 0 130 220`, con líneas de ataque) y el CSS toma la proporción de
+  `--board-ratio`. `board.getGeometry(modalidad)` da las medidas.
 - **Persistencia:** `voley-board` (sin depender de ningún partido); `sanitizeBoard` repara lo guardado. Entra en la copia de
   seguridad y en el borrado total. Máximo 200 trazos.
 - **PNG:** se clona el SVG copiando en línea los estilos calculados (fuera de la página no existen las clases ni los `var()`)
@@ -733,6 +744,39 @@ flowchart LR
 
   `tests/ai-coach.test.js` comprueba que los dos, en ES y EN, llevan todas las variables y el JSON al final.
 - Textos y respuesta en el idioma activo (`ai.prompt` / `ai.promptQuick` en `es.js` / `en.js`).
+- El resumen lleva `partido.modalidad` (`{ superficie: 'playa'|'piso', jugadoresPorEquipo }`) y el prompt la nombra (`{{modality}}`).
+
+### 6.12 Modalidades (playa 2×2 … 5×5, piso 6×6)
+
+`MODALITIES` en `constants.js` describe cada una: `{ id, surface, teamSize, emoji, court: { width, length }, attackLine,
+rules, sideChange, timeoutsPerSet, jerseys, pair }`. `core/modality.js` lo consulta desde un id, una config, un partido o un
+torneo (`VP.modality.get(source)`): **sin `modality` es `'beach-2'`**, así que los datos antiguos no se migran.
+
+| | Playa 2×2 | Playa 3×3 · 4×4 · 5×5 | Piso 6×6 |
+|---|---|---|---|
+| Cancha | 8 × 16 m | 8 × 16 m | 9 × 18 m (líneas de ataque a 3 m) |
+| Sets por defecto | 3 a 21, tie-break 15 | igual | 5 a 25, tie-break 15 |
+| Cambio de lado | cada 7 (5 en tie-break) | igual | sólo en el set decisivo, cuando alguien llega a 8 |
+| Tiempos muertos por set | 1 | 1 | 2 |
+| Textos | «dupla» | «equipo» | «equipo» |
+| Dorsales | no | no | opcionales (`nA1`… en el partido, `n1`… en el torneo) |
+
+- **Datos:** jugadores `pA1…pAn` / `pB1…pBn` y `config.modality` en el partido; `tournament.modality` y equipos
+  `{ name, p1…pN, n1…nN }` (en partidos de llave `teamA_p1…`) en el torneo; pagos `paid.p1…pN`. Las coordenadas siguen en %
+  (las dos canchas son 1:2) y los metros salen de `modality.courtMeters`.
+- **Espacio de trabajo:** `services/active-modality.js` guarda la activa (`voley-modality`) y pone `data-modality` en el
+  `<body>` (el CSS muestra las líneas de ataque con `--court-attack-display`). Torneos, selector de Stats, partidos de la
+  IA y pizarra sólo muestran los de la activa; `i18n.otherModalitiesNote` pinta «Hay N … en otras modalidades».
+- **«Dupla» o «equipo»:** `t('clave')` usa `clave_team` (y `clave_team_one/_other`) si existe y la modalidad activa no es de
+  parejas. `tests/i18n.test.js` exige variante en todo texto que diga «dupla»/«pair».
+- **N jugadores en pantalla:** `ui/roster.js` pinta botones compactos (con dorsal) y, con 3+, la recepción en dos pasos
+  (receptor y nota). Config pinta sus filas desde `#tpl-config-player`; torneos desde `#tpl-team-player` (en 2×2 los
+  jugadores son obligatorios y el nombre opcional; con más, al revés y plegados en «👥 Jugadores»).
+- **Partido en curso de otra modalidad:** `ui/modality-switch.js` no deja cambiar y ofrece ir al partido o guardarlo en un
+  archivo (`storage.exportCurrentMatch` → `VoleyScout_Partido_<A>_vs_<B>_<fecha>.json`, `{ app, kind: 'match', version, match }`).
+  Config → Importar lo reconoce (`isMatchFile`) y lo retoma sin tocar el resto de datos; al arrancar, la modalidad activa
+  pasa a ser la del partido cargado.
+- **Pendiente (Fase 8):** suplentes, líbero y rotación en piso 6×6.
 
 ## 7. Convenciones de código
 
@@ -799,7 +843,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 98 tests: js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+npm test          # 114 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe, pizarra, nombres al azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
@@ -840,6 +884,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |
 | Cambiar el prompt o los datos que se envían a la IA | Texto en `ai.prompt` (completo) y `ai.promptQuick` (rápido) de `js/i18n/es.js` y `en.js`; datos en `buildMatchDigest` de `js/core/ai-coach.js` (+ `tests/ai-coach.test.js`); asistentes (URL y parámetro) en `AI_ASSISTANTS` y límite en `AI_MAX_URL_LENGTH` de `constants.js` |
+| Añadir o cambiar una modalidad | `MODALITIES` en `constants.js` (+ `modality.names/long.<id>` en `es.js`/`en.js`, posiciones de fichas en `LAYOUTS` de `core/board.js` y `tests/modality.test.js`); el selector de la cabecera se genera solo |
 | Añadir otro asistente de IA | Una entrada en `AI_ASSISTANTS` de `constants.js` (`param: null` si no admite precargar el prompt) + su URL en el test de `tests/ai-coach.test.js`; el selector, el botón y la nota se generan solos |
 | Añadir foto a otro input de nombre | `VP.photoPicker.attach(input, VP.photos.KIND.PLAYER)` + `commit(input, nombreFinal)` al enviar |
 
@@ -851,4 +896,4 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 
 **Funcionalidades nuevas:** clasificación Round Robin · campeón y barra de progreso · nombres de ronda en las llaves · historial de partidos en Estadísticas · copia de seguridad · avisos no bloqueantes y diálogos accesibles · atajos de teclado en Marcador Vivo · indicador de saque en Scout · avisos de fin de set y cambio de lado también en Scout · cronómetro que arranca con el primer punto · timeouts visibles en la bitácora · filtros con nombres de jugadores · botón «Limpiar filtros» · jugadores de cada dupla guardados en el torneo.
 
-**Deuda técnica pendiente:** el avatar por defecto se elige por hash del nombre, sin tener en cuenta el género · las vistas aún generan HTML con template strings (un micro-framework de componentes sería el siguiente paso) · no hay tests automáticos de UI dentro del repo · Bootstrap se carga por CDN: sin conexión la app pierde los estilos (para una PWA conviene copiarlo a `vendor/`).
+**Deuda técnica pendiente:** suplentes, líbero y rotación en piso 6×6 (Fase 8) · el avatar por defecto se elige por hash del nombre, sin tener en cuenta el género · las vistas aún generan HTML con template strings (un micro-framework de componentes sería el siguiente paso) · no hay tests automáticos de UI dentro del repo · Bootstrap se carga por CDN: sin conexión la app pierde los estilos (para una PWA conviene copiarlo a `vendor/`).

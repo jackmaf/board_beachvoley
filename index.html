@@ -7,7 +7,7 @@
     <meta name="description" content="Scouting y estadísticas en tiempo real para voley playa 2 vs 2."
         data-i18n-attr="content:meta.description">
     <meta name="theme-color" content="#2C363F">
-    <title>Voley Playa Scout</title>
+    <title>Voley Scout</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,7 +44,13 @@
     <a class="skip-link visually-hidden-focusable" href="#app-content" data-i18n="app.skipLink">Saltar al contenido</a>
 
     <header class="app-header py-3 px-3">
-        <h1 class="app-header__title mb-0">🏐 Voley Playa Scout</h1>
+        <!-- Marca + modalidad (playa 2×2…5×5, piso 6×6). Las opciones las crea js/ui/modality-switch.js -->
+        <!-- data-bs-theme="dark": Bootstrap pinta la flecha del <select> clara, como pide la cabecera oscura -->
+        <div class="app-header__brand" data-bs-theme="dark">
+            <h1 class="app-header__title mb-0"><span aria-hidden="true">🏐</span> <span class="app-header__name">Voley Scout</span></h1>
+            <select class="form-select form-select-sm app-header__modality" id="modality-select" title="Modalidad"
+                aria-label="Modalidad" data-i18n-attr="title:modality.label;aria-label:modality.label"></select>
+        </div>
 
         <!-- Selector de idioma: radios con aspecto de botón (.btn-check) -->
         <div class="app-header__actions d-flex align-items-center gap-2">
@@ -81,6 +87,8 @@
                     </button>
                     <!-- Tarjetas generadas por tournaments-view.js -->
                     <div id="tournaments-list" class="vstack gap-3"></div>
+                    <!-- «Hay N torneos en otras modalidades»: lo pinta tournaments-view.js -->
+                    <p class="small text-body-secondary text-center mb-0" id="tournaments-other-modalities" hidden></p>
                 </div>
             </div>
         </section>
@@ -111,18 +119,8 @@
                                             placeholder="Ej. Brasil / Team Playa" required autocomplete="off"
                                             data-i18n-attr="placeholder:config.teamPlaceholderA">
                                     </div>
-                                    <div>
-                                        <label class="form-label" for="input-a1" data-i18n="common.player1">Jugador 1</label>
-                                        <input class="form-control" type="text" id="input-a1" maxlength="40"
-                                            placeholder="Ej. Juan Pérez" required autocomplete="off"
-                                            data-i18n-attr="placeholder:config.playerA1Placeholder">
-                                    </div>
-                                    <div>
-                                        <label class="form-label" for="input-a2" data-i18n="common.player2">Jugador 2</label>
-                                        <input class="form-control" type="text" id="input-a2" maxlength="40"
-                                            placeholder="Ej. Pedro Gómez" required autocomplete="off"
-                                            data-i18n-attr="placeholder:config.playerA2Placeholder">
-                                    </div>
+                                    <!-- Jugadores A1…An según la modalidad (los pinta config-view.js con #tpl-config-player) -->
+                                    <div class="vstack gap-2" id="config-players-a"></div>
                                 </div>
                             </div>
 
@@ -139,18 +137,7 @@
                                             placeholder="Ej. España / Team Sol" required autocomplete="off"
                                             data-i18n-attr="placeholder:config.teamPlaceholderB">
                                     </div>
-                                    <div>
-                                        <label class="form-label" for="input-b1" data-i18n="common.player1">Jugador 1</label>
-                                        <input class="form-control" type="text" id="input-b1" maxlength="40"
-                                            placeholder="Ej. Carlos Ruiz" required autocomplete="off"
-                                            data-i18n-attr="placeholder:config.playerB1Placeholder">
-                                    </div>
-                                    <div>
-                                        <label class="form-label" for="input-b2" data-i18n="common.player2">Jugador 2</label>
-                                        <input class="form-control" type="text" id="input-b2" maxlength="40"
-                                            placeholder="Ej. Luis Torres" required autocomplete="off"
-                                            data-i18n-attr="placeholder:config.playerB2Placeholder">
-                                    </div>
+                                    <div class="vstack gap-2" id="config-players-b"></div>
                                 </div>
                             </div>
                         </div>
@@ -165,7 +152,7 @@
                             <h3 id="rules-title" class="h6 fw-bold text-center" data-i18n="config.rulesTitle">Reglas del partido</h3>
                             <div class="row g-3">
                                 <div class="col-6">
-                                    <label class="form-label" for="input-max-sets" data-i18n="config.setsMode">Modalidad de sets</label>
+                                    <label class="form-label" for="input-max-sets" data-i18n="config.setsMode">Sets por partido</label>
                                     <select class="form-select" id="input-max-sets">
                                         <option value="1" data-i18n="config.sets1">A 1 solo set</option>
                                         <option value="3" selected data-i18n="config.sets3">Al mejor de 3 sets</option>
@@ -365,6 +352,8 @@
                                 <div class="court__half court__half--a"></div>
                                 <div class="court__net"></div>
                                 <div class="court__center-line"></div>
+                                <div class="court__attack court__attack--a"></div>
+                                <div class="court__attack court__attack--b"></div>
                                 <div class="court__half court__half--b"></div>
                             </div>
                         </div>
@@ -416,35 +405,10 @@
                             <p class="reception__legend" data-i18n="scout.receptionLegend">3 perfecta · 2 buena · 1 mala · 0 error/ace</p>
                         </div>
 
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <button type="button" class="player-btn player-btn--a w-100" data-player="A1"
-                                    data-team="A">
-                                    <img class="player-btn__avatar" src="" alt="">
-                                    <span class="player-btn__name text-truncate mw-100">A1</span>
-                                </button>
-                            </div>
-                            <div class="col-6">
-                                <button type="button" class="player-btn player-btn--a w-100" data-player="A2"
-                                    data-team="A">
-                                    <img class="player-btn__avatar" src="" alt="">
-                                    <span class="player-btn__name text-truncate mw-100">A2</span>
-                                </button>
-                            </div>
-                            <div class="col-6">
-                                <button type="button" class="player-btn player-btn--b w-100" data-player="B1"
-                                    data-team="B">
-                                    <img class="player-btn__avatar" src="" alt="">
-                                    <span class="player-btn__name text-truncate mw-100">B1</span>
-                                </button>
-                            </div>
-                            <div class="col-6">
-                                <button type="button" class="player-btn player-btn--b w-100" data-player="B2"
-                                    data-team="B">
-                                    <img class="player-btn__avatar" src="" alt="">
-                                    <span class="player-btn__name text-truncate mw-100">B2</span>
-                                </button>
-                            </div>
+                        <!-- Jugadores de los dos equipos (los pinta scout-view.js con VP.roster según la modalidad) -->
+                        <div class="vstack gap-2" id="scout-players">
+                            <div class="row g-2" id="scout-players-a"></div>
+                            <div class="row g-2" id="scout-players-b"></div>
                         </div>
 
                         <button type="button" class="btn btn-light w-100" id="cancel-point" data-i18n="common.cancel">Cancelar</button>
@@ -530,6 +494,8 @@
                                 <div class="court__half court__half--a"></div>
                                 <div class="court__net"></div>
                                 <div class="court__center-line"></div>
+                                <div class="court__attack court__attack--a"></div>
+                                <div class="court__attack court__attack--b"></div>
                                 <div class="court__half court__half--b"></div>
                                 <!-- Las trayectorias (SVG) las monta js/ui/trajectory.js al arrancar -->
                             </div>
@@ -797,6 +763,8 @@
                                     <label class="source-picker__label" for="stats-tournament" data-i18n="tStats.tournamentPicker">Torneo</label>
                                     <select id="stats-tournament" class="form-select source-picker__select"></select>
                                 </div>
+                                <!-- «Hay N partidos/torneos en otras modalidades»: lo pinta stats-view.js -->
+                                <p class="small text-body-secondary mb-0" id="stats-other-modalities" hidden></p>
                             </div>
                         </div>
                     </div>
@@ -949,6 +917,8 @@
                                             <div class="court__half court__half--a"></div>
                                             <div class="court__net"></div>
                                             <div class="court__center-line"></div>
+                                            <div class="court__attack court__attack--a"></div>
+                                            <div class="court__attack court__attack--b"></div>
                                             <div class="court__half court__half--b"></div>
                                             <div id="heatmap-points" class="court__layer"></div>
                                         </div>
@@ -1013,6 +983,8 @@
                                             <div class="court__half court__half--a"></div>
                                             <div class="court__net"></div>
                                             <div class="court__center-line"></div>
+                                            <div class="court__attack court__attack--a"></div>
+                                            <div class="court__attack court__attack--b"></div>
                                             <div class="court__half court__half--b"></div>
                                         </div>
                                     </div>
@@ -1207,6 +1179,8 @@
             <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
                 data-i18n-attr="aria-label:common.close"></button>
             <h2 id="modal-tournament-title" class="h4 fw-bold pe-5" data-i18n="tournamentForm.title">Nuevo torneo</h2>
+            <!-- Modalidad del torneo (la activa): la pinta tournaments-view.js -->
+            <p class="small text-body-secondary" id="t-modality-note"></p>
 
             <form id="form-tournament" class="vstack gap-3">
                 <div>
@@ -1288,7 +1262,7 @@
                     <h3 id="t-rules-title" class="h6 fw-bold text-center" data-i18n="tournamentForm.rulesTitle">Reglas por defecto del torneo</h3>
                     <div class="row g-3">
                         <div class="col-sm-4">
-                            <label class="form-label" for="t-max-sets" data-i18n="tournamentForm.mode">Modalidad</label>
+                            <label class="form-label" for="t-max-sets" data-i18n="tournamentForm.mode">Sets por partido</label>
                             <select class="form-select" id="t-max-sets">
                                 <option value="1" data-i18n="tournamentForm.sets1">1 set</option>
                                 <option value="3" selected data-i18n="tournamentForm.sets3">Mejor de 3</option>
@@ -1336,33 +1310,40 @@
                 <input type="text" class="form-control team-row__input team-row__input--name" data-field="name"
                     maxlength="40" placeholder="Dupla (opcional)"
                     data-i18n-attr="placeholder:tournamentForm.teamNamePlaceholder">
-                <!-- En móvil un jugador por línea: cada uno lleva además su selector de foto -->
-                <div class="row g-2">
-                    <div class="col-sm-6">
-                        <input type="text" class="form-control team-row__input" data-field="p1" maxlength="40"
-                            placeholder="Jugador 1" required data-i18n-attr="placeholder:common.player1">
-                    </div>
-                    <div class="col-sm-6">
-                        <input type="text" class="form-control team-row__input" data-field="p2" maxlength="40"
-                            placeholder="Jugador 2" required data-i18n-attr="placeholder:common.player2">
-                    </div>
-                </div>
-                <!-- Pago de la inscripción de cada jugador (sólo con premios activos) -->
+                <!-- Jugadores según la modalidad (#tpl-team-player, los pinta tournaments-view.js). En 2×2 a la
+                     vista y obligatorios; con más jugadores van plegados en «👥 Jugadores» y son opcionales -->
+                <div class="team-row__players row g-2"></div>
+                <details class="team-row__roster" hidden>
+                    <summary class="team-row__roster-toggle small fw-bold" data-i18n="tournamentForm.rosterToggle">👥 Jugadores (opcional)</summary>
+                </details>
+                <!-- Pago de la inscripción de cada jugador (sólo con premios activos); las casillas las pinta JS -->
                 <div class="team-row__payments d-flex flex-wrap align-items-center gap-3" hidden>
                     <span class="small fw-bold text-body-secondary" data-i18n="prize.paidQuestion">💵 ¿Pagó?</span>
-                    <label class="form-check mb-0 small">
-                        <input class="form-check-input" type="checkbox" data-paid="p1">
-                        <span class="form-check-label" data-i18n="common.player1">Jugador 1</span>
-                    </label>
-                    <label class="form-check mb-0 small">
-                        <input class="form-check-input" type="checkbox" data-paid="p2">
-                        <span class="form-check-label" data-i18n="common.player2">Jugador 2</span>
-                    </label>
                 </div>
             </div>
             <button type="button" class="btn btn-danger btn--icon flex-shrink-0 team-row__remove"
                 aria-label="Quitar dupla" data-i18n-attr="aria-label:tournamentForm.removeTeam">&times;</button>
         </div>
+    </template>
+
+    <!-- Un jugador de un equipo de torneo (fila del formulario y diálogo «Editar»): nombre y, en piso, dorsal -->
+    <template id="tpl-team-player">
+        <div class="team-player">
+            <!-- Caja propia: photo-picker.js mete aquí el selector de foto junto al nombre -->
+            <div class="team-player__main">
+                <input type="text" class="form-control team-row__input team-player__name" maxlength="40">
+            </div>
+            <input type="text" class="form-control team-row__input team-player__jersey" maxlength="3"
+                inputmode="numeric" placeholder="#" autocomplete="off" hidden>
+        </div>
+    </template>
+
+    <!-- Casilla «¿Pagó?» de un jugador (sólo con premios activos) -->
+    <template id="tpl-team-paid">
+        <label class="form-check mb-0 small">
+            <input class="form-check-input" type="checkbox">
+            <span class="form-check-label"></span>
+        </label>
     </template>
 
     <!--
@@ -1391,6 +1372,20 @@
     </template>
 
     <!-- Botón 🎲 que config-view pone detrás de cada input de nombre (nombre al azar) -->
+    <!-- Un jugador del formulario de Config (config-view.js pone id, etiqueta y textos) -->
+    <template id="tpl-config-player">
+        <div class="config-player">
+            <!-- Etiqueta y dorsal en la misma línea: así el nombre conserva todo el ancho -->
+            <div class="config-player__head">
+                <label class="form-label config-player__label"></label>
+                <!-- Dorsal: sólo en las modalidades que lo usan (voleibol de piso) -->
+                <input class="form-control form-control-sm config-player__jersey" type="text" inputmode="numeric"
+                    maxlength="3" autocomplete="off" placeholder="#" hidden>
+            </div>
+            <input class="form-control config-player__name" type="text" maxlength="40" autocomplete="off">
+        </div>
+    </template>
+
     <template id="tpl-random-name">
         <button type="button" class="btn btn-outline-secondary random-name" title="Nombre al azar"
             aria-label="Nombre al azar" data-i18n-attr="title:config.randomName;aria-label:config.randomName">
@@ -1557,6 +1552,8 @@
                         <div class="court__half court__half--a"></div>
                         <div class="court__net"></div>
                         <div class="court__center-line"></div>
+                        <div class="court__attack court__attack--a"></div>
+                        <div class="court__attack court__attack--b"></div>
                         <div class="court__half court__half--b"></div>
                     </div>
                 </div>
@@ -1610,16 +1607,8 @@
                         placeholder="Ej. Bra / Arg (vacío = por definir)"
                         data-i18n-attr="placeholder:editTeam.namePlaceholder">
                 </div>
-                <div>
-                    <label class="form-label" for="edit-team-p1" data-i18n="common.player1">Jugador 1</label>
-                    <input class="form-control" type="text" id="edit-team-p1" maxlength="40" placeholder="Ej. Pedro"
-                        data-i18n-attr="placeholder:editTeam.p1Placeholder">
-                </div>
-                <div>
-                    <label class="form-label" for="edit-team-p2" data-i18n="common.player2">Jugador 2</label>
-                    <input class="form-control" type="text" id="edit-team-p2" maxlength="40" placeholder="Ej. Juan"
-                        data-i18n-attr="placeholder:editTeam.p2Placeholder">
-                </div>
+                <!-- Jugadores según la modalidad del torneo (#tpl-team-player, los pinta tournaments-view.js) -->
+                <div class="vstack gap-2" id="edit-team-players"></div>
                 <div class="d-flex gap-3">
                     <button type="button" class="btn btn-danger flex-fill" id="btn-clear-team" data-i18n="editTeam.clear">Vaciar (TBD)</button>
                     <button type="submit" class="btn btn-primary flex-fill" data-i18n="common.save">Guardar</button>
@@ -1711,6 +1700,8 @@
                         <div class="court__half court__half--a"></div>
                         <div class="court__net"></div>
                         <div class="court__center-line"></div>
+                        <div class="court__attack court__attack--a"></div>
+                        <div class="court__attack court__attack--b"></div>
                         <div class="court__half court__half--b"></div>
                         <div id="dash-heatmap-points" class="court__layer"></div>
                     </div>
@@ -1729,6 +1720,20 @@
     </dialog>
 
     <!-- Confirmación genérica (usada por VP.feedback.confirm) -->
+    <!-- Cambiar de modalidad con un partido en curso: hay que terminarlo o guardarlo en un archivo -->
+    <dialog id="modality-lock-dialog" class="app-dialog app-dialog--compact" aria-labelledby="modality-lock-title"
+        aria-describedby="modality-lock-message">
+        <form method="dialog" class="app-dialog__panel">
+            <h2 id="modality-lock-title" class="h4 fw-bold" data-i18n="modality.lockTitle">Hay un partido en curso</h2>
+            <p id="modality-lock-message"></p>
+            <div class="vstack gap-2">
+                <button type="submit" value="save" class="btn btn-primary" data-i18n="modality.lockSave">💾 Guardar el partido en un archivo y cambiar</button>
+                <button type="submit" value="match" class="btn btn-outline-primary" data-i18n="modality.lockGoToMatch">🏐 Ir al partido para terminarlo</button>
+                <button type="submit" value="cancel" class="btn btn-light" data-i18n="common.cancel">Cancelar</button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog id="confirm-dialog" class="app-dialog app-dialog--compact" aria-labelledby="confirm-title"
         aria-describedby="confirm-message">
         <form method="dialog" class="app-dialog__panel">
@@ -1767,6 +1772,7 @@
 
     <!-- 1. Núcleo puro (sin DOM, testeado con Node) -->
     <script src="js/core/constants.js" defer></script>
+    <script src="js/core/modality.js" defer></script>
     <script src="js/core/utils.js" defer></script>
     <script src="js/core/avatars.js" defer></script>
     <script src="js/core/rules.js" defer></script>
@@ -1784,6 +1790,7 @@
     <script src="js/i18n/es.js" defer></script>
     <script src="js/i18n/en.js" defer></script>
     <script src="js/services/storage.js" defer></script>
+    <script src="js/services/active-modality.js" defer></script>
     <script src="js/services/i18n.js" defer></script>
     <script src="js/services/photos.js" defer></script>
     <script src="js/services/exporters.js" defer></script>
@@ -1795,11 +1802,13 @@
     <script src="js/ui/photo-picker.js" defer></script>
     <script src="js/ui/router.js" defer></script>
     <script src="js/ui/language.js" defer></script>
+    <script src="js/ui/modality-switch.js" defer></script>
     <script src="js/ui/line-chart.js" defer></script>
     <script src="js/ui/trajectory.js" defer></script>
     <script src="js/ui/court-svg.js" defer></script>
     <script src="js/ui/heat-grid.js" defer></script>
     <script src="js/ui/court-focus.js" defer></script>
+    <script src="js/ui/roster.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>

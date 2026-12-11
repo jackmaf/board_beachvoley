@@ -23,7 +23,7 @@
  *   feePerPlayer: 5000,
  *   poolPercent: 100,
  *   distribution: [60, 30, 10],
- *   entries: [{ name, p1, p2, paid: { p1: true, p2: false } }]
+ *   entries: [{ name, p1, p2, paid: { p1: true, p2: false } }]   // p1…pN según la modalidad
  * }
  */
 (function (root) {
@@ -33,8 +33,14 @@
     const { TOURNAMENT_FORMAT, MATCH_STATUS, PRIZE_DEFAULTS, MAX_PRIZE_PLACES } = VP.constants;
     const engine = VP.tournamentEngine;
 
-    /** Los dos jugadores de una dupla, en el orden en que se guardan. */
+    /** Los dos jugadores de una dupla (playa 2×2), en el orden en que se guardan. */
     const PLAYER_KEYS = Object.freeze(['p1', 'p2']);
+
+    /** Claves de los jugadores de cada equipo del torneo según su modalidad: p1…pN. */
+    const playerKeysOf = (tournament) => VP.modality.playerKeys(tournament || {});
+
+    /** Equipo `{ name, p1, …, pN }` con los jugadores de `source` ('' si faltan). */
+    const pickPlayers = (name, source, keys) => ({ name, ...Object.fromEntries(keys.map((k) => [k, (source && source[k]) || ''])) });
 
     // =====================================================================
     // CONFIGURACIÓN
@@ -62,21 +68,21 @@
      * Jugadores de cada dupla del torneo. Los torneos sólo guardan el NOMBRE
      * de la dupla en `teams`; los jugadores viven en los partidos (o, en
      * Queen & King of the Court, en `tournament.kotc.teams`).
-     * @returns {Array<{name:string, p1:string, p2:string}>}
+     * @returns {Array<{name:string, p1:string, p2:string}>} Con `p1…pN` según la modalidad.
      */
     function readTeams(tournament) {
+        const keys = playerKeysOf(tournament);
         if (tournament.kotc?.teams) {
-            return tournament.kotc.teams.map(({ name, p1, p2 }) => ({ name, p1: p1 || '', p2: p2 || '' }));
+            return tournament.kotc.teams.map((team) => pickPlayers(team.name, team, keys));
         }
         return (tournament.teams || []).map((name) => {
-            const team = { name, p1: '', p2: '' };
             for (const match of tournament.matches || []) {
                 const slot = match.teamA === name ? 'teamA' : match.teamB === name ? 'teamB' : null;
                 if (!slot) continue;
-                const players = engine.getSlotTeam(match, slot);
-                if (players.p1 || players.p2) return { name, p1: players.p1, p2: players.p2 };
+                const players = engine.getSlotTeam(match, slot, keys.length);
+                if (keys.some((k) => players[k])) return pickPlayers(name, players, keys);
             }
-            return team;
+            return pickPlayers(name, null, keys);
         });
     }
 
@@ -86,7 +92,7 @@
      *
      * @param {Object} tournament Se modifica en el sitio.
      * @param {{feePerPlayer:number, poolPercent:number, distribution:number[]}} settings
-     * @param {Object<string, {p1:boolean, p2:boolean}>} [payments] Pagos iniciales por nombre de dupla.
+     * @param {Object<string, {p1:boolean, p2:boolean}>} [payments] Pagos iniciales por nombre de dupla (p1…pN).
      * @returns {Object} `tournament.prize`
      */
     function enablePrize(tournament, settings, payments = {}) {
@@ -100,7 +106,7 @@
         };
         syncEntries(tournament);
         Object.entries(payments).forEach(([name, paid]) => {
-            PLAYER_KEYS.forEach((key) => setPayment(tournament, name, key, Boolean(paid?.[key])));
+            playerKeysOf(tournament).forEach((key) => setPayment(tournament, name, key, Boolean(paid?.[key])));
         });
         return tournament.prize;
     }
@@ -121,14 +127,14 @@
     function syncEntries(tournament) {
         const prize = tournament.prize;
         if (!prize) return false;
+        const keys = playerKeysOf(tournament);
         const previous = new Map((prize.entries || []).map((entry) => [entry.name, entry]));
         const entries = readTeams(tournament).map((team) => {
             const old = previous.get(team.name);
             return {
                 name: team.name,
-                p1: team.p1 || old?.p1 || '',
-                p2: team.p2 || old?.p2 || '',
-                paid: { p1: Boolean(old?.paid?.p1), p2: Boolean(old?.paid?.p2) }
+                ...Object.fromEntries(keys.map((k) => [k, team[k] || old?.[k] || ''])),
+                paid: Object.fromEntries(keys.map((k) => [k, Boolean(old?.paid?.[k])]))
             };
         });
         const changed = JSON.stringify(entries) !== JSON.stringify(prize.entries || []);
@@ -140,13 +146,13 @@
      * Marca o desmarca el pago de un jugador.
      * @param {Object} tournament
      * @param {string} teamName
-     * @param {'p1'|'p2'} playerKey
+     * @param {string} playerKey 'p1'…'pN'
      * @param {boolean} paid
      * @returns {boolean} `false` si la dupla no existe.
      */
     function setPayment(tournament, teamName, playerKey, paid) {
         const entry = tournament.prize?.entries?.find((e) => e.name === teamName);
-        if (!entry || !PLAYER_KEYS.includes(playerKey)) return false;
+        if (!entry || !playerKeysOf(tournament).includes(playerKey)) return false;
         entry.paid = { ...entry.paid, [playerKey]: Boolean(paid) };
         return true;
     }
@@ -307,6 +313,7 @@
         const poolPercent = Number(prize.poolPercent) || 0;
         const distribution = prize.distribution?.length ? prize.distribution : [...PRIZE_DEFAULTS.distribution];
         const entries = prize.entries || [];
+        const PLAYER_KEYS = playerKeysOf(tournament); // Jugadores por equipo de su modalidad
 
         const paidPlayers = entries.reduce((sum, e) => sum + PLAYER_KEYS.filter((k) => e.paid?.[k]).length, 0);
         const paidTeams = entries.filter((e) => PLAYER_KEYS.every((k) => e.paid?.[k])).length;
@@ -319,12 +326,13 @@
         const projectedPool = splitExact(expected, [poolPercent, 100 - poolPercent])[0];
 
         const placeAmounts = splitExact(pool, distribution);
-        const awards = buildAwards(getRankGroups(tournament), distribution, placeAmounts);
+        const awards = buildAwards(getRankGroups(tournament), distribution, placeAmounts, PLAYER_KEYS.length);
         const assigned = awards.reduce((sum, a) => sum + a.amount, 0);
 
         return {
             feePerPlayer: fee,
             feePerTeam: fee * PLAYER_KEYS.length,
+            teamSize: PLAYER_KEYS.length,
             poolPercent,
             adminPercent: 100 - poolPercent,
             distribution: [...distribution],
@@ -354,9 +362,10 @@
     /**
      * Une los grupos de puestos con el reparto: cada grupo cobra la suma de los
      * puestos que cubre y la divide entre sus duplas.
+     * @param {number} [teamSize=2] Jugadores por equipo (para el importe por jugador).
      * @returns {PrizeAward[]}
      */
-    function buildAwards(groups, distribution, placeAmounts) {
+    function buildAwards(groups, distribution, placeAmounts, teamSize = 2) {
         const awards = [];
         const covered = new Set();
 
@@ -378,7 +387,7 @@
                 amount,
                 slots,
                 perTeam: amount / slots,
-                perPlayer: amount / slots / PLAYER_KEYS.length,
+                perPlayer: amount / slots / teamSize,
                 teams: group.teams,
                 decided: group.decided,
                 shared: slots > 1
@@ -391,7 +400,7 @@
             if (covered.has(place) || groups.length) return;
             awards.push({
                 rank: place, rankTo: place, percent, amount: placeAmounts[index], slots: 1,
-                perTeam: placeAmounts[index], perPlayer: placeAmounts[index] / PLAYER_KEYS.length,
+                perTeam: placeAmounts[index], perPlayer: placeAmounts[index] / teamSize,
                 teams: [], decided: false, shared: false
             });
         });
@@ -403,15 +412,17 @@
      * duplas pagaran. No necesita un torneo creado.
      * @param {number} teamCount
      * @param {{feePerPlayer:number, poolPercent:number, distribution:number[]}} settings
+     * @param {number} [teamSize=2] Jugadores por equipo de la modalidad.
      */
-    function project(teamCount, { feePerPlayer, poolPercent, distribution }) {
-        const total = teamCount * PLAYER_KEYS.length * (Number(feePerPlayer) || 0);
+    function project(teamCount, { feePerPlayer, poolPercent, distribution }, teamSize = 2) {
+        const total = teamCount * teamSize * (Number(feePerPlayer) || 0);
         const [pool, admin] = splitExact(total, [poolPercent, 100 - poolPercent]);
         return { total, pool, admin, places: splitExact(pool, distribution) };
     }
 
     VP.prizeEngine = Object.freeze({
         PLAYER_KEYS,
+        playerKeysOf,
         validateSettings,
         readTeams,
         enablePrize,

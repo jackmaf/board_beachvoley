@@ -190,7 +190,7 @@
      * Abre el dashboard de un jugador.
      * @param {Object} params
      * @param {Array} params.points   Registros con `servingTeam` (filtrados por línea de tiempo y set).
-     * @param {string} params.playerId 'A1'…'B2'
+     * @param {string} params.playerId 'A1'…'B6' (según la modalidad)
      * @param {Object} params.config  Config del partido analizado.
      * @param {'all'|number} params.set Filtro de set activo.
      * @param {number|null} [params.startedAt] Inicio del partido (epoch ms), para el nombre de las descargas.
@@ -204,9 +204,9 @@
 
     /** Pinta el reporte (sin abrir el modal). */
     function render({ points, playerId, config, set, startedAt = null }) {
-        const profile = VP.statsEngine.computePlayerProfile(points, playerId);
+        const profile = VP.statsEngine.computePlayerProfile(points, playerId, config);
         // La recepción la registra el rally (no la acción del jugador), por eso va aparte
-        const reception = VP.statsEngine.computeProIndicators(points).players[playerId];
+        const reception = VP.statsEngine.computeProIndicators(points, config).players[playerId];
         const playerName = config[`p${playerId}`] || playerId;
         const teamName = profile.team === 'A' ? config.teamA : config.teamB;
 
@@ -216,6 +216,7 @@
             teamName,
             teamA: config.teamA,
             teamB: config.teamB,
+            modality: VP.i18n.modalityLabel(config),
             startedAt,
             setLabel: set === 'all' ? 'All' : `Set_${set}`,
             profile,

@@ -11,7 +11,7 @@
 
     const en = {
         meta: {
-            description: 'Real-time scouting and statistics for 2 vs 2 beach volleyball.'
+            description: 'Real-time scouting and statistics for beach volleyball (2×2 to 5×5) and 6×6 indoor volleyball.'
         },
         app: {
             skipLink: 'Skip to content',
@@ -156,11 +156,17 @@
             formatKnockout: 'Knockout (bracket)',
             formatKingOfCourt: 'Queen & King of the Court (one court)',
             teamsTitle: 'Teams (pairs)',
+            teamsTitle_team: 'Teams',
             teamsHint: 'Add the players of each team. The team name is optional. Tap the avatar to take a photo, pick one from the gallery or use a sample.',
+            teamsHint_team: 'Enter each team’s name. Players are optional: open them with “👥 Players” (you can also add them later in “Edit team”). Tap the avatar to take a photo, pick one from the gallery or use a sample.',
             teamNamePlaceholder: 'Team (optional)',
+            teamNamePlaceholder_team: 'Team name',
+            rosterToggle: '👥 Players (optional)',
+            modalityNote: 'Mode: {{name}}. For another one, switch it in the header before creating the tournament.',
             teamNameLabel: 'Name of team {{number}}',
             playerLabel: 'Team {{number}}, player {{player}}',
             paidLabel: 'Team {{number}}, player {{player}} paid the entry fee',
+            paidShort: 'P{{number}}',
             removeTeam: 'Remove team',
             addTeam: '+ Add another team',
             rulesTitle: 'Default tournament rules',
@@ -171,6 +177,8 @@
             submit: 'Create and generate bracket',
             minTeams_one: 'Enter at least {{count}} valid team (with both players).',
             minTeams_other: 'Enter at least {{count}} valid teams (with both players).',
+            minTeams_team_one: 'Enter at least {{count}} valid team (with its name).',
+            minTeams_team_other: 'Enter at least {{count}} valid teams (with their names).',
             minTeamsRemove_one: 'You need at least {{count}} team.',
             minTeamsRemove_other: 'You need at least {{count}} teams.',
             duplicated: 'The team “{{name}}” is repeated. Use different names.',
@@ -294,6 +302,39 @@
         },
 
         // ----------------------------------------------------------------- Setup
+        roster: {
+            playerWithJersey: 'Number {{jersey}}, {{name}}',
+            receiver: 'Who received',
+            pickReceiver: 'Tap who received to grade it (optional).'
+        },
+        modality: {
+            label: 'Mode',
+            names: {
+                'beach-2': 'Beach 2×2',
+                'beach-3': 'Beach 3×3',
+                'beach-4': 'Beach 4×4',
+                'beach-5': 'Beach 5×5',
+                'indoor-6': 'Indoor 6×6'
+            },
+            long: {
+                'beach-2': '2 vs 2 beach volleyball',
+                'beach-3': '3 vs 3 beach volleyball',
+                'beach-4': '4 vs 4 beach volleyball',
+                'beach-5': '5 vs 5 beach volleyball',
+                'indoor-6': '6 vs 6 indoor volleyball'
+            },
+            changed: 'Mode: {{name}}. New matches and tournaments belong to this mode.',
+            lockTitle: 'A match is in progress',
+            lockMessage: 'The {{teamA}} vs {{teamB}} match is {{current}}. To switch to {{target}}, finish it or save it to a file: you can resume it any time from Config → Backup → Import.',
+            lockSave: '💾 Save the match to a file and switch',
+            lockGoToMatch: '🏐 Go to the match to finish it',
+            matchSaved: 'Match saved to a file. To resume it: Config → Backup → Import.',
+            matchLoaded: '{{teamA}} vs {{teamB}} loaded: carry on where you left off.',
+            otherTournaments_one: 'There is {{count}} more tournament in another mode ({{list}}): switch mode above to see it.',
+            otherTournaments_other: 'There are {{count}} more tournaments in other modes ({{list}}): switch mode above to see them.',
+            otherMatches_one: 'There is {{count}} more match in another mode ({{list}}): switch mode above to see it.',
+            otherMatches_other: 'There are {{count}} more matches in other modes ({{list}}): switch mode above to see them.'
+        },
         config: {
             randomName: 'Random name',
             title: 'Match setup',
@@ -304,6 +345,10 @@
             playerA2Placeholder: 'e.g. Peter Brown',
             playerB1Placeholder: 'e.g. Charles Ross',
             playerB2Placeholder: 'e.g. Louis Turner',
+            playerPlaceholder: 'Name (optional)',
+            playerLabel: 'Player {{number}}',
+            jersey: 'Number',
+            jerseyOf: 'Player {{number}} jersey number',
             rulesTitle: 'Match rules',
             setsMode: 'Sets',
             sets1: 'Single set',
@@ -365,8 +410,8 @@
             depthQuick: '⚡ Quick',
             depthQuickTime: '≈ 1 min',
             depthHint: 'Full: a detailed scouting report to read calmly. Quick: 6 lines to decide during a time-out or between sets.',
-            promptQuick: `Act as an expert 2 vs 2 beach volleyball coach. I need to decide NOW (time-out or between sets).
-My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}). The match data, recorded with the «Voley Playa Scout» app (keys in Spanish), is at the end.
+            promptQuick: `Act as an expert {{modality}} coach. I need to decide NOW (time-out or between sets).
+My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}). The match data, recorded with the «Voley Scout» app (keys in Spanish), is at the end.
 
 Keys: sideOutPct = % of rallies won while receiving; breakPct = % won while serving; zonasDeCaida.<team> = where that team's balls landed in the opponent's half (rows red = net / medio = middle / fondo = deep, columns izq = left / centro / der = right as seen by the hitter; each cell is «points/errors»). Skills: Ataque = attack, Saque = serve, Bloqueo = block, Antebrazos = dig, Garrita = cobra, Toque = shot, Dedos = set.
 
@@ -381,8 +426,8 @@ If data is missing, say so in a single line.
 
 Match data (JSON):
 {{data}}`,
-            prompt: `Act as an expert 2 vs 2 beach volleyball coach and tactical analyst.
-Here are the statistics of a match recorded with the «Voley Playa Scout» app (data keys are in Spanish). My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}).
+            prompt: `Act as an expert {{modality}} coach and tactical analyst.
+Here are the statistics of a match recorded with the «Voley Scout» app (data keys are in Spanish). My team is «{{myTeam}}» (team {{myId}} in the data) and the opponent is «{{rival}}» (team {{rivalId}}).
 
 How to read the data:
 - puntosDirectos = points won by the team's own action; erroresPropios = own errors that give the opponent a point.
@@ -860,9 +905,11 @@ Match data (JSON):
             setsNeeded_one: 'A team must win {{count}} set to close the match.',
             setsNeeded_other: 'A team must win {{count}} sets to close the match.',
             matchNotFound: 'Match not found.',
-            matchTied: 'A beach volleyball match cannot end in a tie.',
+            matchTied: 'A volleyball match cannot end in a tie.',
             nextMatchPlayed: 'The winner cannot be changed: the next match has already been played.',
-            notBackup: 'This file is not a Voley Playa Scout backup.',
+            notBackup: 'This file is not a Voley Scout backup or saved match.',
+            notMatchFile: 'This file is not a Voley Scout saved match.',
+            matchInProgress: 'A match is already in progress: finish it or save it (by switching mode) before loading another.',
             backupDamaged: 'The backup is incomplete or damaged.',
             pdfLibrary: 'The PDF library could not be loaded. Check your internet connection.',
             invalidJson: 'The file is not valid JSON.',

@@ -47,9 +47,10 @@
      * @param {{feePerPlayer:number, poolPercent:number, distribution:number[]}} initial
      * @param {string} prefix Prefijo de los `id` (debe ser único en la página).
      * @param {(settings:Object) => void} [onInput] Se llama con cada cambio.
+     * @param {number} [teamSize=2] Jugadores por equipo (para la inscripción por equipo).
      * @returns {{read: () => Object, validate: () => Object}}
      */
-    function mountSettings(host, initial, prefix, onInput) {
+    function mountSettings(host, initial, prefix, onInput, teamSize = 2) {
         const fragment = byId('tpl-prize-settings').content.cloneNode(true);
         VP.language.translate(fragment);
         qsa('[data-prize-field]', fragment).forEach((input) => (input.id = `${prefix}-${input.dataset.prizeField}`));
@@ -97,7 +98,7 @@
 
         function renderOutputs() {
             const { feePerPlayer, poolPercent } = read();
-            output('feePerTeam').textContent = feePerPlayer > 0 ? t('prize.feePerTeam', { amount: i18n.money(feePerPlayer * 2) }) : '';
+            output('feePerTeam').textContent = feePerPlayer > 0 ? t('prize.feePerTeam', { amount: i18n.money(feePerPlayer * teamSize) }) : '';
             output('admin').textContent =
                 poolPercent >= 0 && poolPercent <= 100 ? t('prize.adminPercent', { percent: percent(100 - poolPercent) }) : '';
             const sum = distribution.reduce((total, value) => total + (Number(value) || 0), 0);
@@ -149,14 +150,14 @@
     const settingsError = (result) => t(`errors.prize.${result.code}`, result.params);
 
     /** Lista de puestos «🥇 1.º $48.000 ($24.000 c/u)» de una proyección. */
-    function placesListHtml(places) {
+    function placesListHtml(places, teamSize = 2) {
         return `
             <ul class="prize-preview__places list-unstyled mb-0">
                 ${places
                     .map(
                         (amount, i) => `
                     <li>${medal(i + 1)} <strong>${escapeHtml(i18n.ordinal(i + 1))}</strong> ${money(amount)}
-                        <small class="text-body-secondary">${escapeHtml(t('prize.eachPlayer', { amount: i18n.money(amount / 2) }))}</small></li>`
+                        <small class="text-body-secondary">${escapeHtml(t('prize.eachPlayer', { amount: i18n.money(amount / teamSize) }))}</small></li>`
                     )
                     .join('')}
             </ul>`;
@@ -181,25 +182,29 @@
         if (!createForm.settings || !isCreateEnabled()) return;
         const settings = createForm.settings.read();
         const rows = qsa('#t-dynamic-teams .team-row');
-        const teamCount = rows.filter((row) => qs('[data-field="p1"]', row).value.trim() && qs('[data-field="p2"]', row).value.trim()).length;
+        // Equipos válidos como en tournaments-view: en 2×2 con sus dos jugadores; si no, con nombre
+        const mode = VP.activeModality.get();
+        const filled = (row, field) => Boolean(qs(`[data-field="${field}"]`, row)?.value.trim());
+        const teamCount = rows.filter((row) =>
+            mode.pair ? VP.modality.playerKeys(mode.id).every((key) => filled(row, key)) : filled(row, 'name')).length;
         const paidPlayers = qsa('#t-dynamic-teams [data-paid]:checked').length;
 
         if (!prize.validateSettings(settings).ok) {
             createForm.preview.innerHTML = `<p class="small text-body-secondary mb-0">${escapeHtml(t('prize.previewInvalid'))}</p>`;
             return;
         }
-        const projection = prize.project(teamCount, settings);
+        const projection = prize.project(teamCount, settings, mode.teamSize);
         createForm.preview.innerHTML = `
             <p class="prize-preview__line mb-1">${t('prize.previewTotal', {
                 count: teamCount,
-                fee: money(settings.feePerPlayer * 2),
+                fee: money(settings.feePerPlayer * mode.teamSize),
                 total: `<strong>${money(projection.total)}</strong>`
             })}</p>
             <p class="prize-preview__totals mb-2">
                 🏆 ${escapeHtml(t('prize.pool'))} <strong>${money(projection.pool)}</strong> ·
                 🧾 ${escapeHtml(t('prize.admin'))} <strong>${money(projection.admin)}</strong>
             </p>
-            ${placesListHtml(projection.places)}
+            ${placesListHtml(projection.places, mode.teamSize)}
             <p class="small text-body-secondary mt-2 mb-0">${escapeHtml(
                 t('prize.previewPaid', { count: paidPlayers, amount: i18n.money(paidPlayers * settings.feePerPlayer) })
             )}</p>`;
@@ -220,7 +225,7 @@
         createForm.preview.className = 'prize-preview';
         createForm.preview.setAttribute('aria-live', 'polite');
         box.replaceChildren(createForm.host, createForm.preview);
-        createForm.settings = mountSettings(createForm.host, initial, 't-prize', renderCreatePreview);
+        createForm.settings = mountSettings(createForm.host, initial, 't-prize', renderCreatePreview, VP.activeModality.get().teamSize);
     }
 
     /** Deja la sección como nueva (se llama al abrir el formulario). */
@@ -305,13 +310,13 @@
             </li>`;
     }
 
-    /** Fila de pagos de una dupla, con un interruptor por jugador. */
-    function paymentHtml(entry, index, fee) {
+    /** Fila de pagos de un equipo, con un interruptor por jugador. */
+    function paymentHtml(entry, index, fee, keys) {
         const prefix = idPrefix();
         const status =
-            entry.paidCount === 2
+            entry.paidCount === keys.length
                 ? { modifier: 'paid', text: t('prize.statusPaid') }
-                : entry.paidCount === 1
+                : entry.paidCount > 0
                     ? { modifier: 'partial', text: t('prize.statusOwes', { amount: i18n.money(entry.owed) }) }
                     : { modifier: 'unpaid', text: t('prize.statusOwes', { amount: i18n.money(entry.owed) }) };
 
@@ -334,8 +339,7 @@
                 <span class="payment-row__team text-truncate">${escapeHtml(entry.name)}</span>
                 <span class="badge payment-row__status">${escapeHtml(status.text)}</span>
                 <div class="payment-row__players d-flex flex-wrap gap-2">
-                    ${player('p1', t('common.player1'))}
-                    ${player('p2', t('common.player2'))}
+                    ${keys.map((key) => player(key, t('config.playerLabel', { number: Number(key.slice(1)) }))).join('')}
                 </div>
             </li>`;
     }
@@ -344,10 +348,10 @@
     function summaryHtml(tour, summary) {
         const entries = summary.entries
             .map((entry, index) => ({ entry, index }))
-            .filter(({ entry }) => !panelState.onlyPending || entry.paidCount < 2);
+            .filter(({ entry }) => !panelState.onlyPending || entry.paidCount < summary.teamSize);
 
         const payments = entries.length
-            ? entries.map(({ entry, index }) => paymentHtml(entry, index, summary.feePerPlayer)).join('')
+            ? entries.map(({ entry, index }) => paymentHtml(entry, index, summary.feePerPlayer, prize.playerKeysOf(tour))).join('')
             : `<li class="text-center text-body-secondary py-2">${escapeHtml(t('prize.allPaid'))}</li>`;
 
         const projection = summary.pending > 0
@@ -429,9 +433,9 @@
                 preview.innerHTML = `
                     <p class="prize-preview__line mb-2">${escapeHtml(t('prize.previewCollected', { amount: i18n.money(s.collected) }))}
                         🏆 <strong>${money(s.pool)}</strong> · 🧾 <strong>${money(s.admin)}</strong></p>
-                    ${placesListHtml(prize.splitExact(s.pool, settings.distribution))}`;
+                    ${placesListHtml(prize.splitExact(s.pool, settings.distribution), s.teamSize)}`;
             };
-            panelState.editor = mountSettings(qs('[data-prize-editor]', panel), draft || current, `${idPrefix()}-edit`, renderPreview);
+            panelState.editor = mountSettings(qs('[data-prize-editor]', panel), draft || current, `${idPrefix()}-edit`, renderPreview, VP.modality.teamSize(tour));
             renderPreview(panelState.editor.read());
             return;
         }
@@ -492,11 +496,12 @@
             const teams = award.teams.length ? award.teams.join(' / ') : t('prize.toBeDecided');
             lines.push(`${medal(award.rank)} ${places} (${percent(award.percent)} %): ${i18n.money(award.amount)} — ${teams}`);
         });
-        const pending = summary.entries.filter((e) => e.paidCount < 2);
+        const pending = summary.entries.filter((e) => e.paidCount < summary.teamSize);
+        const keys = prize.playerKeysOf(tour);
         if (pending.length) {
             lines.push('', t('prize.textPending'));
             pending.forEach((e) => {
-                const who = prize.PLAYER_KEYS.filter((k) => !e.paid?.[k]).map((k) => e[k] || t(k === 'p1' ? 'common.player1' : 'common.player2'));
+                const who = keys.filter((k) => !e.paid?.[k]).map((k) => e[k] || t('config.playerLabel', { number: Number(k.slice(1)) }));
                 lines.push(`• ${e.name}: ${who.join(', ')} (${i18n.money(e.owed)})`);
             });
         }

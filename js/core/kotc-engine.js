@@ -23,7 +23,7 @@
  * Forma del estado (se guarda en `tournament.kotc`):
  * {
  *   settings: { targetPoints, timeLimitMinutes },
- *   teams:    [{ id, name, p1, p2 }],
+ *   teams:    [{ id, name, p1, p2 }],   // p1…pN (y dorsales n1…) según la modalidad del torneo
  *   throne:   'k1',                 // id de la dupla en el trono
  *   queue:    ['k2', 'k3', …],      // queue[0] es el retador actual
  *   points:   { k1: 0, … },
@@ -57,11 +57,18 @@
     /**
      * Crea el estado inicial. La primera dupla empieza en el trono y el resto
      * hace cola en el orden de inscripción (la segunda es el primer retador).
-     * @param {Array<{name:string,p1?:string,p2?:string}>} teams
+     * @param {Array<{name:string,p1?:string,p2?:string}>} teams Con `p1…pN` según la modalidad.
      * @param {Object} [settings]
      */
     function createState(teams, settings) {
-        const list = teams.map((t, i) => ({ id: `k${i + 1}`, name: t.name, p1: t.p1 || '', p2: t.p2 || '' }));
+        const list = teams.map((t, i) => {
+            const team = { id: `k${i + 1}`, name: t.name, p1: t.p1 || '', p2: t.p2 || '' };
+            // Equipos de más de 2 (3×3…6×6) y dorsales: se copian todos los jugadores
+            Object.keys(t).forEach((key) => {
+                if (/^[pn][1-9]d*$/.test(key) && t[key]) team[key] = t[key];
+            });
+            return team;
+        });
         const ids = list.map((t) => t.id);
         return {
             settings: normalizeSettings(settings),

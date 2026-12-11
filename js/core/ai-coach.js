@@ -14,7 +14,8 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { ACTION, PLAYER_IDS, SKILLS, AI_ASSISTANTS, AI_MAX_URL_LENGTH } = VP.constants;
+    const { ACTION, SKILLS, AI_ASSISTANTS, AI_MAX_URL_LENGTH } = VP.constants;
+    const modality = VP.modality;
     const { countSetsWon, getMatchWinner, getSetWinner, getPointWinner, normalizeRules } = VP.rules;
     const stats = VP.statsEngine;
 
@@ -101,12 +102,15 @@
      */
     function buildMatchDigest(match) {
         const config = match.config || {};
-        const rules = normalizeRules(config);
+        // La modalidad va aparte (`partido.modalidad`), no dentro de las reglas
+        const { modality: _modalityId, ...rules } = normalizeRules(config);
+        const mode = modality.get(config);
+        const roster = modality.rosterIds(config);
         const points = stats.withServingTeam(match.points || [], config.firstServer);
         const rallies = points.filter((p) => p.tipoAccion !== ACTION.TIMEOUT);
-        const pro = stats.computeProIndicators(points);
+        const pro = stats.computeProIndicators(points, config);
         const totals = stats.computePlayerTotals(points, config);
-        const detailed = rallies.some((p) => PLAYER_IDS.includes(p.jugadorId));
+        const detailed = rallies.some((p) => roster.includes(p.jugadorId));
 
         const sets = (match.sets || [])
             .filter((set) => set.scoreA + set.scoreB > 0)
@@ -129,7 +133,7 @@
         };
 
         const players = detailed
-            ? PLAYER_IDS.map((id) => {
+            ? roster.map((id) => {
                   const p = totals[id];
                   const actions = p.pts + p.errs;
                   return {
@@ -149,6 +153,7 @@
         const winner = getMatchWinner(match.sets || [], rules);
         return {
             partido: {
+                modalidad: { superficie: mode.surface === 'indoor' ? 'piso' : 'playa', jugadoresPorEquipo: mode.teamSize },
                 equipoA: config.teamA,
                 equipoB: config.teamB,
                 reglas: rules,

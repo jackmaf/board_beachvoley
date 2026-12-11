@@ -290,6 +290,31 @@
     pointer-events: none;
 }
 
+/*
+ * Líneas de ataque (3 m de la red): sólo en voleibol de piso. La cancha mide 18 m,
+ * así que están a 1/6 del largo a cada lado de la red. Se muestran con el token
+ * --court-attack-display, que activa [data-modality="indoor-6"] en tokens.css.
+ */
+.court__attack {
+    position: absolute;
+    right: 0;
+    left: 0;
+    display: var(--court-attack-display, none);
+    height: 3px;
+    background: var(--color-court-line);
+    opacity: 0.75;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.court__attack--a {
+    top: calc(100% / 3);
+}
+
+.court__attack--b {
+    top: calc(200% / 3);
+}
+
 .court__center-line {
     position: absolute;
     top: 0;
@@ -602,6 +627,13 @@
     fill: none;
     stroke: var(--color-court-line);
     stroke-width: 1;
+}
+
+/* Líneas de ataque (sólo en la cancha de piso, a 3 m de la red) */
+.court-svg__attack {
+    stroke: var(--color-court-line);
+    stroke-width: 0.6;
+    opacity: 0.8;
 }
 
 .court-svg__net {

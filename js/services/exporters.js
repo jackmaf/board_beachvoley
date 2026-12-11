@@ -41,11 +41,11 @@
 
     /**
      * Nombre base de los archivos del reporte, para reconocer el partido sin abrirlo:
-     * VoleyPlaya_<DuplaA>_vs_<DuplaB>_<2026-12-10_18h05>_<Jugador>_<Set>.
+     * VoleyScout_<EquipoA>_vs_<EquipoB>_<2026-12-10_18h05>_<Jugador>_<Set>.
      * La fecha es cuando empezó el partido; si no se conoce, se omite.
      */
     function reportBaseName(report) {
-        const parts = ['VoleyPlaya', slugify(report.teamA), 'vs', slugify(report.teamB)];
+        const parts = ['VoleyScout', slugify(report.teamA), 'vs', slugify(report.teamB)];
         const stamp = fileTimestamp(report.startedAt);
         if (stamp) parts.push(stamp);
         parts.push(slugify(report.playerName), report.setLabel);
@@ -59,6 +59,7 @@
      * @property {string} teamName
      * @property {string} teamA     Dupla A del partido (para el nombre del archivo)
      * @property {string} teamB     Dupla B del partido
+     * @property {string} modality  Modalidad legible («Playa 2×2», «Piso 6×6»)
      * @property {number|null} startedAt Epoch (ms) del inicio del partido
      * @property {string} setLabel  'All' o 'Set_2'
      * @property {Object} profile   Resultado de statsEngine.computePlayerProfile
@@ -88,6 +89,7 @@
             partido: {
                 equipoA: report.teamA,
                 equipoB: report.teamB,
+                modalidad: report.modality,
                 inicio: report.startedAt ? new Date(report.startedAt).toISOString() : null
             },
             filtroSet: report.setLabel,
@@ -108,6 +110,7 @@
             [t('csv.metric'), t('csv.value')],
             [t('common.player'), `${report.playerName} (${report.playerId})`],
             [t('csv.team'), report.teamName],
+            [t('modality.label'), report.modality],
             [t('csv.efficiency'), profile.efficiency.toFixed(1)],
             ['Plus/Minus', profile.plusMinus],
             [t('csv.winners'), profile.pts],
@@ -219,10 +222,26 @@
         return { prefilled, reason, copied, name: assistant.name };
     }
 
+    /**
+     * Descarga el partido en curso en un archivo para retomarlo después (Config →
+     * Copia de seguridad → Importar). Lo usa el cambio de modalidad con un partido a medias.
+     * @returns {boolean} `false` si no hay partido en curso.
+     */
+    function exportCurrentMatch() {
+        const file = VP.storage.exportCurrentMatch();
+        if (!file) return false;
+        const { config } = file.match;
+        const parts = ['VoleyScout', 'Partido', slugify(config.teamA), 'vs', slugify(config.teamB)];
+        const stamp = fileTimestamp(file.match.matchStartTime || Date.now());
+        if (stamp) parts.push(stamp);
+        downloadFile(`${parts.join('_')}.json`, JSON.stringify(file, null, 2), 'application/json');
+        return true;
+    }
+
     /** Descarga la copia de seguridad completa. */
     function exportBackup() {
         const date = new Date().toISOString().slice(0, 10);
-        downloadFile(`VoleyPlaya_Backup_${date}.json`, JSON.stringify(VP.storage.exportBackup(), null, 2), 'application/json');
+        downloadFile(`VoleyScout_Backup_${date}.json`, JSON.stringify(VP.storage.exportBackup(), null, 2), 'application/json');
     }
 
     /**
@@ -246,6 +265,6 @@
     }
 
     VP.exporters = Object.freeze({
-        downloadFile, exportPlayerJson, exportPlayerCsv, exportPlayerPdf, exportBackup, readJsonFile, openAssistant
+        downloadFile, exportPlayerJson, exportPlayerCsv, exportPlayerPdf, exportBackup, exportCurrentMatch, readJsonFile, openAssistant
     });
 })(window);

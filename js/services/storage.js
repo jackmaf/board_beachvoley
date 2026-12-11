@@ -15,7 +15,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { STORAGE_KEYS } = VP.constants;
+    const { STORAGE_KEYS, DEFAULT_MODALITY } = VP.constants;
 
     /**
      * Versión del formato de copia de seguridad.
@@ -163,11 +163,37 @@
     // Pizarra táctica
     // ---------------------------------------------------------------------
 
-    /** @returns {*} Lo guardado tal cual (lo valida `VP.board.sanitizeBoard`) o `null`. */
-    const getBoard = () => read(STORAGE_KEYS.BOARD, null);
+    /*
+     * Cada modalidad tiene su pizarra (la cancha y las fichas cambian):
+     * `{ byModality: { 'beach-2': {strokes, tokens}, 'indoor-6': … } }`.
+     * Lo guardado antes (`{ strokes, tokens }` sin más) es la pizarra de playa 2×2.
+     */
 
-    /** @returns {boolean} `false` si no cupo. */
-    const saveBoard = (board) => write(STORAGE_KEYS.BOARD, board);
+    /** Todas las pizarras guardadas, por modalidad. */
+    function getBoards() {
+        const raw = read(STORAGE_KEYS.BOARD, null);
+        if (!raw || typeof raw !== 'object') return {};
+        if (raw.byModality && typeof raw.byModality === 'object') return { ...raw.byModality };
+        if (Array.isArray(raw.strokes) || Array.isArray(raw.tokens)) return { [DEFAULT_MODALITY]: raw };
+        return {};
+    }
+
+    /**
+     * @param {string} [modalityId] Sin él, la de playa 2×2.
+     * @returns {*} Lo guardado tal cual (lo valida `VP.board.sanitizeBoard`) o `null`.
+     */
+    const getBoard = (modalityId = DEFAULT_MODALITY) => getBoards()[modalityId] || null;
+
+    /**
+     * @param {Object} board
+     * @param {string} [modalityId] Sin él, la de playa 2×2.
+     * @returns {boolean} `false` si no cupo.
+     */
+    const saveBoard = (board, modalityId = DEFAULT_MODALITY) =>
+        write(STORAGE_KEYS.BOARD, { byModality: { ...getBoards(), [modalityId]: board } });
+
+    /** Lo guardado de la pizarra tal cual (copia de seguridad). */
+    const getBoardRaw = () => read(STORAGE_KEYS.BOARD, null);
 
     /** Tamaño de botones y fichas de la pizarra (texto plano; lo valida `VP.board.normalizeSize`). */
     function getBoardSize() {
@@ -207,6 +233,23 @@
             localStorage.setItem(STORAGE_KEYS.THEME, theme);
         } catch (error) {
             console.warn('[storage] No se pudo guardar el tema:', error);
+        }
+    }
+
+    /** Modalidad activa (id de MODALITIES, texto plano). `null` si nunca se eligió. */
+    function getModality() {
+        try {
+            return localStorage.getItem(STORAGE_KEYS.MODALITY);
+        } catch {
+            return null;
+        }
+    }
+
+    function saveModality(id) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.MODALITY, id);
+        } catch (error) {
+            console.warn('[storage] No se pudo guardar la modalidad:', error);
         }
     }
 
@@ -292,7 +335,7 @@
                 history: getHistory(),
                 tournaments: getTournaments(),
                 photos: getPhotos(),
-                board: getBoard()
+                board: getBoardRaw()
             }
         };
     }
@@ -314,7 +357,7 @@
         if (lastMatch) saveLastMatch(lastMatch);
         write(STORAGE_KEYS.HISTORY, history);
         saveTournaments(tournaments);
-        if (board) saveBoard(board); // copias anteriores a la pizarra no la traen
+        if (board) write(STORAGE_KEYS.BOARD, board); // copias anteriores a la pizarra no la traen (getBoards entiende los dos formatos)
         // Las fotos van al final: si no caben, al menos los partidos ya están restaurados
         if (photos && !savePhotos(photos)) {
             return { ok: true, warningCode: 'photosNotSaved', warning: 'Los datos se importaron, pero las fotos no cupieron en el almacenamiento.' };
@@ -322,7 +365,41 @@
         return { ok: true };
     }
 
+    // ---------------------------------------------------------------------
+    // Partido en curso en un archivo (para cambiar de modalidad y retomarlo después)
+    // ---------------------------------------------------------------------
+
+    /** Versión del formato del archivo de partido. */
+    const MATCH_FILE_VERSION = 1;
+
+    /** Objeto serializable con el partido en curso, o `null` si no hay. */
+    function exportCurrentMatch() {
+        const match = getCurrentMatch();
+        if (!match?.config) return null;
+        return { app: 'voley-playa-scout', kind: 'match', version: MATCH_FILE_VERSION, exportedAt: new Date().toISOString(), match };
+    }
+
+    /** ¿El JSON leído es un archivo de partido (y no una copia de seguridad)? */
+    const isMatchFile = (file) => Boolean(file) && file.app === 'voley-playa-scout' && file.kind === 'match';
+
+    /**
+     * Valida un archivo de partido y lo deja como partido en curso. No pisa uno
+     * que ya esté en curso: primero hay que terminarlo o guardarlo.
+     * @returns {{ok:true, match:Object} | {ok:false, code:string, error:string}}
+     */
+    function importMatchFile(file) {
+        const match = file?.match;
+        const valid = isMatchFile(file) && match?.config && Array.isArray(match.sets) && match.sets.length && Array.isArray(match.points);
+        if (!valid) return { ok: false, code: 'notMatchFile', error: 'El archivo no es un partido guardado de Voley Scout.' };
+        if (getCurrentMatch()?.config) return { ok: false, code: 'matchInProgress', error: 'Ya hay un partido en curso: termínalo o guárdalo antes de cargar otro.' };
+        saveCurrentMatch(match);
+        return { ok: true, match };
+    }
+
     VP.storage = Object.freeze({
+        exportCurrentMatch,
+        isMatchFile,
+        importMatchFile,
         getCurrentMatch,
         saveCurrentMatch,
         getLastMatch,
@@ -338,6 +415,8 @@
         savePhotos,
         getBoard,
         saveBoard,
+        getModality,
+        saveModality,
         getBoardSize,
         saveBoardSize,
         getTheme,

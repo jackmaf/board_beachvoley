@@ -42,7 +42,10 @@
     --bs-btn-font-size: calc(1rem * var(--board-scale));
     --bs-btn-padding-y: calc(0.375rem * var(--board-scale));
     --bs-btn-padding-x: calc(0.75rem * var(--board-scale));
+    min-width: 0; /* a 320 px «Recolocar fichas» no cabe: se recorta (el nombre sigue en title / aria-label) */
+    overflow: hidden;
     white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 /* «A A A»: cada A del tamaño que activa */
@@ -140,14 +143,15 @@
     justify-content: center;
 }
 
-/* Cabe entera en pantalla: 22rem ≈ cabecera, título, 2 filas de herramientas, acciones y barra inferior */
+/* Cabe entera en pantalla: 22rem ≈ cabecera, título, 2 filas de herramientas, acciones y barra inferior.
+   --board-ratio (ancho / alto del viewBox) lo pone board-view.js: 0,6 en playa, 130/220 en piso. */
 .board__surface {
     display: block;
     width: 100%;
-    max-width: min(420px, calc((100dvh - 22rem) * 0.6));
+    max-width: min(420px, calc((100dvh - 22rem) * var(--board-ratio, 0.6)));
     min-width: 160px;
     height: auto;
-    aspect-ratio: 3 / 5;
+    aspect-ratio: var(--board-ratio, 0.6);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     cursor: crosshair;
@@ -187,9 +191,9 @@
     grid-template-columns: repeat(4, 1fr);
 }
 
-/* Lo más grande que quepa con la proporción 3:5 del viewBox */
+/* Lo más grande que quepa con la proporción del viewBox (3:5 en playa) */
 .board__surface--fill {
-    width: min(100cqw, 60cqh);
+    width: min(100cqw, calc(100cqh * var(--board-ratio, 0.6)));
     max-width: none;
 }
 

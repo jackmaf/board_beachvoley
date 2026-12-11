@@ -88,14 +88,18 @@
         else openDetail(id);
     }
 
-    /** Pinta las tarjetas de todos los torneos. */
+    /** Pinta las tarjetas de los torneos de la modalidad activa (y avisa de los de otras). */
     function renderList() {
-        const tournaments = storage.getTournaments();
+        const all = storage.getTournaments();
+        const tournaments = all.filter((tour) => VP.activeModality.includes(tour));
+        const note = i18n.otherModalitiesNote(all, 'otherTournaments');
+        el.otherModalities.textContent = note;
+        el.otherModalities.hidden = !note;
 
         if (tournaments.length === 0) {
             el.list.innerHTML = `
                 <div class="text-center text-body-secondary py-4">
-                    <div class="fs-1" aria-hidden="true">🏖️</div>
+                    <div class="fs-1" aria-hidden="true">${VP.activeModality.get().emoji}</div>
                     <p>${escapeHtml(t('tournaments.empty'))}</p>
                 </div>`;
             return;
@@ -127,34 +131,114 @@
     // CREACIÓN DE TORNEO
     // =====================================================================
 
-    /** Campos de nombre de una fila y el tipo de foto que lleva cada uno. */
-    const ROW_PHOTO_FIELDS = { name: PHOTO_KIND.TEAM, p1: PHOTO_KIND.PLAYER, p2: PHOTO_KIND.PLAYER };
+    /** Modalidad de los torneos nuevos: la activa (cada modalidad tiene sus propios torneos). */
+    const formModality = () => VP.activeModality.getId();
 
-    /** Añade una fila de dupla clonando el <template id="tpl-team-row">. */
+    function renderModalityNote() {
+        const mode = VP.modality.get(formModality());
+        byId('t-modality-note').textContent = t('tournamentForm.modalityNote', { name: `${mode.emoji} ${i18n.modalityLabel(mode.id)}` });
+    }
+
+    /**
+     * Pinta los jugadores de un equipo de torneo (fila del formulario o diálogo «Editar»):
+     * uno por jugador de la modalidad, con su selector de foto y, en piso, su dorsal.
+     * @param {HTMLElement} container
+     * @param {string} modalityId
+     * @param {{required?:boolean, values?:Object, column?:string}} [options]
+     *   `values`: `{ p1, n1, … }` ya guardados; `column`: clase de columna de Bootstrap.
+     * @returns {HTMLInputElement[]} Inputs de nombre, en orden.
+     */
+    function buildTeamPlayers(container, modalityId, { required = false, values = {}, column = '' } = {}) {
+        const jerseys = VP.modality.usesJerseys(modalityId);
+        container.replaceChildren();
+        return VP.modality.numbers(modalityId).map((number) => {
+            const fragment = byId('tpl-team-player').content.cloneNode(true);
+            const box = qs('.team-player', fragment);
+            if (column) box.classList.add(column);
+            const name = qs('.team-player__name', box);
+            const jersey = qs('.team-player__jersey', box);
+            name.dataset.field = `p${number}`;
+            name.dataset.number = String(number);
+            name.required = required;
+            name.value = values[`p${number}`] || '';
+            jersey.dataset.field = `n${number}`;
+            jersey.value = values[`n${number}`] || '';
+            jersey.hidden = !jerseys;
+            container.append(fragment);
+            picker.attach(name, PHOTO_KIND.PLAYER);
+            return name;
+        });
+    }
+
+    /**
+     * Textos de los jugadores de un equipo (se repiten al cambiar de idioma).
+     * @param {HTMLElement} container
+     * @param {(player:number) => string} ariaLabel Nombre accesible del input del jugador.
+     */
+    function labelTeamPlayers(container, ariaLabel) {
+        qsa('.team-player__name', container).forEach((input) => {
+            const number = Number(input.dataset.number);
+            input.placeholder = t('config.playerLabel', { number });
+            input.setAttribute('aria-label', ariaLabel(number));
+            picker.setLabel(input);
+            const jersey = qs(`[data-field="n${number}"]`, container);
+            jersey.setAttribute('aria-label', t('config.jerseyOf', { number }));
+            jersey.title = t('config.jersey');
+        });
+    }
+
+    /**
+     * Añade una fila de equipo clonando el <template id="tpl-team-row">. En 2×2 los dos
+     * jugadores son obligatorios y el nombre de la dupla opcional; con más jugadores es
+     * al revés: el nombre del equipo es obligatorio y los jugadores van plegados.
+     */
     function addTeamRow() {
+        const modalityId = formModality();
+        const pair = VP.modality.isPair(modalityId);
         const fragment = byId('tpl-team-row').content.cloneNode(true);
         VP.language.translate(fragment);
         const row = qs('.team-row', fragment);
+        const players = qs('.team-row__players', row);
+        const roster = qs('.team-row__roster', row);
+        const name = qs('[data-field="name"]', row);
+        name.required = !pair;
+        roster.hidden = pair;
+        if (!pair) roster.append(players);
         el.teamRows.appendChild(fragment);
-        Object.entries(ROW_PHOTO_FIELDS).forEach(([field, kind]) => picker.attach(qs(`[data-field="${field}"]`, row), kind));
+        picker.attach(name, PHOTO_KIND.TEAM);
+        buildTeamPlayers(players, modalityId, { required: pair, column: 'col-sm-6' });
+
+        // Una casilla «¿Pagó?» por jugador
+        const payments = qs('.team-row__payments', row);
+        VP.modality.playerKeys(modalityId).forEach((key) => {
+            const box = byId('tpl-team-paid').content.cloneNode(true);
+            qs('input', box).dataset.paid = key;
+            payments.append(box);
+        });
+
         renumberTeamRows();
         prizePanel.syncTeamRowPayments();
         prizePanel.renderCreatePreview();
-        // Enfocar el primer jugador de la nueva fila para agilizar la carga
-        qs('[data-field="p1"]', row)?.focus();
+        // Enfocar lo primero que hay que escribir para agilizar la carga
+        (pair ? qs('[data-field="p1"]', row) : name)?.focus();
     }
 
     /** Actualiza los números visibles y las etiquetas accesibles de cada fila. */
     function renumberTeamRows() {
+        // Con 3 o más jugadores, casillas «¿Pagó?» cortas («J3»): el nombre completo va en aria-label
+        const paidText = VP.modality.isPair(formModality()) ? 'config.playerLabel' : 'tournamentForm.paidShort';
         qsa('.team-row', el.teamRows).forEach((row, index) => {
             const number = index + 1;
             qs('.team-row__number', row).textContent = number;
-            qs('[data-field="name"]', row).setAttribute('aria-label', t('tournamentForm.teamNameLabel', { number }));
-            qs('[data-field="p1"]', row).setAttribute('aria-label', t('tournamentForm.playerLabel', { number, player: 1 }));
-            qs('[data-field="p2"]', row).setAttribute('aria-label', t('tournamentForm.playerLabel', { number, player: 2 }));
-            qs('[data-paid="p1"]', row).setAttribute('aria-label', t('tournamentForm.paidLabel', { number, player: 1 }));
-            qs('[data-paid="p2"]', row).setAttribute('aria-label', t('tournamentForm.paidLabel', { number, player: 2 }));
-            Object.keys(ROW_PHOTO_FIELDS).forEach((field) => picker.setLabel(qs(`[data-field="${field}"]`, row)));
+            const name = qs('[data-field="name"]', row);
+            name.setAttribute('aria-label', t('tournamentForm.teamNameLabel', { number }));
+            picker.setLabel(name);
+            labelTeamPlayers(row, (player) => t('tournamentForm.playerLabel', { number, player }));
+            qsa('[data-paid]', row).forEach((input) => {
+                const player = Number(input.dataset.paid.slice(1));
+                input.setAttribute('aria-label', t('tournamentForm.paidLabel', { number, player }));
+                input.nextElementSibling.textContent = t(paidText, { number: player });
+            });
         });
     }
 
@@ -167,6 +251,11 @@
 
     function openCreateModal() {
         el.formTournament.reset();
+        const rules = VP.modality.defaultRules(formModality());
+        byId('t-max-sets').value = rules.maxSets;
+        byId('t-pts-normal').value = rules.ptsNormal;
+        byId('t-pts-tiebreak').value = rules.ptsTiebreak;
+        renderModalityNote();
         syncFormatPanels();
         el.teamRows.innerHTML = '';
         prizePanel.resetCreateForm();
@@ -176,30 +265,41 @@
     }
 
     /**
-     * Lee las duplas del formulario (con sus pagos). Ignora filas sin los dos jugadores.
-     * @returns {Array<{row:HTMLElement, team:{name:string, p1:string, p2:string, paid:{p1:boolean, p2:boolean}}}>}
+     * Lee los equipos del formulario (con sus pagos). En 2×2 ignora las filas sin los dos
+     * jugadores (el nombre de la dupla sale de ellos si falta); con más jugadores, las
+     * filas sin nombre de equipo.
+     * @returns {Array<{row:HTMLElement, team:{name:string, p1:string, …, n1?:string, paid:Object<string, boolean>}}>}
      *   Se conserva la fila para guardar después sus fotos.
      */
     function collectTeamRows() {
+        const modalityId = formModality();
+        const pair = VP.modality.isPair(modalityId);
+        const keys = VP.modality.playerKeys(modalityId);
+        const jerseys = VP.modality.usesJerseys(modalityId);
         return qsa('.team-row', el.teamRows)
             .map((row) => {
-                const value = (field) => qs(`[data-field="${field}"]`, row).value.trim();
-                const paid = (key) => qs(`[data-paid="${key}"]`, row).checked;
-                const p1 = value('p1');
-                const p2 = value('p2');
-                return { row, team: { name: value('name') || `${p1} / ${p2}`, p1, p2, paid: { p1: paid('p1'), p2: paid('p2') } } };
+                const value = (field) => qs(`[data-field="${field}"]`, row)?.value.trim() || '';
+                const team = { name: '', paid: {} };
+                keys.forEach((key, index) => {
+                    team[key] = value(key);
+                    const jersey = jerseys ? value(`n${index + 1}`) : '';
+                    if (jersey) team[`n${index + 1}`] = jersey;
+                    team.paid[key] = Boolean(qs(`[data-paid="${key}"]`, row)?.checked);
+                });
+                const players = keys.map((key) => team[key]);
+                team.name = value('name') || (pair ? players.join(' / ') : '');
+                return { row, team, valid: pair ? players.every(Boolean) : Boolean(team.name) };
             })
-            .filter(({ team }) => team.p1 && team.p2);
+            .filter((entry) => entry.valid)
+            .map(({ row, team }) => ({ row, team }));
     }
 
     /** Guarda las fotos elegidas en cada fila con los nombres definitivos. */
     function commitRowPhotos(entries) {
         entries.forEach(({ row, team }) => {
-            const input = (field) => qs(`[data-field="${field}"]`, row);
             // Si la dupla no tiene nombre, la foto queda con el generado («Pedro / Juan»)
-            picker.commit(input('name'), team.name);
-            picker.commit(input('p1'), team.p1);
-            picker.commit(input('p2'), team.p2);
+            picker.commit(qs('[data-field="name"]', row), team.name);
+            qsa('.team-player__name', row).forEach((input) => picker.commit(input, team[input.dataset.field]));
         });
     }
 
@@ -238,14 +338,15 @@
         }
 
         const tournament = engine.createTournament({
+            modality: formModality(),
             name: byId('t-name').value.trim(),
             category: byId('t-category').value,
             gender: byId('t-gender').value,
             format,
             rules: {
-                maxSets: toInt(byId('t-max-sets').value, 3),
-                ptsNormal: toInt(byId('t-pts-normal').value, 21),
-                ptsTiebreak: toInt(byId('t-pts-tiebreak').value, 15)
+                maxSets: toInt(byId('t-max-sets').value, VP.modality.defaultRules(formModality()).maxSets),
+                ptsNormal: toInt(byId('t-pts-normal').value, VP.modality.defaultRules(formModality()).ptsNormal),
+                ptsTiebreak: toInt(byId('t-pts-tiebreak').value, VP.modality.defaultRules(formModality()).ptsTiebreak)
             },
             teams,
             kotc: {
@@ -345,9 +446,9 @@
     }
 
     /** HTML de un hueco (dupla) dentro de la tarjeta de partido. */
-    function teamSlotHtml(match, slot, { canEdit, isWinner }) {
+    function teamSlotHtml(match, slot, { canEdit, isWinner, tourModality }) {
         const name = match[slot];
-        const { p1, p2 } = engine.getSlotTeam(match, slot);
+        const players = VP.modality.teamPlayers(engine.getSlotTeam(match, slot), tourModality);
         const placeholderText = { [SLOT.TBD]: t('tournaments.tbd'), [SLOT.BYE]: t('tournaments.bye') };
         const isPlaceholder = name in placeholderText;
 
@@ -360,7 +461,7 @@
                     <span class="match-card__team-name ${isPlaceholder ? 'match-card__team-name--placeholder' : ''}">
                         ${escapeHtml(isPlaceholder ? placeholderText[name] : name)}
                     </span>
-                    ${p1 || p2 ? `<span class="match-card__players">👤 ${escapeHtml(p1 || '?')} / ${escapeHtml(p2 || '?')}</span>` : ''}
+                    ${players.some(Boolean) ? `<span class="match-card__players">👤 ${escapeHtml(players.map((p) => p || '?').join(' / '))}</span>` : ''}
                 </div>
                 ${canEdit
                     ? `<button type="button" class="btn btn-link btn-sm p-0 fw-bold text-uppercase small" data-action="edit-team"
@@ -437,9 +538,9 @@
                             ${rounds ? `<span class="match-card__round">${escapeHtml(roundOf(match))}</span>` : ''}
                         </header>
                         <div class="vstack gap-1">
-                            ${teamSlotHtml(match, 'teamA', { canEdit, isWinner: winnerSlot === 'teamA' })}
+                            ${teamSlotHtml(match, 'teamA', { canEdit, isWinner: winnerSlot === 'teamA', tourModality: tour })}
                             <div class="match-card__vs" aria-hidden="true">VS</div>
-                            ${teamSlotHtml(match, 'teamB', { canEdit, isWinner: winnerSlot === 'teamB' })}
+                            ${teamSlotHtml(match, 'teamB', { canEdit, isWinner: winnerSlot === 'teamB', tourModality: tour })}
                         </div>
                         <footer class="match-card__actions d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 border-top">
                             ${matchActionsHtml(match, isLive)}
@@ -628,11 +729,11 @@
         context.matchId = matchId;
         context.slot = slot;
 
-        const team = engine.getSlotTeam(match, slot);
+        const team = engine.getSlotTeam(match, slot, VP.modality.teamSize(tour));
         byId('edit-team-name').value = engine.isRealTeam(team.name) ? team.name : '';
-        byId('edit-team-p1').value = team.p1;
-        byId('edit-team-p2').value = team.p2;
-        picker.refresh(byId('edit-team-name'), byId('edit-team-p1'), byId('edit-team-p2'));
+        picker.refresh(byId('edit-team-name'));
+        buildTeamPlayers(el.editTeamPlayers, VP.modality.idOf(tour), { values: team });
+        labelTeamPlayers(el.editTeamPlayers, (number) => t('config.playerLabel', { number }));
         openModal(el.modalEditTeam);
         byId('edit-team-name').focus();
     }
@@ -640,15 +741,14 @@
     /** Guarda la dupla del hueco. `clear = true` la deja en "TBD". */
     function saveEditedTeam(clear) {
         const name = clear ? SLOT.TBD : byId('edit-team-name').value.trim() || SLOT.TBD;
-        const team = clear
-            ? { name, p1: '', p2: '' }
-            : { name, p1: byId('edit-team-p1').value.trim(), p2: byId('edit-team-p2').value.trim() };
-
+        // Jugadores y dorsales (p1…, n1…); vaciar los quita todos
+        const team = { name };
         if (!clear) {
+            // Los dorsales ocultos (playa) no se guardan
+            qsa('[data-field]', el.editTeamPlayers).forEach((input) => { if (!input.hidden) team[input.dataset.field] = input.value.trim(); });
             // «TBD» no es una dupla real: su foto no se guarda
             picker.commit(byId('edit-team-name'), engine.isRealTeam(name) ? name : '');
-            picker.commit(byId('edit-team-p1'), team.p1);
-            picker.commit(byId('edit-team-p2'), team.p2);
+            qsa('.team-player__name', el.editTeamPlayers).forEach((input) => picker.commit(input, team[input.dataset.field]));
         }
 
         storage.updateTournament(context.tournamentId, (tour) => engine.setMatchTeam(tour, context.matchId, context.slot, team));
@@ -701,6 +801,7 @@
     function init() {
         el = {
             list: byId('tournaments-list'),
+            otherModalities: byId('tournaments-other-modalities'),
             modalCreate: byId('modal-tournament'),
             formTournament: byId('form-tournament'),
             teamRows: byId('t-dynamic-teams'),
@@ -709,13 +810,12 @@
             matches: byId('tournament-matches'),
             modalManual: byId('modal-manual-score'),
             manualSets: byId('manual-sets'),
-            modalEditTeam: byId('modal-edit-team')
+            modalEditTeam: byId('modal-edit-team'),
+            editTeamPlayers: byId('edit-team-players')
         };
 
         prizePanel.init();
         picker.attach(byId('edit-team-name'), PHOTO_KIND.TEAM);
-        picker.attach(byId('edit-team-p1'), PHOTO_KIND.PLAYER);
-        picker.attach(byId('edit-team-p2'), PHOTO_KIND.PLAYER);
 
         // Crear torneo
         byId('btn-create-tournament').addEventListener('click', openCreateModal);
@@ -768,6 +868,8 @@
         i18n.onChange(() => {
             renderList();
             renumberTeamRows();
+            if (el.modalCreate.open) renderModalityNote();
+            if (el.modalEditTeam.open) labelTeamPlayers(el.editTeamPlayers, (number) => t('config.playerLabel', { number }));
             if (el.modalDetail.open) renderDetail();
             if (el.modalManual.open && context.matchId) {
                 // Conserva los puntos ya escritos
@@ -777,6 +879,7 @@
             }
         });
 
+        VP.activeModality.onChange(renderList);
         VP.router.register('vista-torneos', { onEnter: renderList });
     }
 

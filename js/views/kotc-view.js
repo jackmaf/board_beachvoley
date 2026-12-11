@@ -55,7 +55,12 @@
      */
     const describeEntry = (entry) => (entry.code ? t(`kotc.log.${entry.code}`, entry.params) : entry.label);
 
-    const playersOf = (team) => (team && (team.p1 || team.p2) ? `${team.p1 || '?'} / ${team.p2 || '?'}` : '');
+    const playersOf = (team) => {
+        // p1…pN según la modalidad del torneo (el equipo guarda los que tenga)
+        const keys = Object.keys(team || {}).filter((key) => /^p[1-9]\d*$/.test(key)).sort((a, b) => a.slice(1) - b.slice(1));
+        const names = keys.map((key) => team[key]);
+        return names.some(Boolean) ? names.map((name) => name || '?').join(' / ') : '';
+    };
 
     // ---------------------------------------------------------------------
     // Pintado

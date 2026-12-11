@@ -3,11 +3,13 @@
  * @description Geometría y datos de la Pizarra táctica (vista «Pizarra»).
  *
  * La pizarra es una cancha vacía donde el entrenador dibuja jugadas a mano
- * alzada, flechas de desplazamiento y mueve fichas (A1, A2, B1, B2 y balón).
+ * alzada, flechas de desplazamiento y mueve fichas (A1, A2, B1, B2 y balón; hasta
+ * A6/B6 según la modalidad).
  *
- * Coordenadas en «unidades de pizarra»: 10 unidades = 1 metro. La superficie
+ * Coordenadas en «unidades de pizarra»: 10 unidades = 1 metro. En playa la superficie
  * mide 12 × 20 m (la cancha de 8 × 16 m más 2 m de zona libre a cada lado), así
  * que el SVG usa viewBox 0 0 120 200 y la cancha va de (20, 20) a (100, 180).
+ * En piso (9 × 18 m) es 13 × 22 m → viewBox 0 0 130 220, con la línea de ataque a 3 m.
  * El equipo A juega arriba (como en el resto de la app).
  *
  * Sin DOM: lo que aquí se calcula (simplificar trazos, borrar con el dedo,
@@ -17,14 +19,34 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
+    const modality = VP.modality;
 
-    /** Medidas de la superficie y de la cancha, en unidades (10 = 1 m). */
-    const BOARD = Object.freeze({
-        width: 120,
-        height: 200,
-        court: Object.freeze({ x: 20, y: 20, width: 80, height: 160 }),
-        netY: 100
-    });
+    /** Unidades por metro y metros de zona libre alrededor de la cancha. */
+    const UNITS_PER_METER = 10;
+    const MARGIN_METERS = 2;
+
+    /**
+     * Medidas de la superficie y de la cancha de una modalidad, en unidades (10 = 1 m).
+     *  - attackOffset: distancia de la línea de ataque a la red (0 = no hay, como en playa).
+     * @param {string|Object} [source] Id de modalidad o dato que la lleve (sin ella, playa).
+     * @returns {{width:number, height:number, court:{x:number,y:number,width:number,height:number}, netY:number, attackOffset:number}}
+     */
+    function getGeometry(source) {
+        const mode = modality.get(source);
+        const margin = MARGIN_METERS * UNITS_PER_METER;
+        const courtWidth = mode.court.width * UNITS_PER_METER;
+        const courtHeight = mode.court.length * UNITS_PER_METER;
+        return Object.freeze({
+            width: courtWidth + 2 * margin,
+            height: courtHeight + 2 * margin,
+            court: Object.freeze({ x: margin, y: margin, width: courtWidth, height: courtHeight }),
+            netY: margin + courtHeight / 2,
+            attackOffset: mode.attackLine * UNITS_PER_METER
+        });
+    }
+
+    /** Medidas de la pizarra de playa (la de siempre): viewBox 0 0 120 200. */
+    const BOARD = getGeometry();
 
     /** Herramientas de dibujo. `erase` no crea trazos: borra el que toca. */
     const TOOLS = Object.freeze(['pen', 'arrow', 'erase']);
@@ -73,22 +95,58 @@
      */
 
     /**
-     * Fichas en su posición de partida: recepción típica de 2 vs 2 (B saca desde
-     * detrás de su línea de fondo, abajo) y el balón en la mano del sacador.
+     * Posiciones de partida por jugadores por equipo, en fracciones de SU campo:
+     * fx de izquierda a derecha (0-1) y fy desde la red (0) hasta la línea de fondo (1).
+     * A recibe arriba; B saca: su jugador 1 está detrás de la línea de fondo (fy > 1)
+     * y el balón en su mano. Las de 2 × 2 son las de siempre (recepción típica).
+     */
+    const LAYOUTS = Object.freeze({
+        2: { A: [[0.725, 0.475], [0.275, 0.475]], B: [[0.3125, 1.1], [0.6875, 0.625]], ball: [0.45, 1.05] },
+        3: { A: [[0.2, 0.5], [0.5, 0.75], [0.8, 0.5]], B: [[0.3, 1.1], [0.25, 0.55], [0.75, 0.55]], ball: [0.42, 1.05] },
+        4: { A: [[0.2, 0.35], [0.8, 0.35], [0.25, 0.75], [0.75, 0.75]], B: [[0.3, 1.1], [0.2, 0.4], [0.8, 0.4], [0.6, 0.75]], ball: [0.42, 1.05] },
+        5: {
+            A: [[0.15, 0.3], [0.5, 0.3], [0.85, 0.3], [0.3, 0.75], [0.7, 0.75]],
+            B: [[0.3, 1.1], [0.15, 0.35], [0.5, 0.35], [0.85, 0.35], [0.65, 0.75]],
+            ball: [0.42, 1.05]
+        },
+        6: {
+            A: [[0.85, 0.75], [0.85, 0.2], [0.5, 0.2], [0.15, 0.2], [0.15, 0.75], [0.5, 0.75]],
+            B: [[0.85, 1.1], [0.85, 0.2], [0.5, 0.2], [0.15, 0.2], [0.15, 0.7], [0.5, 0.7]],
+            ball: [0.68, 1.08]
+        }
+    });
+
+    /**
+     * Fichas en su posición de partida para la modalidad: A recibe arriba y B saca
+     * desde detrás de su línea de fondo (abajo), con el balón en la mano del sacador.
+     * En 6 × 6 cada ficha ocupa su zona de rotación (1 = zaguero derecho…).
+     * @param {string|Object} [source] Modalidad (sin ella, playa 2×2).
      * @returns {Token[]}
      */
-    function defaultTokens() {
-        return [
-            { id: 'A1', team: 'A', x: 42, y: 62 },
-            { id: 'A2', team: 'A', x: 78, y: 62 },
-            { id: 'B1', team: 'B', x: 45, y: 188 },
-            { id: 'B2', team: 'B', x: 75, y: 150 },
-            { id: 'ball', team: null, x: 56, y: 184 }
-        ];
+    function defaultTokens(source) {
+        const geo = getGeometry(source);
+        const size = modality.teamSize(source);
+        const layout = LAYOUTS[size] || LAYOUTS[2];
+        const half = geo.court.height / 2;
+        const { x: left, width } = geo.court;
+        // A mira hacia abajo: su izquierda es la x alta; B mira hacia arriba
+        const place = (team, [fx, fy]) =>
+            team === 'A'
+                ? { x: round1(left + width * (1 - fx)), y: round1(geo.netY - fy * half) }
+                : { x: round1(left + width * fx), y: round1(geo.netY + fy * half) };
+        const tokens = [];
+        ['A', 'B'].forEach((team) => {
+            layout[team].forEach((spot, i) => tokens.push({ id: `${team}${i + 1}`, team, ...place(team, spot) }));
+        });
+        tokens.push({ id: 'ball', team: null, ...place('B', layout.ball) });
+        return tokens;
     }
 
-    /** @returns {BoardState} Pizarra limpia con las fichas en su sitio. */
-    const createBoard = () => ({ strokes: [], tokens: defaultTokens() });
+    /**
+     * @param {string|Object} [source] Modalidad (sin ella, playa 2×2).
+     * @returns {BoardState} Pizarra limpia con las fichas en su sitio.
+     */
+    const createBoard = (source) => ({ strokes: [], tokens: defaultTokens(source) });
 
     const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -96,11 +154,12 @@
      * Lleva un punto dentro de la superficie (un dedo puede salirse del borde) y lo
      * redondea a 1 decimal (1 cm): basta para dibujar y el guardado ocupa poco.
      * @param {{x:number, y:number}} point
+     * @param {{width:number, height:number}} [geometry=BOARD] Medidas de la superficie.
      * @returns {BoardPoint}
      */
-    function clampPoint(point) {
-        const x = Math.min(BOARD.width, Math.max(0, Number(point.x) || 0));
-        const y = Math.min(BOARD.height, Math.max(0, Number(point.y) || 0));
+    function clampPoint(point, geometry = BOARD) {
+        const x = Math.min(geometry.width, Math.max(0, Number(point.x) || 0));
+        const y = Math.min(geometry.height, Math.max(0, Number(point.y) || 0));
         return [round1(x), round1(y)];
     }
 
@@ -191,10 +250,12 @@
      * Valida y repara una pizarra guardada (localStorage o copia de seguridad):
      * descarta trazos rotos, completa fichas que falten y limita el número de trazos.
      * @param {*} raw
+     * @param {string|Object} [source] Modalidad de la pizarra (sin ella, playa 2×2).
      * @returns {BoardState}
      */
-    function sanitizeBoard(raw) {
-        const board = createBoard();
+    function sanitizeBoard(raw, source) {
+        const geo = getGeometry(source);
+        const board = createBoard(source);
         if (!raw || typeof raw !== 'object') return board;
 
         if (Array.isArray(raw.strokes)) {
@@ -203,7 +264,7 @@
                 .map((s) => ({
                     tool: s.tool,
                     color: COLORS.includes(s.color) ? s.color : 'ink',
-                    points: s.points.map((p) => clampPoint({ x: p[0], y: p[1] }))
+                    points: s.points.map((p) => clampPoint({ x: p[0], y: p[1] }, geo))
                 }))
                 .slice(-MAX_STROKES);
         }
@@ -211,7 +272,7 @@
             board.tokens = board.tokens.map((token) => {
                 const saved = raw.tokens.find((t) => t && t.id === token.id);
                 if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.y)) return token;
-                const [x, y] = clampPoint(saved);
+                const [x, y] = clampPoint(saved, geo);
                 return { ...token, x, y };
             });
         }
@@ -220,6 +281,7 @@
 
     VP.board = Object.freeze({
         BOARD,
+        getGeometry,
         TOOLS,
         COLORS,
         SIZES,

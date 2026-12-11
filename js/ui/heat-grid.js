@@ -13,7 +13,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { svgEl, drawCourt } = VP.courtSvg;
+    const { svgEl, drawCourtFor } = VP.courtSvg;
     const { BOARD } = VP.board;
 
     /** Unidades SVG por metro (core/board.js). */
@@ -23,15 +23,25 @@
      * @param {Object} options
      * @param {(cell:Object, col:number, row:number) => string} options.describe Texto de una celda.
      * @param {(text:string) => void} [options.onSelect] Al tocar una celda.
-     * @returns {{ svg: SVGSVGElement, render: (grid:Object) => void }}
+     * @returns {{ svg: SVGSVGElement, render: (grid:Object, geometry?:Object) => void }}
      */
     function create({ describe, onSelect }) {
         const svg = svgEl('svg', { viewBox: `0 0 ${BOARD.width} ${BOARD.height}`, role: 'img' }, 'heat-grid');
         const cellsLayer = svgEl('g', {}, 'heat-grid__cells');
-        drawCourt(svg, cellsLayer);
         const selection = svgEl('rect', { width: UNITS_PER_METER, height: UNITS_PER_METER }, 'heat-grid__selected');
         selection.toggleAttribute('hidden', true);
-        svg.append(selection);
+        let geometry = null;
+
+        /** (Re)dibuja la cancha si cambian las medidas (playa 8 × 16 m o piso 9 × 18 m). */
+        function setGeometry(next) {
+            const same = geometry && geometry.width === next.width && geometry.height === next.height && geometry.attackOffset === next.attackOffset;
+            if (same) return;
+            geometry = next;
+            svg.replaceChildren();
+            drawCourtFor(svg, geometry, cellsLayer);
+            svg.append(selection);
+        }
+        setGeometry(BOARD);
 
         let current = null;
 
@@ -50,7 +60,12 @@
             if (rect) select(Number(rect.dataset.cell));
         });
 
-        function render(grid) {
+        /**
+         * @param {Object} grid Resultado de `statsEngine.computeHeatGrid`.
+         * @param {Object} [nextGeometry] `VP.board.getGeometry(modalidad)` (por defecto, playa).
+         */
+        function render(grid, nextGeometry = BOARD) {
+            setGeometry(nextGeometry);
             current = grid;
             selection.toggleAttribute('hidden', true);
             const size = UNITS_PER_METER;

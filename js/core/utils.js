@@ -55,14 +55,15 @@
 
     /**
      * Convierte coordenadas en % de la cancha a metros reales.
-     * La cancha mide 8 m de ancho (eje X) y 16 m de largo (eje Y).
+     * La cancha de playa mide 8 m de ancho (eje X) y 16 m de largo (eje Y); la de piso, 9 × 18.
      * @param {{x:number, y:number}} coords Porcentajes (pueden salir de 0-100 si el balón cayó fuera).
+     * @param {{width:number, length:number}} [court] Medidas de la cancha (`VP.modality.courtMeters`).
      * @returns {{x:number, y:number}} Metros.
      */
-    function percentToMeters(coords) {
+    function percentToMeters(coords, court = COURT_METERS) {
         return {
-            x: (coords.x / 100) * COURT_METERS.width,
-            y: (coords.y / 100) * COURT_METERS.length
+            x: (coords.x / 100) * court.width,
+            y: (coords.y / 100) * court.length
         };
     }
 

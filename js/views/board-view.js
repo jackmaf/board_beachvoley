@@ -27,14 +27,13 @@
     const { byId, qs, qsa } = VP.dom;
     const { t } = VP.i18n;
     const boardCore = VP.board;
-    const { BOARD } = boardCore;
 
-    const { svgEl, drawCourt } = VP.courtSvg;
+    const { svgEl, drawCourtFor } = VP.courtSvg;
 
     /** Instantáneas para deshacer (trazos y fichas). */
     const MAX_UNDO = 100;
 
-    /** Factor de escala del PNG descargado respecto al viewBox (120×200 → 960×1600). */
+    /** Factor de escala del PNG descargado respecto al viewBox (120×200 → 960×1600 en playa 2×2). */
     const PNG_SCALE = 8;
 
     /** Propiedades de estilo que se copian al SVG exportado (las clases CSS no viajan). */
@@ -42,8 +41,15 @@
         'stroke-linejoin', 'stroke-dasharray', 'opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor',
         'dominant-baseline'];
 
+    /**
+     * Cada modalidad tiene su pizarra (su cancha y sus fichas): la de la modalidad
+     * activa. Se cambia con el selector de la cabecera.
+     */
+    let modalityId = VP.modality.IDS[0];
+    let geometry = boardCore.getGeometry(modalityId);
+
     /** @type {import('../core/board.js').BoardState} */
-    let state = boardCore.createBoard();
+    let state = boardCore.createBoard(modalityId);
     const undoStack = [];
 
     /** Tamaño de botones y fichas: 'm' | 'l' | 'xl' (VP.board.SIZES). */
@@ -63,7 +69,7 @@
         const matrix = el.svg.getScreenCTM();
         if (!matrix) return [0, 0];
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
-        return boardCore.clampPoint(point);
+        return boardCore.clampPoint(point, geometry);
     }
 
     const currentTool = () => qs('input[name="boardTool"]:checked', el.view)?.value || 'pen';
@@ -90,13 +96,19 @@
         });
     }
 
-    /** Cancha (arena, campo, líneas y red, de ui/court-svg.js) y capas de dibujo. Sólo una vez. */
+    /**
+     * Cancha (arena, campo, líneas y red, de ui/court-svg.js) y capas de dibujo, con las
+     * medidas de la modalidad. Se rehace al cambiar de modalidad.
+     */
     function buildSurface() {
         const svg = el.svg;
+        svg.replaceChildren();
         const defs = svgEl('defs');
         buildMarkers(defs);
         svg.append(defs);
-        drawCourt(svg);
+        drawCourtFor(svg, geometry);
+        // Proporción del viewBox para el CSS (aspect-ratio y tamaño en pantalla completa)
+        svg.style.setProperty('--board-ratio', String(geometry.width / geometry.height));
         el.strokes = svgEl('g', {}, 'board__strokes');
         el.live = svgEl('path', {}, 'board__stroke');
         el.live.toggleAttribute('hidden', true);
@@ -161,6 +173,15 @@
         );
     }
 
+    /** Carga la pizarra guardada de una modalidad (su deshacer no se mezcla con el de otra). */
+    function loadModality(id) {
+        modalityId = id;
+        geometry = boardCore.getGeometry(id);
+        state = boardCore.sanitizeBoard(VP.storage.getBoard(id), id);
+        undoStack.length = 0;
+        buildSurface();
+    }
+
     function render() {
         renderStrokes();
         renderTokens();
@@ -180,7 +201,7 @@
     }
 
     function save() {
-        if (!VP.storage.saveBoard(state)) VP.feedback.toast(t('board.notSaved'), { type: 'error' });
+        if (!VP.storage.saveBoard(state, modalityId)) VP.feedback.toast(t('board.notSaved'), { type: 'error' });
     }
 
     /** Aplica un cambio guardando antes la instantánea para poder deshacerlo. */
@@ -196,7 +217,7 @@
     function undo() {
         const previous = undoStack.pop();
         if (!previous) return;
-        state = boardCore.sanitizeBoard(JSON.parse(previous));
+        state = boardCore.sanitizeBoard(JSON.parse(previous), modalityId);
         save();
         render();
     }
@@ -213,7 +234,7 @@
     }
 
     function resetTokens() {
-        commit(() => { state.tokens = boardCore.defaultTokens(); });
+        commit(() => { state.tokens = boardCore.defaultTokens(modalityId); });
     }
 
     // ---------------------------------------------------------------------
@@ -257,7 +278,7 @@
         const point = toBoardPoint(event);
         if (gesture.type === 'token') {
             const token = state.tokens.find((item) => item.id === gesture.tokenId);
-            [token.x, token.y] = boardCore.clampPoint({ x: point[0] + gesture.dx, y: point[1] + gesture.dy });
+            [token.x, token.y] = boardCore.clampPoint({ x: point[0] + gesture.dx, y: point[1] + gesture.dy }, geometry);
             qs(`[data-token="${token.id}"]`, el.tokens).setAttribute('transform', boardCore.tokenTransform(token, size));
         } else if (gesture.type === 'erase') {
             if (eraseAt(point)) gesture.erased = true;
@@ -295,7 +316,7 @@
 
     function handlePointerCancel(event) {
         if (!gesture || event.pointerId !== gesture.id) return;
-        if (gesture.before) state = boardCore.sanitizeBoard(JSON.parse(gesture.before));
+        if (gesture.before) state = boardCore.sanitizeBoard(JSON.parse(gesture.before), modalityId);
         gesture = null;
         el.live.toggleAttribute('hidden', true);
         render();
@@ -319,16 +340,16 @@
             targets[i].setAttribute('style', style);
             targets[i].removeAttribute('class');
         });
-        clone.setAttribute('width', BOARD.width * PNG_SCALE);
-        clone.setAttribute('height', BOARD.height * PNG_SCALE);
+        clone.setAttribute('width', geometry.width * PNG_SCALE);
+        clone.setAttribute('height', geometry.height * PNG_SCALE);
         qsa('title', clone).forEach((node) => node.remove());
 
         const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml' }));
         const image = new Image();
         image.onload = () => {
             const canvas = document.createElement('canvas');
-            canvas.width = BOARD.width * PNG_SCALE;
-            canvas.height = BOARD.height * PNG_SCALE;
+            canvas.width = geometry.width * PNG_SCALE;
+            canvas.height = geometry.height * PNG_SCALE;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-surface').trim() || '#FFFFFF';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -447,8 +468,7 @@
             expandIcon: byId('board-expand-icon'),
             expandLabel: byId('board-expand-label')
         };
-        state = boardCore.sanitizeBoard(VP.storage.getBoard());
-        buildSurface();
+        loadModality(VP.activeModality.getId());
 
         el.svg.addEventListener('pointerdown', handlePointerDown);
         el.svg.addEventListener('pointermove', handlePointerMove);
@@ -495,6 +515,11 @@
         VP.i18n.onChange(() => {
             render();
             renderExpandButton();
+        });
+        VP.activeModality.onChange((id) => {
+            gesture = null;
+            loadModality(id);
+            render();
         });
         applySize(VP.storage.getBoardSize());
         render();

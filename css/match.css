@@ -292,6 +292,18 @@
         height: 32px;
     }
 
+    /* 3-6 jugadores por equipo: tres por fila, foto arriba y nombre abajo */
+    .action-menu .player-btn--compact {
+        flex-direction: column;
+        gap: 2px;
+        padding: var(--space-2) var(--space-1);
+    }
+
+    .action-menu .player-btn__avatar--sm {
+        width: 24px;
+        height: 24px;
+    }
+
     .reception__grade {
         width: 32px;
         height: 32px;
@@ -391,6 +403,53 @@
     color: #FFFFFF;
 }
 
+/* 3-6 jugadores: primero se toca al receptor (chips) y debajo sale su 3·2·1·0 */
+/* Rejilla: caben 2-3 por línea aunque el menú sea estrecho (el nombre se recorta) */
+.reception__receivers {
+    display: grid;
+    flex: 1 1 100%; /* En la lista de Swipe (flex) ocupa toda la línea */
+    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+    gap: var(--space-1);
+    padding-left: var(--space-2);
+    border-left: 3px solid transparent;
+}
+
+.reception__receivers--a {
+    border-left-color: var(--color-team-a);
+}
+
+.reception__receivers--b {
+    border-left-color: var(--color-team-b);
+}
+
+.reception__receiver {
+    --bs-btn-padding-y: 0.2rem;
+    --bs-btn-padding-x: 0.5rem;
+    --bs-btn-font-size: 0.78rem;
+    --bs-btn-border-color: var(--color-border);
+    --bs-btn-bg: var(--color-surface);
+    --bs-btn-color: var(--color-text);
+    max-width: 100%;
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reception__receiver--active {
+    --bs-btn-bg: var(--color-strong);
+    --bs-btn-color: var(--color-on-strong);
+    --bs-btn-border-color: var(--color-strong);
+    --bs-btn-hover-bg: var(--color-strong);
+    --bs-btn-hover-color: var(--color-on-strong);
+}
+
+.reception__pick {
+    color: var(--color-text-subtle);
+    font-size: 0.75rem;
+    text-align: center;
+}
+
 .reception__legend {
     color: var(--color-text-subtle);
     font-size: 0.7rem;
@@ -434,6 +493,30 @@
     border: 2px solid #FFFFFF;
     border-radius: 50%;
     background: #F0F0F0;
+}
+
+/* Botón compacto (3-6 jugadores por equipo, tres por fila): foto pequeña y nombre corto */
+.player-btn--compact {
+    gap: 2px;
+    padding: var(--space-2) var(--space-1);
+    font-size: 0.78rem;
+}
+
+.player-btn__avatar--sm {
+    width: 26px;
+    height: 26px;
+}
+
+/* Dorsal (voleibol de piso): número en una pastilla clara */
+.player-btn__jersey {
+    min-width: 1.6rem;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-pill);
+    background: #FFFFFF;
+    color: var(--color-strong);
+    font-size: 0.75rem;
+    font-weight: 900;
+    line-height: 1.3;
 }
 
 /* -------------------------------------------------------------------------

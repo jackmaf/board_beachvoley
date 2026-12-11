@@ -166,7 +166,7 @@
             const points = statsEngine.withServingTeam(match.points || [], config.firstServer);
             const score = statsEngine.computeScore(points);
             const sets = rules.countSetsWon(match.sets || [], config);
-            const pro = statsEngine.computeProIndicators(points);
+            const pro = statsEngine.computeProIndicators(points, config);
 
             [['A', config.teamA, 'B'], ['B', config.teamB, 'A']].forEach(([side, name, other]) => {
                 const row = teamRow(name);

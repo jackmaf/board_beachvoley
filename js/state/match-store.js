@@ -20,7 +20,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { ACTION, MAX_TIMEOUTS_PER_SET } = VP.constants;
+    const { ACTION } = VP.constants;
     const rules = VP.rules;
     const storage = VP.storage;
     const tournamentEngine = VP.tournamentEngine;
@@ -124,6 +124,12 @@
     const getSetsWon = () => rules.countSetsWon(state.sets, getRules());
     const getMatchWinner = () => (hasMatch() ? rules.getMatchWinner(state.sets, getRules()) : null);
     const isMatchOver = () => getMatchWinner() !== null;
+
+    /** Modalidad del partido en curso (sin partido o sin dato: playa 2×2). */
+    const getModality = () => VP.modality.get(state.config || {});
+
+    /** Tiempos muertos por equipo y set que permite la modalidad del partido. */
+    const getMaxTimeouts = () => VP.modality.timeoutsPerSet(state.config || {});
 
     /** Nombre del equipo 'A' o 'B'. */
     const getTeamName = (team) => (state.config ? state.config[team === 'A' ? 'teamA' : 'teamB'] : team);
@@ -273,7 +279,7 @@
         const matchRules = getRules();
         const setWinner = rules.getSetWinner(set, setIndex, matchRules);
         const matchWinner = setWinner ? rules.getMatchWinner(state.sets, matchRules) : null;
-        const sideChange = rules.isSideChange(set, setIndex, matchRules);
+        const sideChange = rules.isSideChange(set, setIndex, matchRules, pointWinner);
 
         if (setWinner && !matchWinner && setIndex < matchRules.maxSets - 1) {
             // Empieza el siguiente set
@@ -297,7 +303,7 @@
      * Registra una acción táctica tocada en la cancha.
      * @param {Object} action
      * @param {'A'|'B'} action.team       Equipo del jugador que ejecuta.
-     * @param {string} action.playerId    'A1'…'B2'
+     * @param {string} action.playerId    'A1'…'Bn' (n = jugadores por equipo de la modalidad)
      * @param {'punto'|'error'} action.actionType
      * @param {string} action.actionDetail Gesto técnico.
      * @param {{x:number,y:number}} action.coords Posición en % de la cancha (donde cayó).
@@ -341,7 +347,7 @@
     }
 
     /**
-     * Pide un tiempo muerto (1 por equipo y set). Pausa el cronómetro.
+     * Pide un tiempo muerto (los que permita la modalidad por equipo y set). Pausa el cronómetro.
      * @param {'A'|'B'} team
      * @returns {{ok:true} | {ok:false, reason:'no-match'|'match-over'|'limit'}}
      */
@@ -351,7 +357,7 @@
 
         const set = getCurrentSet();
         const key = team === 'A' ? 'timeoutsA' : 'timeoutsB';
-        if (set[key] >= MAX_TIMEOUTS_PER_SET) return { ok: false, reason: 'limit' };
+        if (set[key] >= getMaxTimeouts()) return { ok: false, reason: 'limit' };
 
         if (state.isTimerRunning) {
             state.matchTimeSeconds = getElapsedSeconds();
@@ -446,6 +452,8 @@
         hasPoints,
         isTournamentMatch,
         getRules,
+        getModality,
+        getMaxTimeouts,
         getCurrentSet,
         getSetsWon,
         getMatchWinner,

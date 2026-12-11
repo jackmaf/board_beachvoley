@@ -16,18 +16,30 @@
     const { t } = i18n;
     const picker = VP.photoPicker;
 
-    /** IDs de los inputs del formulario y la clave de config que alimentan. */
-    const FIELD_MAP = {
-        'input-team-a': 'teamA',
-        'input-team-b': 'teamB',
-        'input-a1': 'pA1',
-        'input-a2': 'pA2',
-        'input-b1': 'pB1',
-        'input-b2': 'pB2'
-    };
+    /** IDs de los inputs de nombre de las duplas/equipos y la clave de config que alimentan. */
+    const TEAM_FIELDS = { 'input-team-a': 'teamA', 'input-team-b': 'teamB' };
+
+    /** Input del nombre de un jugador ('A3' → 'input-a3') y de su dorsal. */
+    const playerInputId = (playerId) => `input-${playerId.toLowerCase()}`;
+    const jerseyInputId = (playerId) => `input-${playerId.toLowerCase()}-jersey`;
+
+    /**
+     * Modalidad para la que están pintados los jugadores del formulario (A1…An, B1…Bn).
+     * Sigue a la modalidad activa, o a la del partido en curso / de torneo que se carga.
+     */
+    let formModality = null;
+
+    /** IDs de los inputs de nombre del formulario → clave de config (teamA, pA1…). */
+    function fieldMap() {
+        const map = { ...TEAM_FIELDS };
+        VP.modality.rosterIds(formModality).forEach((id) => {
+            map[playerInputId(id)] = `p${id}`;
+        });
+        return map;
+    }
 
     /** Inputs de nombre como lista (para enganchar/refrescar/guardar sus fotos). */
-    const nameInputs = () => Object.keys(FIELD_MAP).map(byId);
+    const nameInputs = () => Object.keys(fieldMap()).map(byId);
 
     /** Las claves `teamA`/`teamB` son duplas; el resto, jugadores. */
     const photoKindOf = (key) => (key.startsWith('team') ? VP.photos.KIND.TEAM : VP.photos.KIND.PLAYER);
@@ -37,12 +49,72 @@
      * (incluidos los valores por defecto como «Equipo A»).
      */
     function commitPhotos(config) {
-        Object.entries(FIELD_MAP).forEach(([inputId, key]) => picker.commit(byId(inputId), config[key]));
+        Object.entries(fieldMap()).forEach(([inputId, key]) => picker.commit(byId(inputId), config[key]));
     }
 
-    /** Valores por defecto si el usuario deja un nombre vacío (los de equipo, en el idioma activo). */
-    const nameFallback = (key) =>
-        ({ teamA: t('common.teamA'), teamB: t('common.teamB'), pA1: 'A1', pA2: 'A2', pB1: 'B1', pB2: 'B2' })[key];
+    /**
+     * Valor por defecto si el usuario deja un nombre vacío: «Equipo A» (en el idioma activo)
+     * o el id del jugador («A3»); con dorsal, «#7».
+     */
+    function nameFallback(key, config = {}) {
+        if (key === 'teamA') return t('common.teamA');
+        if (key === 'teamB') return t('common.teamB');
+        const id = key.slice(1);
+        return config[`n${id}`] ? `#${config[`n${id}`]}` : id;
+    }
+
+    /**
+     * Pinta los jugadores de cada equipo para una modalidad: N filas con foto, nombre,
+     * 🎲 y (en voleibol de piso) dorsal. Conserva lo escrito en los que siguen existiendo.
+     * En 2×2 los dos nombres son obligatorios, como siempre; con más jugadores, opcionales.
+     * @param {string} modalityId
+     */
+    function buildPlayerRows(modalityId) {
+        const id = VP.modality.idOf(modalityId);
+        if (id === formModality) return;
+        const mode = VP.modality.get(id);
+        const keep = {};
+        qsa('.config-player__name, .config-player__jersey').forEach((input) => {
+            keep[input.id] = input.value;
+        });
+
+        ['A', 'B'].forEach((team) => {
+            const host = byId(`config-players-${team.toLowerCase()}`);
+            host.replaceChildren();
+            VP.modality.teamPlayerIds(team, id).forEach((playerId, index) => {
+                const fragment = byId('tpl-config-player').content.cloneNode(true);
+                const label = qs('.config-player__label', fragment);
+                const name = qs('.config-player__name', fragment);
+                const jersey = qs('.config-player__jersey', fragment);
+                const number = index + 1;
+                name.id = playerInputId(playerId);
+                name.required = mode.teamSize === 2;
+                name.value = keep[name.id] || '';
+                // Ejemplos de siempre para la dupla; un texto genérico para el resto
+                name.placeholder = number <= 2 ? t(`config.player${playerId}Placeholder`) : t('config.playerPlaceholder');
+                label.htmlFor = name.id;
+                label.textContent = t('config.playerLabel', { number });
+                jersey.id = jerseyInputId(playerId);
+                jersey.hidden = !mode.jerseys;
+                jersey.value = keep[jersey.id] || '';
+                jersey.setAttribute('aria-label', t('config.jerseyOf', { number }));
+                jersey.title = t('config.jersey');
+                host.append(fragment);
+
+                picker.attach(name, VP.photos.KIND.PLAYER);
+                attachRandomName(name, `p${playerId}`);
+            });
+        });
+        formModality = id;
+    }
+
+    /** Pone las reglas por defecto de la modalidad del formulario (piso: 5 sets a 25). */
+    function applyDefaultRules() {
+        const rules = VP.modality.defaultRules(formModality);
+        byId('input-max-sets').value = rules.maxSets;
+        byId('input-pts-normal').value = rules.ptsNormal;
+        byId('input-pts-tiebreak').value = rules.ptsTiebreak;
+    }
 
     /**
      * Partido de torneo pendiente de empezar. Se rellena al pulsar "Pitar" en
@@ -75,13 +147,21 @@
 
     /** Lee el formulario y construye la config del partido. */
     function readForm() {
-        const config = {};
-        Object.entries(FIELD_MAP).forEach(([inputId, key]) => {
-            config[key] = byId(inputId).value.trim() || nameFallback(key);
+        const config = { modality: formModality };
+        const mode = VP.modality.get(formModality);
+        if (mode.jerseys) {
+            VP.modality.rosterIds(formModality).forEach((id) => {
+                const jersey = byId(jerseyInputId(id)).value.trim();
+                if (jersey) config[`n${id}`] = jersey;
+            });
+        }
+        Object.entries(fieldMap()).forEach(([inputId, key]) => {
+            config[key] = byId(inputId).value.trim() || nameFallback(key, config);
         });
-        config.maxSets = toInt(byId('input-max-sets').value, 3);
-        config.ptsNormal = toInt(byId('input-pts-normal').value, 21);
-        config.ptsTiebreak = toInt(byId('input-pts-tiebreak').value, 15);
+        const defaults = mode.rules;
+        config.maxSets = toInt(byId('input-max-sets').value, defaults.maxSets);
+        config.ptsNormal = toInt(byId('input-pts-normal').value, defaults.ptsNormal);
+        config.ptsTiebreak = toInt(byId('input-pts-tiebreak').value, defaults.ptsTiebreak);
         config.firstServer = byId('input-first-server').value === 'B' ? 'B' : 'A';
         return config;
     }
@@ -95,22 +175,44 @@
 
     /** Rellena el formulario con una config (al volver a la vista o precargar un torneo). */
     function fillForm(config) {
-        Object.entries(FIELD_MAP).forEach(([inputId, key]) => {
+        buildPlayerRows(VP.modality.idOf(config));
+        const defaults = VP.modality.defaultRules(formModality);
+        Object.entries(fieldMap()).forEach(([inputId, key]) => {
             byId(inputId).value = config[key] || '';
         });
-        byId('input-max-sets').value = config.maxSets || 3;
-        byId('input-pts-normal').value = config.ptsNormal || 21;
-        byId('input-pts-tiebreak').value = config.ptsTiebreak || 15;
+        VP.modality.rosterIds(formModality).forEach((id) => {
+            byId(jerseyInputId(id)).value = config[`n${id}`] || '';
+        });
+        byId('input-max-sets').value = config.maxSets || defaults.maxSets;
+        byId('input-pts-normal').value = config.ptsNormal || defaults.ptsNormal;
+        byId('input-pts-tiebreak').value = config.ptsTiebreak || defaults.ptsTiebreak;
         byId('input-first-server').value = config.firstServer === 'B' ? 'B' : 'A';
         syncFirstServerLabels();
         picker.refresh(...nameInputs());
     }
 
-    /** Deja el formulario vacío, con sus valores por defecto. */
+    /** Deja el formulario vacío, con los jugadores y las reglas de la modalidad activa. */
     function resetForm() {
         byId('config-form').reset();
+        buildPlayerRows(VP.activeModality.getId());
+        qsa('.config-player__name, .config-player__jersey').forEach((input) => {
+            input.value = '';
+        });
+        applyDefaultRules();
         syncFirstServerLabels();
         picker.refresh(...nameInputs());
+    }
+
+    /**
+     * Cambió la modalidad activa (selector de la cabecera). Con un partido en curso no
+     * puede pasar (la cabecera lo impide); un partido de torneo por empezar era de la
+     * modalidad anterior, así que se olvida.
+     */
+    function handleModalityChange() {
+        if (store.hasMatch()) return;
+        pendingTournamentLink = null;
+        resetForm();
+        render();
     }
 
     /**
@@ -202,17 +304,25 @@
      */
     function prepareTournamentMatch(tournament, match) {
         const { getSlotTeam } = VP.tournamentEngine;
-        const a = getSlotTeam(match, 'teamA');
-        const b = getSlotTeam(match, 'teamB');
-        const locked = { teamA: a.name, teamB: b.name, ...VP.rules.normalizeRules(tournament.config_sets) };
-        // Si no hay jugadores cargados se usan nombres genéricos "Dupla 1", "Dupla 2"
-        fillForm({
-            ...locked,
-            pA1: a.p1 || `${a.name} 1`,
-            pA2: a.p2 || `${a.name} 2`,
-            pB1: b.p1 || `${b.name} 1`,
-            pB2: b.p2 || `${b.name} 2`
+        const modalityId = VP.modality.idOf(tournament);
+        const size = VP.modality.teamSize(modalityId);
+        const slots = { A: getSlotTeam(match, 'teamA', size), B: getSlotTeam(match, 'teamB', size) };
+        const locked = {
+            teamA: slots.A.name,
+            teamB: slots.B.name,
+            ...VP.rules.normalizeRules({ ...tournament.config_sets, modality: modalityId }),
+            modality: modalityId
+        };
+        // Si no hay jugadores cargados se usan nombres genéricos "Dupla 1", "Dupla 2"…
+        const players = {};
+        ['A', 'B'].forEach((team) => {
+            VP.modality.numbers(modalityId).forEach((n) => {
+                const slot = slots[team];
+                players[`p${team}${n}`] = slot[`p${n}`] || `${slot.name} ${n}`;
+                if (slot[`n${n}`]) players[`n${team}${n}`] = slot[`n${n}`];
+            });
         });
+        fillForm({ ...locked, ...players });
         pendingTournamentLink = {
             tournamentId: tournament.id,
             tournamentMatchId: match.id,
@@ -264,6 +374,11 @@
 
         try {
             const backup = await VP.exporters.readJsonFile(file);
+            // Un partido guardado al cambiar de modalidad se retoma, no reemplaza los datos
+            if (VP.storage.isMatchFile(backup)) {
+                importMatch(backup);
+                return;
+            }
             const accepted = await confirm({
                 title: t('backup.importTitle'),
                 message: t('backup.importMessage'),
@@ -283,6 +398,22 @@
         } catch (error) {
             toast(error.message, { type: 'error' });
         }
+    }
+
+    /**
+     * Retoma un partido guardado en un archivo (`exporters.exportCurrentMatch`): pasa a
+     * ser el partido en curso y la modalidad activa la suya.
+     */
+    function importMatch(file) {
+        const result = VP.storage.importMatchFile(file);
+        if (!result.ok) {
+            toast(i18n.errorMessage(result), { type: 'error' });
+            return;
+        }
+        VP.activeModality.set(VP.modality.idOf(result.match.config));
+        store.load();
+        toast(t('modality.matchLoaded', { teamA: store.getTeamName('A'), teamB: store.getTeamName('B') }), { type: 'success' });
+        VP.router.go(store.isTournamentMatch() ? 'vista-marcador-vivo' : 'vista-registro');
     }
 
     async function handleReset() {
@@ -327,8 +458,8 @@
     }
 
     /**
-     * Rellena los selectores de partido (en curso + historial, del más reciente
-     * al más antiguo) y de equipo, conservando la elección si sigue disponible.
+     * Rellena los selectores de partido (en curso + historial de la modalidad activa,
+     * del más reciente al más antiguo) y de equipo, conservando la elección si sigue disponible.
      */
     function renderAiOptions() {
         const matchSelect = byId('select-ai-match');
@@ -337,7 +468,8 @@
         if (store.hasPoints()) options.push({ value: 'current', label: t('ai.inProgress', { match: describeAiMatch(store.getState()) }) });
         const history = VP.storage.getHistory();
         for (let i = history.length - 1; i >= 0; i--) {
-            if (history[i]?.config && history[i].points?.length) options.push({ value: String(i), label: describeAiMatch(history[i]) });
+            // Sólo los de la modalidad activa, como el historial de Stats
+            if (history[i]?.config && history[i].points?.length && VP.activeModality.includes(history[i].config)) options.push({ value: String(i), label: describeAiMatch(history[i]) });
         }
 
         matchSelect.innerHTML = options.length
@@ -384,6 +516,7 @@
         // Completo: informe de ~5 min de lectura · Rápido: 6 líneas para decidir en un tiempo muerto
         const quick = qs('input[name="aiDepth"]:checked')?.value === 'quick';
         const prompt = t(quick ? 'ai.promptQuick' : 'ai.prompt', {
+            modality: i18n.modalityLongLabel(match.config),
             myTeam: digest.equipos[myId].nombre,
             myId,
             rival: digest.equipos[rivalId].nombre,
@@ -401,21 +534,25 @@
     // Nombres al azar (🎲)
     // ---------------------------------------------------------------------
 
-    /** Compañero de cada jugador: el nombre aleatorio sale del mismo género que el suyo. */
-    const PARTNER_OF = { pA1: 'pA2', pA2: 'pA1', pB1: 'pB2', pB2: 'pB1' };
-
     /**
      * Rellena un input con un nombre aleatorio distinto de los demás del formulario.
-     * Se lanza 'input' para que se actualicen la vista previa de la foto y el saque.
+     * El de un jugador sale del mismo género que sus compañeros de equipo (el primero
+     * que se reconozca). Se lanza 'input' para que se actualicen la foto y el saque.
      * @param {HTMLInputElement} input
-     * @param {string} key Clave de FIELD_MAP (teamA, pA1…)
+     * @param {string} key Clave de config (teamA, pA1…)
      */
     function fillRandomName(input, key) {
         const exclude = nameInputs().filter((other) => other !== input).map((other) => other.value);
-        const partnerId = Object.keys(FIELD_MAP).find((id) => FIELD_MAP[id] === PARTNER_OF[key]);
-        input.value = key.startsWith('team')
-            ? VP.randomNames.randomTeamName({ lang: VP.i18n.getLanguage(), exclude })
-            : VP.randomNames.randomPlayerName({ partner: partnerId ? byId(partnerId).value : '', exclude });
+        if (key.startsWith('team')) {
+            input.value = VP.randomNames.randomTeamName({ lang: VP.i18n.getLanguage(), exclude });
+        } else {
+            const playerId = key.slice(1);
+            const teammates = VP.modality
+                .teamPlayerIds(playerId.charAt(0), formModality)
+                .filter((id) => id !== playerId)
+                .map((id) => byId(playerInputId(id)).value);
+            input.value = VP.randomNames.randomPlayerName({ teammates, exclude });
+        }
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
@@ -434,10 +571,13 @@
     // ---------------------------------------------------------------------
 
     function init() {
-        Object.entries(FIELD_MAP).forEach(([inputId, key]) => {
+        Object.entries(TEAM_FIELDS).forEach(([inputId, key]) => {
             picker.attach(byId(inputId), photoKindOf(key));
             attachRandomName(byId(inputId), key);
         });
+        buildPlayerRows(VP.activeModality.getId());
+        applyDefaultRules();
+        VP.activeModality.onChange(handleModalityChange);
         byId('config-form').addEventListener('submit', handleSubmit);
         byId('input-team-a').addEventListener('input', syncFirstServerLabels);
         byId('input-team-b').addEventListener('input', syncFirstServerLabels);
@@ -471,6 +611,10 @@
 
         // Cambio de idioma: textos que pinta esta vista con JS
         i18n.onChange(() => {
+            // Las etiquetas de los jugadores las pone JS: se vuelven a pintar (conservando lo escrito)
+            const current = formModality;
+            formModality = null;
+            buildPlayerRows(current);
             syncFirstServerLabels();
             render();
         });

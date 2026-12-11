@@ -258,3 +258,11 @@
     --shadow-glass: none;
     --shadow-primary: none;
 }
+
+/* -------------------------------------------------------------------------
+   Modalidad (data-modality en el <body>, lo pone services/active-modality.js)
+   Voleibol de piso: se ven las líneas de ataque de la cancha (court__attack).
+   ------------------------------------------------------------------------- */
+[data-modality="indoor-6"] {
+    --court-attack-display: block;
+}

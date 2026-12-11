@@ -33,7 +33,8 @@
         LANGUAGE: 'voley-language',          // Idioma de la interfaz ('es' | 'en')
         PHOTOS: 'voley-photos',              // Fotos de jugadores y duplas (por nombre)
         BOARD: 'voley-board',                // Pizarra táctica (trazos y fichas)
-        BOARD_SIZE: 'voley-board-size'       // Tamaño de botones y fichas de la pizarra ('m' | 'l' | 'xl')
+        BOARD_SIZE: 'voley-board-size',      // Tamaño de botones y fichas de la pizarra ('m' | 'l' | 'xl')
+        MODALITY: 'voley-modality'           // Modalidad activa ('beach-2' … 'indoor-6')
     });
 
     /**
@@ -71,8 +72,51 @@
     /** Medidas reales de la cancha de voley playa, en metros. */
     const COURT_METERS = Object.freeze({ width: 8, length: 16 });
 
-    /** Identificadores fijos de los cuatro jugadores de un partido 2 vs 2. */
+    /**
+     * Identificadores de los jugadores de un partido 2 vs 2 (la modalidad por defecto).
+     * Para cualquier modalidad: `VP.modality.rosterIds(config)` → A1…An, B1…Bn.
+     */
     const PLAYER_IDS = Object.freeze(['A1', 'A2', 'B1', 'B2']);
+
+    /**
+     * Modalidades de juego. El id se guarda en cada partido (`config.modality`) y torneo
+     * (`tournament.modality`); sin él, el dato es de voley playa 2×2 (como antes).
+     *  - teamSize:       jugadores por equipo en la cancha.
+     *  - court:          medidas reales en metros. Las dos canchas son 1:2, así que las
+     *                    coordenadas en % y la proporción de la cancha en pantalla no cambian.
+     *  - attackLine:     metros desde la red de la línea de ataque (0 = no hay).
+     *  - rules:          reglas por defecto del formulario (se pueden cambiar en Config).
+     *  - sideChange:     'every' → cada `normal` puntos totales (`tiebreak` en el set decisivo);
+     *                    'deciding' → sólo en el set decisivo, cuando el que va ganando llega a `at`.
+     *  - timeoutsPerSet: tiempos muertos por equipo y set.
+     *  - jerseys:        ¿se piden dorsales? En playa los jugadores ya son el 1 y el 2.
+     *  - pair:           ¿el equipo es una dupla? Si no, los textos dicen «equipo».
+     * 3×3, 4×4 y 5×5 no tienen un reglamento único: arrancan con las reglas de 2×2.
+     */
+    const BEACH_RULES = Object.freeze({ maxSets: 3, ptsNormal: 21, ptsTiebreak: 15 });
+    const BEACH_SIDE_CHANGE = Object.freeze({ mode: 'every', normal: 7, tiebreak: 5 });
+    const BEACH_COURT = Object.freeze({ width: 8, length: 16 });
+    const beach = (teamSize) =>
+        Object.freeze({
+            id: `beach-${teamSize}`, surface: 'beach', teamSize, emoji: '🏖️', court: BEACH_COURT, attackLine: 0,
+            rules: BEACH_RULES, sideChange: BEACH_SIDE_CHANGE, timeoutsPerSet: 1, jerseys: false, pair: teamSize === 2
+        });
+    const MODALITIES = Object.freeze({
+        'beach-2': beach(2),
+        'beach-3': beach(3),
+        'beach-4': beach(4),
+        'beach-5': beach(5),
+        'indoor-6': Object.freeze({
+            id: 'indoor-6', surface: 'indoor', teamSize: 6, emoji: '🏟️',
+            court: Object.freeze({ width: 9, length: 18 }), attackLine: 3,
+            rules: Object.freeze({ maxSets: 5, ptsNormal: 25, ptsTiebreak: 15 }),
+            sideChange: Object.freeze({ mode: 'deciding', at: 8 }),
+            timeoutsPerSet: 2, jerseys: true, pair: false
+        })
+    });
+
+    /** Modalidad por defecto (y la de los datos guardados sin `modality`). */
+    const DEFAULT_MODALITY = 'beach-2';
 
     /** Tipos de acción que puede tener un registro de la bitácora. */
     const ACTION = Object.freeze({
@@ -224,6 +268,8 @@
         SIDE_CHANGE_EVERY,
         COURT_METERS,
         PLAYER_IDS,
+        MODALITIES,
+        DEFAULT_MODALITY,
         ACTION,
         SKILLS,
         DEFAULT_SKILL,

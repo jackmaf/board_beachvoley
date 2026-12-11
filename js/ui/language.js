@@ -68,6 +68,8 @@
         });
         // Lo estático se traduce aquí; cada vista se repinta por su cuenta (i18n.onChange)
         i18n.onChange(apply);
+        // «Dupla» o «equipo» según la modalidad: los textos estáticos también cambian
+        VP.activeModality.onChange(() => translate(document));
     }
 
     VP.language = Object.freeze({ init, translate });

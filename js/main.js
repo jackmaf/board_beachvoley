@@ -3,7 +3,8 @@
  * @description Punto de arranque de la aplicación.
  *
  * Orden de inicialización:
- *   0. Idioma: traduce el HTML antes de que las vistas pinten nada.
+ *   0. Modalidad activa e idioma: traduce el HTML (con «dupla» o «equipo» según la
+ *      modalidad) antes de que las vistas pinten nada.
  *   1. Comportamiento global (modales, navegación).
  *   2. Cada vista registra sus eventos y sus hooks en el router.
  *   3. El store carga el partido guardado (si lo hay) y avisa a las vistas.
@@ -16,6 +17,7 @@
     const store = VP.matchStore;
 
     function start() {
+        VP.activeModality.init();
         VP.language.init();
         VP.dom.initModals();
         VP.dom.initScrollRails();
@@ -36,6 +38,8 @@
             if (event === 'change') VP.router.setMatchViewsEnabled(store.hasMatch());
         });
         store.load();
+        // Después de cargar el partido: si lo hay, la modalidad activa es la suya
+        VP.modalitySwitch.init();
 
         // Vista inicial: retomar el partido en curso o ir a Torneos
         if (!store.hasMatch()) VP.router.go('vista-torneos');

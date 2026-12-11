@@ -22,7 +22,9 @@
     const { escapeHtml, formatDuration, debounce, toInt, toMatchMinute } = VP.utils;
     // Foto subida por el usuario o, si no hay, el avatar generado
     const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, PLAYER_IDS, ACTION, SPINNER_THRESHOLD, RECEPTION_GRADES } = VP.constants;
+    const { SKILLS, ACTION, SPINNER_THRESHOLD, RECEPTION_GRADES } = VP.constants;
+    /** Jugadores del partido según su modalidad: A1…An, B1…Bn. */
+    const rosterOf = (config) => VP.modality.rosterIds(config || {});
     const stats = VP.statsEngine;
     const store = VP.matchStore;
     const i18n = VP.i18n;
@@ -67,8 +69,20 @@
     /** @returns {Object|null} Estado del partido seleccionado. */
     function getSourceMatch() {
         if (source === 'current') return store.hasPoints() ? store.getState() : null;
-        const history = VP.storage.getHistory();
-        return Number.isInteger(source) ? history[source] || null : null;
+        const match = Number.isInteger(source) ? VP.storage.getHistory()[source] : null;
+        return match && VP.activeModality.includes(match.config) ? match : null;
+    }
+
+    /** Torneos de la modalidad activa (cada modalidad es un espacio de trabajo aparte). */
+    const modalityTournaments = () => VP.storage.getTournaments().filter((tour) => VP.activeModality.includes(tour));
+
+    /** Aviso de cuántos partidos o torneos hay en otras modalidades (según el modo de Stats). */
+    function renderOtherModalities() {
+        const text = mode === 'tournament'
+            ? i18n.otherModalitiesNote(VP.storage.getTournaments(), 'otherTournaments')
+            : i18n.otherModalitiesNote(VP.storage.getHistory().filter((match) => match?.config), 'otherMatches');
+        el.otherModalities.textContent = text;
+        el.otherModalities.hidden = !text;
     }
 
     /**
@@ -107,7 +121,7 @@
         // Historial del más reciente al más antiguo
         for (let i = history.length - 1; i >= 0; i--) {
             const match = history[i];
-            if (!match?.config) continue;
+            if (!match?.config || !VP.activeModality.includes(match.config)) continue;
             const tourName = match.tournamentId && tournamentNames.get(match.tournamentId);
             add(tourName ? t('tStats.groupTournament', { name: tourName }) : t('tStats.groupFriendly'), { value: String(i), label: describeMatch(match) });
         }
@@ -131,7 +145,7 @@
 
     /** Rellena el <select> de torneos (más recientes primero) y valida la selección. */
     function renderTournamentOptions() {
-        const tournaments = [...VP.storage.getTournaments()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const tournaments = [...modalityTournaments()].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         if (!tournaments.some((tour) => tour.id === tournamentSource)) tournamentSource = tournaments[0]?.id ?? null;
         el.tournament.innerHTML = tournaments.length
             ? tournaments
@@ -161,7 +175,7 @@
         const config = match?.config || {};
         el.filterPlayers.innerHTML = [
             `<button type="button" class="btn btn-sm rounded-pill btn-outline-secondary" data-value="all">${escapeHtml(t('stats.allPlayers'))}</button>`,
-            ...PLAYER_IDS.map(
+            ...rosterOf(config).map(
                 (id) => `<button type="button" class="btn btn-sm rounded-pill btn-outline-secondary btn--team-${id.charAt(0).toLowerCase()}" data-value="${id}">
                     ${escapeHtml(config[`p${id}`] || id)}</button>`
             )
@@ -317,7 +331,7 @@
     }
 
     function renderPlayers(totals) {
-        el.players.innerHTML = PLAYER_IDS.map((id) => {
+        el.players.innerHTML = Object.keys(totals).map((id) => {
             const p = totals[id];
             const team = p.team.toLowerCase();
             return `
@@ -415,10 +429,10 @@
     function renderZoneHeat(visible, config) {
         Object.entries(ZONE_SOURCES).forEach(([kind, getCoord]) => {
             const map = zoneMaps[kind];
-            const grid = stats.computeHeatGrid(visible, getCoord);
+            const grid = stats.computeHeatGrid(visible, getCoord, VP.modality.courtMeters(config));
             map.grid = grid;
             map.config = config;
-            map.layer.render(grid);
+            map.layer.render(grid, VP.board.getGeometry(config));
             map.frame.hidden = grid.total === 0;
             map.legend.hidden = grid.total === 0;
             map.readout.hidden = grid.total === 0;
@@ -472,7 +486,7 @@
             return;
         }
 
-        const keyItems = PLAYER_IDS.map((id) => ({
+        const keyItems = rosterOf(config).map((id) => ({
             label: labels[id],
             name: config[`p${id}`] || id,
             team: id.charAt(0).toLowerCase(),
@@ -549,7 +563,7 @@
 
         el.logBody.innerHTML = rows
             .map((p) => {
-                const row = stats.toLogRow(p, totals[p.jugadorId]?.name);
+                const row = stats.toLogRow(p, totals[p.jugadorId]?.name, VP.modality.courtMeters(config));
                 const isTimeout = p.tipoAccion === ACTION.TIMEOUT;
                 const cellModifier = isTimeout ? '' : p.tipoAccion === ACTION.POINT ? 'text-success fw-bold' : 'text-danger fw-bold';
                 const avatar = isTimeout || !totals[p.jugadorId]
@@ -610,7 +624,7 @@
 
     /** Tarjeta "Indicadores profesionales": side-out, break point, saque y recepción. */
     function renderProIndicators(points, config) {
-        const pro = stats.computeProIndicators(points);
+        const pro = stats.computeProIndicators(points, config);
         const { A, B } = pro.teams;
         const sample = (won, total) => `<small class="versus__sample">${won}/${total}</small>`;
         const maxCount = (x, y) => Math.max(x, y, 1);
@@ -678,7 +692,7 @@
             </tr>`
         ).join('');
 
-        const receivers = PLAYER_IDS.filter((id) => pro.players[id].count > 0)
+        const receivers = Object.keys(pro.players).filter((id) => pro.players[id].count > 0)
             .sort((x, y) => pro.players[y].average - pro.players[x].average)
             .map((id) => {
                 const r = pro.players[id];
@@ -1024,12 +1038,14 @@
         <div class="court__half court__half--a"></div>
         <div class="court__net"></div>
         <div class="court__center-line"></div>
+        <div class="court__attack court__attack--a"></div>
+        <div class="court__attack court__attack--b"></div>
         <div class="court__half court__half--b"></div>`;
 
     /** Iniciales de unos jugadores por su nombre (mismas reglas que en Swipe). */
     function labelsForNames(names) {
-        const ids = ['A1', 'A2', 'B1', 'B2'];
-        const byId = VP.swipeScout.playerLabels(Object.fromEntries(ids.map((id, i) => [`p${id}`, names[i] || ''])));
+        const ids = names.map((_, i) => `A${i + 1}`);
+        const byId = VP.swipeScout.playerLabels(Object.fromEntries(ids.map((id, i) => [`p${id}`, names[i] || ''])), ids);
         return Object.fromEntries(names.map((name, i) => [name, byId[ids[i]] || '']));
     }
 
@@ -1142,6 +1158,7 @@
         el.tournamentSections.hidden = !isTournament;
         el.matchSections.forEach((section) => (section.hidden = isTournament));
         if (isTournament) stopTimeline();
+        renderOtherModalities();
     }
 
     /** Calcula y pinta todas las secciones con los filtros actuales. */
@@ -1233,6 +1250,7 @@
     function init() {
         el = {
             source: byId('stats-source'),
+            otherModalities: byId('stats-other-modalities'),
             finalScore: byId('final-score'),
             duration: byId('match-duration'),
             totalPoints: byId('total-points'),
@@ -1376,6 +1394,15 @@
         i18n.onChange(() => {
             if (!timelineTimer) stopTimeline();
             else el.playTimeline.textContent = t('stats.pause');
+            if (VP.router.getCurrent() === VIEW_ID) enter();
+        });
+
+        // Otra modalidad = otro historial y otros torneos: se vuelve a elegir desde el principio
+        VP.activeModality.onChange(() => {
+            stopTimeline();
+            source = null;
+            tournamentSource = null;
+            filters = stats.createDefaultFilters();
             if (VP.router.getCurrent() === VIEW_ID) enter();
         });
 

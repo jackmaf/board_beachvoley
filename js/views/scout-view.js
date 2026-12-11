@@ -15,8 +15,8 @@
     const VP = (root.VP = root.VP || {});
     const { byId, qs, qsa, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
-    const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, SKILL_COLOR_COUNT, DEFAULT_SKILL, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
+    const { teamSrc } = VP.photos;
+    const { SKILLS, SKILL_COLOR_COUNT, DEFAULT_SKILL } = VP.constants;
     const { toast } = VP.feedback;
     const store = VP.matchStore;
     const actions = VP.views.matchActions;
@@ -34,6 +34,8 @@
     let pendingReception = null;
     /** Equipo que recibe en el rally pendiente: el contrario al que saca, salvo que se corrija con ⇄. */
     let pendingReceivingTeam = null;
+    /** Receptor tocado sin nota todavía (modalidades de 3 o más jugadores, ver VP.roster). */
+    let pendingReceiver = null;
 
     // ---------------------------------------------------------------------
     // Pintado
@@ -58,33 +60,23 @@
     }
 
     /**
-     * Fila de recepción del menú: los dos jugadores del equipo que RECIBE
-     * (el contrario al que saca) con botones 3·2·1·0. Un solo toque registra
-     * quién recibió y con qué calidad; tocar de nuevo lo deselecciona.
-     * Si la app se equivocó de equipo, «⇄ Recibió el otro equipo» lo cambia.
+     * Fila de recepción del menú: los jugadores del equipo que RECIBE (el contrario
+     * al que saca) con botones 3·2·1·0. Un solo toque registra quién recibió y con qué
+     * calidad; tocar de nuevo lo deselecciona. Con más de 2 jugadores por equipo se
+     * toca primero al receptor (ver VP.roster). Si la app se equivocó de equipo,
+     * «⇄ Recibió el otro equipo» lo cambia.
      */
     function renderReceptionChoices() {
         const { config } = store.getState();
         const receivingTeam = pendingReceivingTeam || VP.rules.opponentOf(store.getServingTeam());
         el.receptionTeam.textContent = store.getTeamName(receivingTeam);
-
-        el.receptionRows.innerHTML = [1, 2]
-            .map((n) => {
-                const playerId = `${receivingTeam}${n}`;
-                const name = escapeHtml(config[`p${playerId}`] || playerId);
-                const buttons = RECEPTION_GRADES.map((g) => {
-                    const isActive = pendingReception?.playerId === playerId && pendingReception.grade === g.grade;
-                    return `<button type="button" class="reception__grade reception__grade--g${g.grade} ${isActive ? 'reception__grade--active' : ''}"
-                        data-player="${playerId}" data-grade="${g.grade}" aria-pressed="${isActive}"
-                        title="${escapeHtml(`${g.grade} · ${t(`reception.grade${g.grade}`)}: ${t(`reception.hint${g.grade}`)}`)}">${g.grade}</button>`;
-                }).join('');
-                return `
-                <div class="reception__row reception__row--${receivingTeam.toLowerCase()} d-flex align-items-center gap-2">
-                    <span class="reception__player text-truncate">${name}</span>
-                    <div class="d-flex gap-1" role="group" aria-label="${escapeHtml(t('scout.receptionQuality', { name: config[`p${playerId}`] || playerId }))}">${buttons}</div>
-                </div>`;
-            })
-            .join('');
+        el.receptionRows.innerHTML = VP.roster.receptionRows({
+            config,
+            team: receivingTeam,
+            reception: pendingReception,
+            draft: pendingReceiver,
+            rowClass: 'd-flex align-items-center gap-2'
+        });
     }
 
     /** Reloj de Bogotá (hora oficial de referencia del proyecto). */
@@ -125,15 +117,10 @@
         el.setBoxesB.innerHTML = boxes.B.join('');
     }
 
-    /** Actualiza nombre y avatar de los cuatro botones de jugador. */
+    /** Botones de jugador de los dos equipos (tantos como la modalidad del partido). */
     function renderPlayerButtons(config) {
-        qsa('.player-btn', el.menu).forEach((button) => {
-            const name = config[`p${button.dataset.player}`];
-            qs('.player-btn__name', button).textContent = name;
-            const avatar = qs('.player-btn__avatar', button);
-            avatar.src = playerSrc(name);
-            avatar.alt = '';
-        });
+        el.playersA.innerHTML = VP.roster.playerButtons(config, 'A');
+        el.playersB.innerHTML = VP.roster.playerButtons(config, 'B');
     }
 
     /** Repinta toda la vista a partir del estado del store. */
@@ -178,10 +165,11 @@
         // Tiempos muertos
         el.toLabelA.textContent = t('scout.timeoutLabel', { team: config.teamA });
         el.toLabelB.textContent = t('scout.timeoutLabel', { team: config.teamB });
-        el.toCountA.textContent = `(${set.timeoutsA}/${MAX_TIMEOUTS_PER_SET})`;
-        el.toCountB.textContent = `(${set.timeoutsB}/${MAX_TIMEOUTS_PER_SET})`;
-        el.timeoutA.disabled = matchOver || set.timeoutsA >= MAX_TIMEOUTS_PER_SET;
-        el.timeoutB.disabled = matchOver || set.timeoutsB >= MAX_TIMEOUTS_PER_SET;
+        const maxTimeouts = store.getMaxTimeouts();
+        el.toCountA.textContent = `(${set.timeoutsA}/${maxTimeouts})`;
+        el.toCountB.textContent = `(${set.timeoutsB}/${maxTimeouts})`;
+        el.timeoutA.disabled = matchOver || set.timeoutsA >= maxTimeouts;
+        el.timeoutB.disabled = matchOver || set.timeoutsB >= maxTimeouts;
 
         // Si el partido terminó, el botón de finalizar llama la atención
         el.endMatch.classList.toggle('btn--pulse', matchOver);
@@ -233,6 +221,7 @@
         // Cada punto nuevo empieza como "Punto (winner)" y sin recepción; el gesto se mantiene
         qs('input[name="actionType"][value="punto"]', el.menu).checked = true;
         pendingReception = null;
+        pendingReceiver = null;
         pendingReceivingTeam = VP.rules.opponentOf(store.getServingTeam());
         renderReceptionChoices();
         el.menu.hidden = false;
@@ -244,6 +233,7 @@
         pendingMarker = null;
         pendingCoords = null;
         pendingReception = null;
+        pendingReceiver = null;
         pendingReceivingTeam = null;
         el.menu.hidden = true;
     }
@@ -285,6 +275,8 @@
             menu: byId('player-menu'),
             receptionTeam: byId('reception-team'),
             receptionRows: byId('reception-rows'),
+            playersA: byId('scout-players-a'),
+            playersB: byId('scout-players-b'),
             skillGroup: byId('action-detail-group'),
             nameA: byId('name-team-a'),
             nameB: byId('name-team-b'),
@@ -326,7 +318,7 @@
         setInterval(renderRealClock, 1000);
 
         el.freeZone.addEventListener('click', handleCourtClick);
-        qsa('.player-btn', el.menu).forEach((button) => button.addEventListener('click', () => handlePlayerPick(button)));
+        VP.dom.delegate(byId('scout-players'), 'click', '.player-btn', (_event, button) => handlePlayerPick(button));
         byId('cancel-point').addEventListener('click', closeMenu);
         VP.dom.delegate(el.receptionRows, 'click', '.reception__grade', (_event, button) => {
             const choice = { playerId: button.dataset.player, grade: Number(button.dataset.grade) };
@@ -334,10 +326,17 @@
             pendingReception = isSame ? null : choice;
             renderReceptionChoices();
         });
+        // 3 o más jugadores: tocar al receptor muestra su 3·2·1·0
+        VP.dom.delegate(el.receptionRows, 'click', '.reception__receiver', (_event, button) => {
+            pendingReceiver = button.dataset.receiver;
+            if (pendingReception?.playerId !== pendingReceiver) pendingReception = null;
+            renderReceptionChoices();
+        });
         byId('reception-switch').addEventListener('click', () => {
             if (!pendingCoords) return;
             pendingReceivingTeam = VP.rules.opponentOf(pendingReceivingTeam || VP.rules.opponentOf(store.getServingTeam()));
             pendingReception = null; // la elegida era de un jugador del otro equipo
+            pendingReceiver = null;
             renderReceptionChoices();
         });
         document.addEventListener('keydown', (event) => {

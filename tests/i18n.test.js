@@ -35,15 +35,42 @@ const has = (flat, key) => key in flat || `${key}_one` in flat || `${key}_other`
 /** Variables `{{x}}` de un texto, ordenadas. */
 const variables = (text) => [...String(text).matchAll(/{{\s*(\w+)\s*}}/g)].map((m) => m[1]).sort();
 
-test('español e inglés tienen exactamente las mismas claves', () => {
-    const onlyEs = Object.keys(flatEs).filter((k) => !(k in flatEn));
-    const onlyEn = Object.keys(flatEn).filter((k) => !(k in flatEs));
+/**
+ * Variante «equipo» de una clave (`clave_team`, `clave_team_one`…): la usa `t()` en las
+ * modalidades de más de 2 jugadores. Sólo hace falta en el idioma cuyo texto dice
+ * «dupla»/«pair», así que puede faltar en el otro.
+ */
+const TEAM_VARIANT = /_team(_one|_other)?$/;
+const baseOf = (key) => key.replace(TEAM_VARIANT, '$1');
+
+test('español e inglés tienen exactamente las mismas claves (salvo las variantes «equipo»)', () => {
+    const onlyEs = Object.keys(flatEs).filter((k) => !(k in flatEn) && !TEAM_VARIANT.test(k));
+    const onlyEn = Object.keys(flatEn).filter((k) => !(k in flatEs) && !TEAM_VARIANT.test(k));
     assert.deepEqual(onlyEs, [], 'claves que faltan en en.js');
     assert.deepEqual(onlyEn, [], 'claves que faltan en es.js');
 });
 
+test('cada variante «equipo» tiene su clave original y usa sus mismas variables', () => {
+    [flatEs, flatEn].forEach((flat) => {
+        Object.keys(flat).filter((k) => TEAM_VARIANT.test(k)).forEach((key) => {
+            const base = baseOf(key);
+            assert.ok(base in flat, `${key}: falta ${base}`);
+            assert.deepEqual(variables(flat[key]), variables(flat[base]), key);
+        });
+    });
+});
+
+test('todo texto que dice «dupla» (o «pair») tiene su variante «equipo»', () => {
+    const variantOf = (key) => key.replace(/(_one|_other)?$/, '_team$1');
+    const missing = [
+        ...Object.keys(flatEs).filter((k) => !TEAM_VARIANT.test(k) && /dupla/i.test(flatEs[k]) && !(variantOf(k) in flatEs)),
+        ...Object.keys(flatEn).filter((k) => !TEAM_VARIANT.test(k) && /pairs?/i.test(flatEn[k]) && !(variantOf(k) in flatEn))
+    ];
+    assert.deepEqual(missing, []);
+});
+
 test('las traducciones usan las mismas variables {{x}} en los dos idiomas', () => {
-    const mismatched = Object.keys(flatEs).filter((k) => {
+    const mismatched = Object.keys(flatEs).filter((k) => !TEAM_VARIANT.test(k)).filter((k) => {
         // En los plurales `_one` la variable count puede omitirse en un idioma
         const a = variables(flatEs[k]).filter((v) => v !== 'count');
         const b = variables(flatEn[k] ?? '').filter((v) => v !== 'count');

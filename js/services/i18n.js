@@ -13,6 +13,11 @@
  * Si el CDN no carga (sin conexión) la app NO se rompe: `t()` usa un
  * traductor mínimo propio con los mismos diccionarios.
  *
+ * «Dupla» o «equipo»: en las modalidades de más de 2 jugadores (3×3…6×6) una clave
+ * `grupo.clave` se sustituye por `grupo.clave_team` si el idioma activo la tiene
+ * (los plurales, `clave_team_one` / `clave_team_other`). Así los textos y los
+ * `data-i18n` del HTML dicen «equipo» sin tocar cada vista.
+ *
  * Este módulo sólo traduce textos; pintar el DOM es cosa de `ui/language.js`.
  */
 (function (root) {
@@ -97,8 +102,48 @@
      * @returns {string}
      */
     function t(key, params) {
+        const resolved = termKey(key);
         const i18next = library();
-        return i18next?.isInitialized ? i18next.t(key, params) : fallbackTranslate(key, params);
+        return i18next?.isInitialized ? i18next.t(resolved, params) : fallbackTranslate(resolved, params);
+    }
+
+    /**
+     * Variante «equipo» (`clave_team`) de una clave cuando la modalidad activa no es de duplas.
+     * Sólo se usa si existe en el idioma ACTIVO: en inglés casi todos los textos ya dicen «team»
+     * y no hace falta la variante (si se buscara en el de respaldo, saldría en español).
+     */
+    function termKey(key) {
+        if (typeof key !== 'string' || VP.activeModality?.get().pair !== false) return key;
+        const variant = `${key}_team`;
+        const found = [variant, `${variant}_one`, `${variant}_other`].some((k) => typeof lookup(language, k) === 'string');
+        return found ? variant : key;
+    }
+
+    /** Nombre corto de una modalidad («Playa 2×2», «Piso 6×6»). */
+    const modalityLabel = (id) => t(`modality.names.${VP.modality.idOf(id)}`);
+
+    /** Nombre largo, para frases y para el prompt de la IA («voley playa 2 vs 2»). */
+    const modalityLongLabel = (id) => t(`modality.long.${VP.modality.idOf(id)}`);
+
+    /**
+     * Aviso «Hay 3 partidos más en otras modalidades (Playa 3×3: 2 · Piso 6×6: 1)…» para las
+     * listas filtradas por la modalidad activa (historial, torneos).
+     * @param {Array<Object>} items Partidos (con `config`), configs o torneos.
+     * @param {'otherMatches'|'otherTournaments'} key Clave de `modality.*`.
+     * @returns {string} Texto, o '' si todos son de la modalidad activa.
+     */
+    function otherModalitiesNote(items, key) {
+        const counts = new Map();
+        items.forEach((item) => {
+            const id = VP.modality.idOf(item?.config || item);
+            if (!VP.activeModality.includes(id)) counts.set(id, (counts.get(id) || 0) + 1);
+        });
+        const count = [...counts.values()].reduce((sum, n) => sum + n, 0);
+        if (!count) return '';
+        const list = VP.modality.IDS.filter((id) => counts.has(id))
+            .map((id) => `${modalityLabel(id)}: ${counts.get(id)}`)
+            .join(' · ');
+        return t(`modality.${key}`, { count, list });
     }
 
     /** ¿Existe la clave en el idioma activo o en el de respaldo? */
@@ -204,6 +249,9 @@
         roundLabel,
         formatLabel,
         genderLabel,
+        modalityLabel,
+        modalityLongLabel,
+        otherModalitiesNote,
         ordinal
     });
 })(window);

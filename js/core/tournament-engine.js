@@ -19,7 +19,8 @@
  * Forma de un partido del torneo (TournamentMatch):
  * {
  *   id, round, teamA, teamB,               // round = 0 es la primera ronda
- *   teamA_p1, teamA_p2, teamB_p1, teamB_p2, // jugadores (opcionales)
+ *   teamA_p1, teamA_p2, teamB_p1, teamB_p2, // jugadores (opcionales; hasta _pN según la modalidad)
+ *   teamA_n1 …                             // dorsales (opcionales, voleibol de piso)
  *   status: 'programado' | 'finalizado',
  *   score: '2 - 1',                        // sets ganados A - B
  *   winner: 'teamA' | 'teamB',             // presente cuando está finalizado
@@ -59,18 +60,40 @@
         };
     }
 
-    /** Copia los jugadores de una dupla a un hueco (`teamA` / `teamB`) del partido. */
+    /** Claves de jugador (`p1`…) y dorsal (`n1`…) de un equipo. */
+    const MEMBER_KEY = /^[pn][1-9]d*$/;
+
+    /**
+     * Copia los jugadores (y dorsales) de un equipo a un hueco (`teamA` / `teamB`) del
+     * partido: `teamA_p1`, `teamA_p2`… Los que el equipo no trae se borran del hueco.
+     */
     function assignTeam(match, slot, team) {
         match[slot] = team.name;
-        if (team.p1) match[`${slot}_p1`] = team.p1;
-        else delete match[`${slot}_p1`];
-        if (team.p2) match[`${slot}_p2`] = team.p2;
-        else delete match[`${slot}_p2`];
+        const prefix = `${slot}_`;
+        Object.keys(match).forEach((key) => {
+            if (key.startsWith(prefix) && MEMBER_KEY.test(key.slice(prefix.length))) delete match[key];
+        });
+        Object.entries(team).forEach(([key, value]) => {
+            if (MEMBER_KEY.test(key) && value) match[prefix + key] = value;
+        });
     }
 
-    /** Lee los jugadores de un hueco del partido. */
-    function getSlotTeam(match, slot) {
-        return { name: match[slot], p1: match[`${slot}_p1`] || '', p2: match[`${slot}_p2`] || '' };
+    /**
+     * Lee los jugadores de un hueco del partido: `{ name, p1, p2, … }` con al menos
+     * `size` jugadores ('' si falta) y los dorsales que tenga (`n1`…).
+     * @param {Object} match
+     * @param {'teamA'|'teamB'} slot
+     * @param {number} [size=2] Jugadores por equipo de la modalidad del torneo.
+     */
+    function getSlotTeam(match, slot, size = 2) {
+        const team = { name: match[slot] };
+        const prefix = `${slot}_`;
+        for (let n = 1; n <= size; n++) team[`p${n}`] = '';
+        Object.keys(match).forEach((key) => {
+            const member = key.slice(prefix.length);
+            if (key.startsWith(prefix) && MEMBER_KEY.test(member)) team[member] = match[key] || '';
+        });
+        return team;
     }
 
     /**
@@ -151,9 +174,10 @@
      * @param {string} input.gender
      * @param {string} input.format  Valor de `TOURNAMENT_FORMAT`.
      * @param {Object} input.rules   Reglas de los partidos.
-     * @param {Array<{name:string,p1:string,p2:string}>} input.teams
+     * @param {Array<{name:string,p1:string,p2:string}>} input.teams Con `p1…pN` según la modalidad.
+     * @param {string} [input.modality] Id de la modalidad (sin él, playa 2×2).
      */
-    function createTournament({ name, category, gender, format, rules, teams, kotc }) {
+    function createTournament({ name, category, gender, format, rules, teams, kotc, modality }) {
         const isKnockout = format === TOURNAMENT_FORMAT.KNOCKOUT;
         const isKingOfCourt = format === TOURNAMENT_FORMAT.KING_OF_COURT;
         const tournament = {
@@ -163,12 +187,13 @@
             category,
             gender,
             format,
-            config_sets: normalizeRules(rules),
+            config_sets: normalizeRules({ ...rules, modality }),
             status: 'creado',
             teams: teams.map((t) => t.name),
             // Queen & King of the Court no tiene partidos: es una sola cancha con cola de duplas
             matches: isKingOfCourt ? [] : isKnockout ? generateKnockout(teams) : generateRoundRobin(teams)
         };
+        if (VP.modality.isValid(modality)) tournament.modality = modality;
         if (isKnockout) resolveByes(tournament);
         if (isKingOfCourt) tournament.kotc = VP.kotcEngine.createState(teams, kotc);
         return tournament;
@@ -294,7 +319,7 @@
     function setMatchTeam(tournament, matchId, slot, team) {
         const match = findMatch(tournament, matchId);
         if (!match) return false;
-        assignTeam(match, slot, { name: team.name || SLOT.TBD, p1: team.p1, p2: team.p2 });
+        assignTeam(match, slot, { ...team, name: team.name || SLOT.TBD });
         resolveByes(tournament);
         return true;
     }

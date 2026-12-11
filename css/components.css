@@ -258,6 +258,31 @@
 }
 
 /* -------------------------------------------------------------------------
+   Bloque: config-player (un jugador del formulario de Config; lo pinta config-view.js)
+   Elementos: __head (etiqueta + dorsal) __label __name __jersey (dorsal, sólo en voleibol de piso)
+   ------------------------------------------------------------------------- */
+.config-player__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: 0.3rem;
+}
+
+.config-player__label {
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.config-player__jersey {
+    flex: 0 0 3.5rem;
+    width: 3.5rem;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    text-align: center;
+}
+
+/* -------------------------------------------------------------------------
    Bloque: random-name (botón 🎲 al final del input de nombre, lo pone config-view.js)
    ------------------------------------------------------------------------- */
 .random-name {

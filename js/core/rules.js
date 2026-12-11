@@ -1,26 +1,30 @@
 /**
  * @file rules.js
- * @description Motor de reglas del voley playa. Funciones PURAS: reciben datos y
- * devuelven resultados, sin tocar el DOM ni localStorage. Por eso están
+ * @description Motor de reglas del voley (playa y piso). Funciones PURAS: reciben
+ * datos y devuelven resultados, sin tocar el DOM ni localStorage. Por eso están
  * cubiertas por tests unitarios (`tests/rules.test.js`).
  *
  * Conceptos:
- *  - Un set se gana al llegar al umbral (21 o 15 en el tie-break) con 2 puntos
- *    de ventaja como mínimo.
+ *  - Un set se gana al llegar al umbral (21 o 15 en el tie-break en playa; 25 o 15
+ *    en piso) con 2 puntos de ventaja como mínimo.
  *  - El partido lo gana quien primero consigue `ceil(maxSets / 2)` sets.
  *  - El "tie-break" es el último set posible (el 3º en un partido a 3).
+ *  - Lo que cambia entre modalidades (reglas por defecto, cambio de lado) sale de
+ *    `VP.modality` a partir de `rules.modality`.
  */
 (function (root) {
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { DEFAULT_RULES, MIN_POINT_DIFF, SIDE_CHANGE_EVERY, ACTION } = VP.constants;
+    const { MIN_POINT_DIFF, ACTION } = VP.constants;
+    const modality = VP.modality;
 
     /**
      * @typedef {Object} MatchRules
      * @property {number} maxSets     Número máximo de sets (1, 3 o 5).
      * @property {number} ptsNormal   Puntos para ganar un set normal.
      * @property {number} ptsTiebreak Puntos para ganar el set decisivo.
+     * @property {string} [modality]  Id de la modalidad; sin él, playa 2×2.
      */
 
     /**
@@ -31,16 +35,22 @@
 
     /**
      * Devuelve unas reglas completas y válidas a partir de una config parcial.
+     * Lo que falte se rellena con las reglas por defecto de su modalidad, que se
+     * conserva en el resultado (sólo si la config la trae) para el cambio de lado.
      * @param {Partial<MatchRules>} [config]
      * @returns {MatchRules}
      */
-    function normalizeRules(config = {}) {
+    function normalizeRules(config) {
+        const source = config || {};
+        const defaults = modality.defaultRules(source);
         const pick = (value, fallback) => (Number.isFinite(+value) && +value > 0 ? +value : fallback);
-        return {
-            maxSets: pick(config.maxSets, DEFAULT_RULES.maxSets),
-            ptsNormal: pick(config.ptsNormal, DEFAULT_RULES.ptsNormal),
-            ptsTiebreak: pick(config.ptsTiebreak, DEFAULT_RULES.ptsTiebreak)
+        const rules = {
+            maxSets: pick(source.maxSets, defaults.maxSets),
+            ptsNormal: pick(source.ptsNormal, defaults.ptsNormal),
+            ptsTiebreak: pick(source.ptsTiebreak, defaults.ptsTiebreak)
         };
+        if (modality.isValid(source.modality)) rules.modality = source.modality;
+        return rules;
     }
 
     /**
@@ -130,13 +140,30 @@
     }
 
     /**
-     * ¿Toca cambiar de lado tras el último punto del set?
-     * Se cambia cada 7 puntos totales (5 en el tie-break), salvo si ese punto cerró el set.
+     * ¿Toca cambiar de lado tras el último punto del set? Nunca si ese punto cerró el set.
+     *  - Playa: cada 7 puntos totales (5 en el tie-break).
+     *  - Piso: sólo en el set decisivo, cuando el equipo que va ganando llega a 8 (una vez).
+     *    Para saber que el 8 acaba de llegar hace falta quién ganó el último punto.
+     * @param {SetScore} set Marcador tras el punto.
+     * @param {number} setIndex
+     * @param {MatchRules} rules
+     * @param {'A'|'B'} [lastWinner] Quién ganó el último punto (necesario en piso).
      */
-    function isSideChange(set, setIndex, rules) {
+    function isSideChange(set, setIndex, rules, lastWinner) {
+        if (isSetFinished(set, setIndex, rules)) return false;
+        const sideChange = modality.get(rules || {}).sideChange;
+        const tiebreak = isTiebreakSet(setIndex, rules);
+
+        if (sideChange.mode === 'deciding') {
+            if (!tiebreak || !lastWinner) return false;
+            const own = lastWinner === 'A' ? set.scoreA : set.scoreB;
+            const other = lastWinner === 'A' ? set.scoreB : set.scoreA;
+            return own === sideChange.at && other < sideChange.at;
+        }
+
         const total = set.scoreA + set.scoreB;
-        const every = isTiebreakSet(setIndex, rules) ? SIDE_CHANGE_EVERY.tiebreak : SIDE_CHANGE_EVERY.normal;
-        return total > 0 && total % every === 0 && !isSetFinished(set, setIndex, rules);
+        const every = tiebreak ? sideChange.tiebreak : sideChange.normal;
+        return total > 0 && total % every === 0;
     }
 
     // ---------------------------------------------------------------------

@@ -19,7 +19,8 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { ACTION, PLAYER_IDS, SKILLS, DEFAULT_SKILL, POSITIVE_RECEPTION_MIN, COURT_METERS } = VP.constants;
+    const { ACTION, SKILLS, DEFAULT_SKILL, POSITIVE_RECEPTION_MIN } = VP.constants;
+    const modality = VP.modality;
     const { getPointWinner, getSetFirstServer, opponentOf } = VP.rules;
     const { toMatchMinute, percentToMeters } = VP.utils;
 
@@ -135,11 +136,12 @@
     /**
      * Totales por jugador: puntos, errores y puntos por gesto técnico.
      * @param {Array} points
-     * @param {{pA1:string,pA2:string,pB1:string,pB2:string}} config Nombres de los jugadores.
+     * @param {{pA1:string,pA2:string,pB1:string,pB2:string}} config Nombres de los jugadores
+     *        (`pA1…pAn` según la modalidad de `config.modality`).
      */
     function computePlayerTotals(points, config) {
         const totals = {};
-        PLAYER_IDS.forEach((id) => {
+        modality.rosterIds(config).forEach((id) => {
             totals[id] = { id, team: id.charAt(0), name: config[`p${id}`] || id, pts: 0, errs: 0, skills: emptySkillCounts() };
         });
 
@@ -206,9 +208,12 @@
      * Fila de bitácora lista para pintar o exportar.
      * Calcula los metros a partir de las coordenadas (antes se leían campos
      * `realX/realY` que nunca se guardaban y las columnas salían vacías).
+     * @param {Object} point
+     * @param {string} [playerName]
+     * @param {{width:number, length:number}} [court] Medidas de la cancha (por defecto, playa).
      */
-    function toLogRow(point, playerName) {
-        const meters = hasRealCoords(point) ? percentToMeters(point.coordenadas) : null;
+    function toLogRow(point, playerName, court) {
+        const meters = hasRealCoords(point) ? percentToMeters(point.coordenadas, court) : null;
         return {
             pointNumber: point.pointNumber,
             setNumber: point.setNumber || 1,
@@ -235,9 +240,11 @@
      *  - bestMinute: minuto oficial con más puntos.
      *
      * @param {Array} points  Registros ya filtrados por línea de tiempo y set.
-     * @param {string} playerId 'A1'…'B2'
+     * @param {string} playerId 'A1'…'Bn'
+     * @param {Object} [config] Config del partido (para las medidas de la cancha de su modalidad).
      */
-    function computePlayerProfile(points, playerId) {
+    function computePlayerProfile(points, playerId, config) {
+        const court = modality.courtMeters(config || {});
         const team = playerId.charAt(0);
         const skills = emptySkillCounts();
         const perMinute = {};
@@ -253,7 +260,7 @@
             const timeout = isTimeout(p);
             // Sólo sus acciones y los tiempos muertos de su equipo
             if (timeout ? p.equipo !== team : p.jugadorId !== playerId) return;
-            log.push(toLogRow(p));
+            log.push(toLogRow(p, undefined, court));
             if (timeout) return;
 
             if (p.tipoAccion !== ACTION.POINT) {
@@ -360,11 +367,13 @@
      *    side-out según la calidad con la que se recibió.
      *
      * @param {Array} points Registros con `servingTeam` (ver `withServingTeam`).
+     * @param {Object} [config] Config del partido: `players` trae una entrada por cada jugador
+     *        de su modalidad (sin config, los de 2×2) y por cualquier otro receptor anotado.
      */
-    function computeProIndicators(points) {
+    function computeProIndicators(points, config) {
         const newTeam = () => ({ served: 0, breakWon: 0, received: 0, sideOutWon: 0, aces: 0, serveErrors: 0, reception: emptyReception() });
         const teams = { A: newTeam(), B: newTeam() };
-        const players = Object.fromEntries(PLAYER_IDS.map((id) => [id, emptyReception()]));
+        const players = Object.fromEntries(modality.rosterIds(config || {}).map((id) => [id, emptyReception()]));
         // byGrade.A[3] = { rallies, won }: recepciones de calidad 3 del equipo A y cuántas acabaron en punto
         const byGrade = {
             A: [0, 1, 2, 3].map(() => ({ rallies: 0, won: 0 })),
@@ -388,7 +397,8 @@
             }
 
             const reception = p.reception;
-            if (!reception || !players[reception.playerId] || !(reception.grade in byGrade.A)) return;
+            if (!reception || !modality.isPlayerId(reception.playerId) || !(reception.grade in byGrade.A)) return;
+            if (!players[reception.playerId]) players[reception.playerId] = emptyReception();
             const team = reception.playerId.charAt(0);
             const won = winner === team;
             [teams[team].reception, players[reception.playerId]].forEach((acc) => {
@@ -430,7 +440,7 @@
 
     /**
      * Rejilla del mapa de calor: celdas de 1 m sobre la cancha (8 × 16 m) más 2 m
-     * de zona libre a cada lado → 12 × 20 celdas. Así entran los saques (detrás de
+     * de zona libre a cada lado → 12 × 20 celdas (13 × 22 en la cancha de piso, 9 × 18 m). Así entran los saques (detrás de
      * la línea de fondo) y los balones que caen fuera. 5 niveles de intensidad.
      */
     const HEAT_GRID = Object.freeze({ cellMeters: 1, marginMeters: 2, levels: 5 });
@@ -456,12 +466,13 @@
      * @param {Array} points Jugadas (ya filtradas por la vista).
      * @param {(point:Object) => ({x:number, y:number}|null|undefined)} getCoord
      *        Posición en % de la cancha (p. ej. `p => p.origen` o `p => p.coordenadas`).
+     * @param {{width:number, length:number}} [court] Medidas de la cancha (por defecto, playa).
      * @returns {HeatGrid}
      */
-    function computeHeatGrid(points, getCoord) {
+    function computeHeatGrid(points, getCoord, court = modality.courtMeters()) {
         const { cellMeters, marginMeters, levels } = HEAT_GRID;
-        const cols = Math.round((COURT_METERS.width + 2 * marginMeters) / cellMeters);
-        const rows = Math.round((COURT_METERS.length + 2 * marginMeters) / cellMeters);
+        const cols = Math.round((court.width + 2 * marginMeters) / cellMeters);
+        const rows = Math.round((court.length + 2 * marginMeters) / cellMeters);
         const cells = Array.from({ length: cols * rows }, () => ({ count: 0, points: 0, errors: 0, level: 0 }));
         const clamp = (n, top) => Math.min(top - 1, Math.max(0, n));
 
@@ -469,7 +480,7 @@
         (points || []).forEach((point) => {
             const coord = getCoord(point);
             if (!coord || !Number.isFinite(coord.x) || !Number.isFinite(coord.y)) return;
-            const meters = percentToMeters(coord);
+            const meters = percentToMeters(coord, court);
             const col = clamp(Math.floor((meters.x + marginMeters) / cellMeters), cols);
             const row = clamp(Math.floor((meters.y + marginMeters) / cellMeters), rows);
             const cell = cells[row * cols + col];

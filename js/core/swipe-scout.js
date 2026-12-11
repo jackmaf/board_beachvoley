@@ -19,6 +19,7 @@
 
     const VP = (root.VP = root.VP || {});
     const { ACTION, COURT_METERS, DEFAULT_SKILL } = VP.constants;
+    const modality = VP.modality;
 
     /** Un desplazamiento menor que esto (en metros reales) es un toque, no un gesto. */
     const MIN_SWIPE_METERS = 0.75;
@@ -57,11 +58,12 @@
 
     /**
      * Distancia en metros reales entre dos posiciones en % de la cancha
-     * (el ancho son 8 m y el largo 16 m, así que un % no vale lo mismo en cada eje).
+     * (en playa el ancho son 8 m y el largo 16 m, así que un % no vale lo mismo en cada eje).
+     * @param {{width:number, length:number}} [court] Medidas de la cancha (por defecto, playa).
      */
-    function distanceMeters(from, to) {
-        const dx = ((to.x - from.x) / 100) * COURT_METERS.width;
-        const dy = ((to.y - from.y) / 100) * COURT_METERS.length;
+    function distanceMeters(from, to, court = COURT_METERS) {
+        const dx = ((to.x - from.x) / 100) * court.width;
+        const dy = ((to.y - from.y) / 100) * court.length;
         return Math.hypot(dx, dy);
     }
 
@@ -69,11 +71,12 @@
      * Propone equipo, punto/error y gesto a partir de un gesto en la cancha.
      * @param {{x:number, y:number}} start Donde se golpeó (en % de la cancha; puede salir de 0-100).
      * @param {{x:number, y:number}} end   Donde cayó.
+     * @param {{width:number, length:number}} [court] Medidas de la cancha de la modalidad.
      * @returns {SwipeSuggestion}
      */
-    function suggest(start, end) {
+    function suggest(start, end, court) {
         const team = sideOf(start);
-        const meters = distanceMeters(start, end);
+        const meters = distanceMeters(start, end, court);
 
         let reason;
         if (!isInside(end)) reason = 'out';
@@ -95,19 +98,29 @@
      * la inicial de su nombre («Ana» → «A»). Si dos jugadores comparten inicial
      * se alargan todas las etiquetas lo justo para distinguirlos («An» / «Al»);
      * con nombres idénticos o vacíos se usa el identificador («A1»).
-     * @param {Object} config Configuración del partido (pA1, pA2, pB1, pB2).
+     * Un jugador con dorsal (`nA1`…, voleibol de piso) lleva su número («7»), que ya
+     * lo identifica en la cancha; el resto se distingue entre sí por las iniciales.
+     * @param {Object} config Configuración del partido (pA1…pAn, pB1…pBn y dorsales nA1…).
+     * @param {string[]} [ids] Jugadores a etiquetar (por defecto, los de la modalidad de `config`).
      * @returns {Record<string, string>} { A1: 'A', A2: 'B', B1: 'C', B2: 'D' }
      */
-    function playerLabels(config) {
-        const ids = ['A1', 'A2', 'B1', 'B2'];
-        const letters = ids.map((id) =>
-            Array.from(String((config || {})[`p${id}`] || '').toUpperCase()).filter((ch) => /[\p{L}\p{N}]/u.test(ch))
-        );
+    function playerLabels(config, ids = modality.rosterIds(config || {})) {
+        const source = config || {};
+        const clean = (value) => Array.from(String(value || '').toUpperCase()).filter((ch) => /[\p{L}\p{N}]/u.test(ch));
+        const fixed = {};
+        ids.forEach((id) => {
+            const jersey = clean(source[`n${id}`]);
+            if (jersey.length) fixed[id] = jersey.slice(0, MAX_LABEL_LENGTH).join('');
+        });
+        const named = ids.filter((id) => !(id in fixed));
+        const letters = named.map((id) => clean(source[`p${id}`]));
         for (let length = 1; length <= MAX_LABEL_LENGTH; length++) {
-            const labels = letters.map((chars, i) => (chars.length ? chars.slice(0, length).join('') : ids[i]));
-            if (new Set(labels).size === ids.length) return Object.fromEntries(ids.map((id, i) => [id, labels[i]]));
+            const labels = letters.map((chars, i) => (chars.length ? chars.slice(0, length).join('') : named[i]));
+            if (new Set(labels).size === named.length) {
+                return { ...fixed, ...Object.fromEntries(named.map((id, i) => [id, labels[i]])) };
+            }
         }
-        return Object.fromEntries(ids.map((id) => [id, id]));
+        return { ...fixed, ...Object.fromEntries(named.map((id) => [id, id])) };
     }
 
     VP.swipeScout = Object.freeze({ MIN_SWIPE_METERS, suggest, distanceMeters, playerLabels });

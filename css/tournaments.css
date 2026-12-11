@@ -100,6 +100,39 @@
     padding-top: var(--space-1);
 }
 
+/* Jugadores plegados (3 o más por equipo): el nombre del equipo es lo obligatorio */
+.team-row__roster {
+    min-width: 0;
+}
+
+.team-row__roster-toggle {
+    padding: var(--space-1) 0;
+    color: var(--color-primary);
+    cursor: pointer;
+}
+
+/* -------------------------------------------------------------------------
+   Bloque: team-player (un jugador de un equipo de torneo: nombre con foto y,
+   en voleibol de piso, dorsal). Lo pinta tournaments-view.js
+   ------------------------------------------------------------------------- */
+.team-player {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.team-player__main {
+    flex: 1;
+    min-width: 0;
+}
+
+.team-player__jersey {
+    flex: 0 0 3.5rem;
+    width: 3.5rem;
+    text-align: center;
+}
+
 /* -------------------------------------------------------------------------
    Bloque: champion-banner
    ------------------------------------------------------------------------- */

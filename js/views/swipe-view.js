@@ -21,8 +21,8 @@
     const VP = (root.VP = root.VP || {});
     const { byId, qs, delegate, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
-    const { playerSrc, teamSrc } = VP.photos;
-    const { SKILLS, SKILL_COLOR_COUNT, MAX_TIMEOUTS_PER_SET, RECEPTION_GRADES } = VP.constants;
+    const { teamSrc } = VP.photos;
+    const { SKILLS, SKILL_COLOR_COUNT } = VP.constants;
     const { toast } = VP.feedback;
     const swipe = VP.swipeScout;
     const store = VP.matchStore;
@@ -93,24 +93,12 @@
         ).join('');
     }
 
-    /** Los dos jugadores del equipo que golpeó, grandes: un toque registra. */
+    /** Los jugadores del equipo que golpeó (2 grandes, o 3-6 compactos): un toque registra. */
     function renderPlayers() {
         const { config } = store.getState();
         const team = pending.team;
         el.sheetTitle.textContent = t('swipe.whoHit', { team: store.getTeamName(team) });
-        el.players.innerHTML = [1, 2]
-            .map((n) => {
-                const id = `${team}${n}`;
-                const name = config[`p${id}`] || id;
-                return `
-                <div class="col-6">
-                    <button type="button" class="player-btn player-btn--${team.toLowerCase()} swipe-sheet__player w-100" data-player="${id}">
-                        <img class="player-btn__avatar swipe-sheet__avatar" src="${escapeHtml(playerSrc(name))}" alt="">
-                        <span class="player-btn__name text-truncate mw-100">${escapeHtml(name)}</span>
-                    </button>
-                </div>`;
-            })
-            .join('');
+        el.players.innerHTML = VP.roster.playerButtons(config, team, 'swipe-sheet__player', 'swipe-sheet__avatar');
     }
 
     /**
@@ -134,24 +122,14 @@
         const { config } = store.getState();
         const { receivingTeam } = pending;
         el.receptionTeam.textContent = store.getTeamName(receivingTeam);
-        el.receptionRows.innerHTML = [1, 2]
-            .map((n) => {
-                const playerId = `${receivingTeam}${n}`;
-                const name = config[`p${playerId}`] || playerId;
-                const buttons = RECEPTION_GRADES.map((g) => {
-                    const isActive = pending.reception?.playerId === playerId && pending.reception.grade === g.grade;
-                    return `<button type="button" class="reception__grade reception__grade--sm reception__grade--g${g.grade} ${isActive ? 'reception__grade--active' : ''}"
-                        data-player="${playerId}" data-grade="${g.grade}" aria-pressed="${isActive}"
-                        title="${escapeHtml(`${g.grade} · ${t(`reception.grade${g.grade}`)}: ${t(`reception.hint${g.grade}`)}`)}">${g.grade}</button>`;
-                }).join('');
-                return `
-                <div class="swipe-reception__row reception__row reception__row--${receivingTeam.toLowerCase()}" role="group"
-                    aria-label="${escapeHtml(t('scout.receptionQuality', { name }))}">
-                    <span class="reception__player text-truncate">${escapeHtml(name)}</span>
-                    <div class="d-flex gap-1">${buttons}</div>
-                </div>`;
-            })
-            .join('');
+        el.receptionRows.innerHTML = VP.roster.receptionRows({
+            config,
+            team: receivingTeam,
+            reception: pending.reception,
+            draft: pending.receiver,
+            rowClass: 'swipe-reception__row',
+            small: true
+        });
     }
 
     /** Explica por qué se propuso punto o error («Cayó fuera · 9,4 m»). */
@@ -178,7 +156,8 @@
             actionType: suggestion.actionType,
             actionDetail: suggestion.actionDetail,
             receivingTeam: VP.rules.opponentOf(store.getServingTeam()),
-            reception: null
+            reception: null,
+            receiver: null // Receptor tocado sin nota (3 o más jugadores, ver VP.roster)
         };
         renderSheet();
         // La hoja va a la mitad contraria a la caída: así se sigue viendo dónde cayó
@@ -241,7 +220,7 @@
         if (!drag || event.pointerId !== drag.pointerId) return;
         const { start, end } = drag;
         drag = null;
-        const suggestion = swipe.suggest(start, end);
+        const suggestion = swipe.suggest(start, end, VP.modality.courtMeters(store.getState().config));
         if (!suggestion.isSwipe) {
             // Un toque no dice de dónde a dónde fue el balón: se recuerda cómo se usa
             layer.clearLive();
@@ -291,10 +270,11 @@
             ? t('swipe.matchWon', { team: store.getTeamName(store.getMatchWinner()), a: won.A, b: won.B })
             : t('swipe.setLabel', { set: state.currentSetIndex + 1, a: won.A, b: won.B });
 
-        el.toA.textContent = `${set.timeoutsA}/${MAX_TIMEOUTS_PER_SET}`;
-        el.toB.textContent = `${set.timeoutsB}/${MAX_TIMEOUTS_PER_SET}`;
-        el.timeoutA.disabled = matchOver || set.timeoutsA >= MAX_TIMEOUTS_PER_SET;
-        el.timeoutB.disabled = matchOver || set.timeoutsB >= MAX_TIMEOUTS_PER_SET;
+        const maxTimeouts = store.getMaxTimeouts();
+        el.toA.textContent = `${set.timeoutsA}/${maxTimeouts}`;
+        el.toB.textContent = `${set.timeoutsB}/${maxTimeouts}`;
+        el.timeoutA.disabled = matchOver || set.timeoutsA >= maxTimeouts;
+        el.timeoutB.disabled = matchOver || set.timeoutsB >= maxTimeouts;
         el.undo.disabled = state.points.length === 0;
         el.finish.classList.toggle('btn--pulse', matchOver);
         focus.update({
@@ -383,10 +363,17 @@
             pending.reception = isSame ? null : choice;
             renderReception();
         });
+        delegate(el.receptionRows, 'click', '.reception__receiver', (_event, button) => {
+            if (!pending) return;
+            pending.receiver = button.dataset.receiver;
+            if (pending.reception?.playerId !== pending.receiver) pending.reception = null;
+            renderReception();
+        });
         byId('swipe-reception-switch').addEventListener('click', () => {
             if (!pending) return;
             pending.receivingTeam = VP.rules.opponentOf(pending.receivingTeam);
             pending.reception = null; // la elegida era de un jugador del otro equipo
+            pending.receiver = null;
             renderReception();
         });
         delegate(el.players, 'click', '[data-player]', (_event, button) => commit(button.dataset.player));

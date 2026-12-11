@@ -3,6 +3,7 @@
  * Cada módulo se cuelga de `globalThis.VP`, igual que en el navegador.
  */
 require('../js/core/constants.js');
+require('../js/core/modality.js');
 require('../js/core/utils.js');
 require('../js/core/avatars.js');
 require('../js/core/rules.js');
