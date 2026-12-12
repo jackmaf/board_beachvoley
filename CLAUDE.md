@@ -31,7 +31,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
   **pantalla completa** para dibujar con más espacio, selector del **tema de la app** sin salir de la pizarra y control
   **«A A A»** para agrandar botones y fichas (normal, grande, muy grande).
-- **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config (sin repetir y del mismo género que el compañero).
+- **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config, en el formulario de crear torneo y en «Editar dupla» (sin repetir y respetando la rama del torneo o el género del compañero).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
 - **Recomendaciones con IA** (Config): elige partido (en curso o del historial), dupla, tipo de análisis (**📖 completo**, ≈ 5 min

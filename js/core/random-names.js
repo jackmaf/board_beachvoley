@@ -81,16 +81,18 @@
      * Nombre y apellido al azar.
      * @param {Object} [options]
      * @param {() => number} [options.rng=Math.random] Generador en [0, 1).
+     * @param {'F'|'M'|string} [options.gender] Género preferido (p. ej. rama del torneo).
      * @param {string} [options.partner] Nombre del compañero (para elegir el mismo género).
      * @param {string[]} [options.teammates] Nombres de los compañeros de equipo (3×3…6×6): se
-     *        usa el género del primero que se reconozca. `partner` tiene prioridad.
+     *        usa el género del primero que se reconozca. `gender` tiene prioridad, luego `partner`.
      * @param {string[]} [options.exclude] Nombres ya usados en el formulario.
      * @returns {string}
      */
-    function randomPlayerName({ rng = Math.random, partner, teammates = [], exclude } = {}) {
+    function randomPlayerName({ rng = Math.random, gender, partner, teammates = [], exclude } = {}) {
+        const forced = gender === 'F' || gender === 'M' ? gender : null;
         const known = [partner, ...teammates].map(genderOf).find(Boolean);
-        const gender = known || (rng() < 0.5 ? 'F' : 'M');
-        const names = gender === 'F' ? FEMALE : MALE;
+        const resolved = forced || known || (rng() < 0.5 ? 'F' : 'M');
+        const names = resolved === 'F' ? FEMALE : MALE;
         return unique(() => `${pick(names, rng)} ${pick(SURNAMES, rng)}`, exclude);
     }
 

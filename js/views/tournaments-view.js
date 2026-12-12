@@ -153,8 +153,47 @@
     }
 
     /**
+     * Rellena un input de nombre del formulario de torneo (o «Editar dupla») con un
+     * valor aleatorio sin repetir ninguno del mismo formulario. En jugadores respeta
+     * la rama del torneo (F/M) o, en mixto, el género de sus compañeros.
+     * @param {HTMLInputElement} input
+     * @param {'team'|'player'} kind
+     */
+    function fillRandomName(input, kind) {
+        const inCreate = Boolean(input.closest('#t-dynamic-teams'));
+        if (kind === 'team') {
+            const exclude = inCreate
+                ? qsa('[data-field="name"]', el.teamRows).filter((other) => other !== input).map((other) => other.value)
+                : (getOpenTournament()?.teams || []).filter((n) => n !== input.value);
+            input.value = VP.randomNames.randomTeamName({ lang: i18n.getLanguage(), exclude });
+        } else {
+            const teamScope = input.closest('.team-row') || el.editTeamPlayers;
+            const formScope = inCreate ? el.teamRows : el.editTeamPlayers;
+            const teammates = qsa('.team-player__name', teamScope)
+                .filter((other) => other !== input)
+                .map((other) => other.value);
+            const exclude = qsa('.team-player__name', formScope)
+                .filter((other) => other !== input)
+                .map((other) => other.value);
+            const rawGender = inCreate ? byId('t-gender').value : getOpenTournament()?.gender;
+            const gender = rawGender === 'F' || rawGender === 'M' ? rawGender : undefined;
+            input.value = VP.randomNames.randomPlayerName({ gender, teammates, exclude });
+        }
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    /** Pone el botón 🎲 al final de un input de nombre (dentro de su `.photo-field`). */
+    function attachRandomName(input, kind) {
+        const fragment = byId('tpl-random-name').content.cloneNode(true);
+        VP.language.translate(fragment);
+        const button = qs('.random-name', fragment);
+        button.addEventListener('click', () => fillRandomName(input, kind));
+        input.after(button);
+    }
+
+    /**
      * Pinta los jugadores de un equipo de torneo (fila del formulario o diálogo «Editar»):
-     * uno por jugador de la modalidad, con su selector de foto y, en piso, su dorsal.
+     * uno por jugador de la modalidad, con su selector de foto, botón 🎲 y, en piso, su dorsal.
      * @param {HTMLElement} container
      * @param {string} modalityId
      * @param {{required?:boolean, values?:Object, column?:string}} [options]
@@ -179,6 +218,7 @@
             jersey.hidden = !jerseys;
             container.append(fragment);
             picker.attach(name, PHOTO_KIND.PLAYER);
+            attachRandomName(name, 'player');
             return name;
         });
     }
@@ -219,6 +259,7 @@
         if (!pair) roster.append(players);
         el.teamRows.appendChild(fragment);
         picker.attach(name, PHOTO_KIND.TEAM);
+        attachRandomName(name, 'team');
         buildTeamPlayers(players, modalityId, { required: pair, column: 'col-sm-6' });
 
         // Controles de pago por jugador (pago rápido, club opcional y monto recibido)
@@ -1154,6 +1195,7 @@
 
         prizePanel.init();
         picker.attach(byId('edit-team-name'), PHOTO_KIND.TEAM);
+        attachRandomName(byId('edit-team-name'), 'team');
 
         // Crear torneo
         byId('btn-create-tournament').addEventListener('click', openCreateModal);

@@ -51,3 +51,10 @@ test('dos duplas al azar no se llaman igual', () => {
     const b = randomNames.randomTeamName({ exclude: [a] });
     assert.notEqual(a, b);
 });
+
+test('si se indica género explícito (rama de torneo F/M), manda sobre el compañero', () => {
+    for (let i = 0; i < 15; i++) {
+        assert.equal(randomNames.genderOf(randomNames.randomPlayerName({ gender: 'F', partner: 'Mateo Rojas' })), 'F');
+        assert.equal(randomNames.genderOf(randomNames.randomPlayerName({ gender: 'M', partner: 'Lucía Herrera' })), 'M');
+    }
+});
