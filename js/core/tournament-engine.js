@@ -32,7 +32,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { TOURNAMENT_FORMAT, MATCH_STATUS, SLOT, STANDING_POINTS } = VP.constants;
+    const { TOURNAMENT_FORMAT, MATCH_STATUS, SLOT, STANDING_POINTS, GROUPS_DEFAULTS } = VP.constants;
     const { createId } = VP.utils;
     const { normalizeRules } = VP.rules;
 
@@ -61,7 +61,7 @@
     }
 
     /** Claves de jugador (`p1`…) y dorsal (`n1`…) de un equipo. */
-    const MEMBER_KEY = /^[pn][1-9]d*$/;
+    const MEMBER_KEY = /^[pn][1-9]\d*$/;
 
     /**
      * Copia los jugadores (y dorsales) de un equipo a un hueco (`teamA` / `teamB`) del
@@ -167,6 +167,143 @@
     }
 
     /**
+     * Planifica tamaños equilibrados de grupos (3 o 4 duplas por grupo) para `teamCount` equipos.
+     * Con 6+ duplas todos los grupos quedan de 3 o 4 (nunca de 2 ni de 5).
+     * @param {number} teamCount
+     * @param {number} [preferredSize=3] 3 o 4 duplas por grupo.
+     * @returns {number[]} Tamaños de cada grupo, cuya suma es `teamCount`.
+     */
+    function planGroups(teamCount, preferredSize = GROUPS_DEFAULTS.groupSize) {
+        if (teamCount < 4) return [];
+        if (teamCount < GROUPS_DEFAULTS.minTeams) return [teamCount];
+        const pref = Number(preferredSize) === 4 ? 4 : 3;
+        const numGroups = pref === 4 ? Math.max(2, Math.ceil(teamCount / 4)) : Math.max(2, Math.floor(teamCount / 3));
+        const base = Math.floor(teamCount / numGroups);
+        const extra = teamCount % numGroups;
+        return Array.from({ length: numGroups }, (_, i) => base + (i < extra ? 1 : 0));
+    }
+
+    /**
+     * Construye los cruces de eliminación directa a partir de los grupos,
+     * separando en mitades opuestas del cuadro al 1.º y 2.º del mismo grupo
+     * para evitar revanchas inmediatas en primera ronda.
+     * @param {string[]} groupIds Ej. ['A', 'B', 'C']
+     * @param {number} advancePerGroup 1 o 2
+     * @returns {Array<{group:string, rank:number} | null>} Longitud potencia de 2 (`null` = BYE).
+     */
+    function buildGroupBracketSlots(groupIds, advancePerGroup) {
+        const numGroups = groupIds.length;
+        const total = numGroups * advancePerGroup;
+        const bracketSize = Math.max(2, 2 ** Math.ceil(Math.log2(total)));
+        const seedOrder = bracketSeedOrder(bracketSize); // Ej. 8 → [1,8,4,5,2,7,3,6]
+
+        // Mapa semilla (1-based) → mitad del cuadro (0 = superior, 1 = inferior) y semilla rival
+        const seedMeta = new Map();
+        for (let i = 0; i < seedOrder.length; i++) {
+            const seed = seedOrder[i];
+            const oppSeed = seedOrder[i % 2 === 0 ? i + 1 : i - 1];
+            seedMeta.set(seed, { half: i < seedOrder.length / 2 ? 0 : 1, oppSeed });
+        }
+
+        // Semillas 1..numGroups: primeros de cada grupo
+        const bySeed = new Map();
+        const winnerHalf = new Map();
+        groupIds.forEach((group, idx) => {
+            const seed = idx + 1;
+            bySeed.set(seed, { group, rank: 1 });
+            winnerHalf.set(group, seedMeta.get(seed).half);
+        });
+
+        // Semillas siguientes (2.º de cada grupo): priorizar mitad opuesta y rival de otro grupo
+        if (advancePerGroup >= 2) {
+            const freeSeeds = [];
+            for (let s = numGroups + 1; s <= total; s++) freeSeeds.push(s);
+            groupIds.forEach((group) => {
+                const wantHalf = 1 - winnerHalf.get(group);
+                const pick = (predicate) => {
+                    const idx = freeSeeds.findIndex(predicate);
+                    return idx >= 0 ? freeSeeds.splice(idx, 1)[0] : null;
+                };
+                const diffOpp = (s) => bySeed.get(seedMeta.get(s).oppSeed)?.group !== group;
+                const chosen =
+                    pick((s) => seedMeta.get(s).half === wantHalf && diffOpp(s)) ??
+                    pick((s) => diffOpp(s)) ??
+                    freeSeeds.shift();
+                bySeed.set(chosen, { group, rank: 2 });
+            });
+        }
+
+        return seedOrder.map((seed) => bySeed.get(seed) || null);
+    }
+
+    /**
+     * Genera un torneo de Fase de Grupos (todos contra todos en grupos de 3-4)
+     * seguido de Eliminación Directa con los mejores de cada grupo.
+     * Los partidos de grupos se intercalan (A1, B1, A2, B2…) para dar descanso.
+     */
+    function generateGroupsKnockout(teams, options = {}) {
+        const groupSize = Number(options.groupSize) === 4 ? 4 : GROUPS_DEFAULTS.groupSize;
+        const advancePerGroup = Number(options.advancePerGroup) === 1 ? 1 : GROUPS_DEFAULTS.advancePerGroup;
+        const sizes = planGroups(teams.length, groupSize);
+
+        // 1) Repartir duplas en grupos A, B, C… y crear los Round Robin por grupo
+        const groups = [];
+        const perGroupMatches = [];
+        let cursor = 0;
+        sizes.forEach((size, idx) => {
+            const id = String.fromCharCode(65 + idx);
+            const slice = teams.slice(cursor, cursor + size);
+            cursor += size;
+            groups.push({ id, teams: slice.map((t) => t.name) });
+            const rr = generateRoundRobin(slice).map((m) => ({ ...m, stage: 'group', group: id }));
+            perGroupMatches.push(rr);
+        });
+
+        // Intercalar partidos entre grupos para que las duplas descansen entre juegos
+        const groupMatches = [];
+        const maxLen = Math.max(0, ...perGroupMatches.map((list) => list.length));
+        for (let i = 0; i < maxLen; i++) {
+            perGroupMatches.forEach((list) => {
+                if (list[i]) groupMatches.push(list[i]);
+            });
+        }
+
+        // 2) Crear cuadro de eliminación directa con referencias `sourceA`/`sourceB`
+        const slots = buildGroupBracketSlots(groups.map((g) => g.id), advancePerGroup);
+        const rounds = [];
+        for (let round = 0, count = slots.length / 2; count >= 1; round++, count /= 2) {
+            rounds.push(
+                Array.from({ length: count }, () => ({
+                    ...createMatch(SLOT.TBD, SLOT.TBD, round),
+                    stage: 'knockout'
+                }))
+            );
+        }
+
+        rounds[0].forEach((match, i) => {
+            const a = slots[i * 2];
+            const b = slots[i * 2 + 1];
+            if (a) match.sourceA = a;
+            else match.teamA = SLOT.BYE;
+            if (b) match.sourceB = b;
+            else match.teamB = SLOT.BYE;
+        });
+
+        for (let r = 0; r < rounds.length - 1; r++) {
+            rounds[r].forEach((match, i) => {
+                match.nextMatchId = rounds[r + 1][Math.floor(i / 2)].id;
+                match.nextMatchSlot = i % 2 === 0 ? 'teamA' : 'teamB';
+            });
+        }
+
+        return {
+            groups,
+            groupSettings: { groupSize, advancePerGroup },
+            matches: [...groupMatches, ...rounds.flat()]
+        };
+    }
+
+    /**
      * Crea un torneo nuevo con sus partidos ya generados.
      * @param {Object} input
      * @param {string} input.name
@@ -176,10 +313,13 @@
      * @param {Object} input.rules   Reglas de los partidos.
      * @param {Array<{name:string,p1:string,p2:string}>} input.teams Con `p1…pN` según la modalidad.
      * @param {string} [input.modality] Id de la modalidad (sin él, playa 2×2).
+     * @param {{groupSize?:number, advancePerGroup?:number}} [input.groupSettings] Sólo Grupos + Eliminación.
      */
-    function createTournament({ name, category, gender, format, rules, teams, kotc, modality }) {
+    function createTournament({ name, category, gender, format, rules, teams, kotc, groupSettings, modality }) {
         const isKnockout = format === TOURNAMENT_FORMAT.KNOCKOUT;
+        const isGroupsKnockout = format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
         const isKingOfCourt = format === TOURNAMENT_FORMAT.KING_OF_COURT;
+        const grouped = isGroupsKnockout ? generateGroupsKnockout(teams, groupSettings) : null;
         const tournament = {
             id: createId('t'),
             createdAt: Date.now(),
@@ -191,10 +331,14 @@
             status: 'creado',
             teams: teams.map((t) => t.name),
             // Queen & King of the Court no tiene partidos: es una sola cancha con cola de duplas
-            matches: isKingOfCourt ? [] : isKnockout ? generateKnockout(teams) : generateRoundRobin(teams)
+            matches: isKingOfCourt ? [] : isGroupsKnockout ? grouped.matches : isKnockout ? generateKnockout(teams) : generateRoundRobin(teams)
         };
+        if (isGroupsKnockout) {
+            tournament.groups = grouped.groups;
+            tournament.groupSettings = grouped.groupSettings;
+        }
         if (VP.modality.isValid(modality)) tournament.modality = modality;
-        if (isKnockout) resolveByes(tournament);
+        if (isKnockout || isGroupsKnockout) resolveByes(tournament);
         if (isKingOfCourt) tournament.kotc = VP.kotcEngine.createState(teams, kotc);
         return tournament;
     }
@@ -242,13 +386,16 @@
      * @returns {boolean} `true` si cambió algo.
      */
     function resolveByes(tournament) {
-        if (tournament.format !== TOURNAMENT_FORMAT.KNOCKOUT) return false;
+        const isKo = tournament.format === TOURNAMENT_FORMAT.KNOCKOUT;
+        const isGroupsKo = tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
+        if (!isKo && !isGroupsKo) return false;
+        const pool = isGroupsKo ? tournament.matches.filter((m) => m.stage === 'knockout') : tournament.matches;
         let changed = false;
         let keepGoing = true;
 
         while (keepGoing) {
             keepGoing = false;
-            for (const match of tournament.matches) {
+            for (const match of pool) {
                 if (match.status === MATCH_STATUS.FINISHED) continue;
                 const aBye = match.teamA === SLOT.BYE;
                 const bBye = match.teamB === SLOT.BYE;
@@ -269,10 +416,115 @@
     }
 
     /**
+     * Clasificación de cada grupo en un torneo «Grupos + Eliminación directa».
+     * Incluye todas las duplas del grupo (incluso con 0 partidos jugados),
+     * progreso y marca de clasificados (`qualified` / `confirmed`).
+     */
+    function computeGroupStandings(tournament) {
+        if (tournament.format !== TOURNAMENT_FORMAT.GROUPS_KNOCKOUT || !tournament.groups?.length) return [];
+        const advance = tournament.groupSettings?.advancePerGroup ?? GROUPS_DEFAULTS.advancePerGroup;
+
+        return tournament.groups.map((group) => {
+            const matches = tournament.matches.filter((m) => m.stage === 'group' && m.group === group.id);
+            const table = new Map(
+                group.teams.map((team) => [team, { team, played: 0, won: 0, lost: 0, setsFor: 0, setsAgainst: 0, points: 0 }])
+            );
+            let done = 0;
+            matches.forEach((match) => {
+                if (!isRealTeam(match.teamA) || !isRealTeam(match.teamB)) return;
+                const rowA = table.get(match.teamA);
+                const rowB = table.get(match.teamB);
+                if (!rowA || !rowB) return;
+                const winnerSlot = getWinnerSlot(match);
+                const score = parseScore(match.score);
+                if (!winnerSlot || !score) return;
+                done++;
+                const [winner, loser] = winnerSlot === 'teamA' ? [rowA, rowB] : [rowB, rowA];
+                rowA.played++;
+                rowB.played++;
+                rowA.setsFor += score.a;
+                rowA.setsAgainst += score.b;
+                rowB.setsFor += score.b;
+                rowB.setsAgainst += score.a;
+                winner.won++;
+                winner.points += STANDING_POINTS.win;
+                loser.lost++;
+                loser.points += STANDING_POINTS.loss;
+            });
+
+            const total = matches.length;
+            const complete = total > 0 && done === total;
+            const rows = [...table.values()]
+                .sort(
+                    (x, y) =>
+                        y.points - x.points ||
+                        y.setsFor - y.setsAgainst - (x.setsFor - x.setsAgainst) ||
+                        y.setsFor - x.setsFor ||
+                        x.team.localeCompare(y.team)
+                )
+                .map((row, idx) => ({
+                    ...row,
+                    rank: idx + 1,
+                    qualified: idx < advance,
+                    confirmed: complete && idx < advance
+                }));
+
+            return { id: group.id, done, total, complete, rows };
+        });
+    }
+
+    /** Busca una dupla (con sus jugadores y dorsales) dentro de los partidos del torneo. */
+    function findTeamWithPlayers(tournament, teamName) {
+        const size = VP.modality.teamSize(tournament);
+        for (const match of tournament.matches || []) {
+            const slot = match.teamA === teamName ? 'teamA' : match.teamB === teamName ? 'teamB' : null;
+            if (slot) return getSlotTeam(match, slot, size);
+        }
+        return { name: teamName };
+    }
+
+    /**
+     * Llena automáticamente las llaves de eliminación directa cuando un grupo
+     * termina todos sus partidos, y resuelve los BYE que queden listos.
+     * @returns {boolean} `true` si cambió algún hueco.
+     */
+    function syncGroupKnockout(tournament) {
+        if (tournament.format !== TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) return false;
+        const tables = computeGroupStandings(tournament);
+        const byGroup = new Map(tables.map((g) => [g.id, g]));
+        let changed = false;
+
+        tournament.matches.forEach((match) => {
+            if (match.stage !== 'knockout') return;
+            [['teamA', 'sourceA'], ['teamB', 'sourceB']].forEach(([slot, sourceKey]) => {
+                const source = match[sourceKey];
+                if (!source) return;
+                const group = byGroup.get(source.group);
+                const qualifier = group?.complete ? group.rows[source.rank - 1]?.team : null;
+                const nextTeam = qualifier ? findTeamWithPlayers(tournament, qualifier) : { name: SLOT.TBD };
+
+                if (match[slot] === nextTeam.name) return;
+                if (match.status === MATCH_STATUS.FINISHED && !match.walkover) return;
+                if (match.walkover) {
+                    match.status = MATCH_STATUS.SCHEDULED;
+                    delete match.walkover;
+                    delete match.winner;
+                    match.score = '0 - 0';
+                }
+                assignTeam(match, slot, nextTeam);
+                changed = true;
+            });
+        });
+
+        if (resolveByes(tournament)) changed = true;
+        return changed;
+    }
+
+    /**
      * Registra el resultado de un partido (sets ganados por cada dupla) y, en
-     * eliminación directa, hace avanzar al ganador.
+     * eliminación directa o fase de grupos, actualiza el avance correspondiente.
      *
-     * Si se corrige un resultado y cambia el ganador, se reemplaza al clasificado
+     * Si se corrige un resultado y cambia el ganador o clasificado, se reemplaza
      * en la ronda siguiente, salvo que ese partido ya se haya jugado (sería
      * inconsistente), en cuyo caso se devuelve un error.
      *
@@ -285,6 +537,35 @@
 
         const newWinner = setsA > setsB ? 'teamA' : 'teamB';
         const previousWinner = getWinnerSlot(match);
+
+        // En Grupos + Eliminación, impedir corregir un partido de grupo si cambiaría
+        // un clasificado cuyo cruce de eliminación directa ya fue jugado.
+        if (tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT && match.stage === 'group' && match.status === MATCH_STATUS.FINISHED) {
+            const playedDeps = tournament.matches.filter(
+                (m) =>
+                    m.stage === 'knockout' &&
+                    m.status === MATCH_STATUS.FINISHED &&
+                    !m.walkover &&
+                    (m.sourceA?.group === match.group || m.sourceB?.group === match.group)
+            );
+            if (playedDeps.length) {
+                const prevSnapshot = { status: match.status, score: match.score, winner: match.winner };
+                match.score = `${setsA} - ${setsB}`;
+                match.winner = newWinner;
+                const afterGroup = computeGroupStandings(tournament).find((g) => g.id === match.group);
+                Object.assign(match, prevSnapshot);
+                const wouldBreak = playedDeps.some((dep) =>
+                    [['teamA', 'sourceA'], ['teamB', 'sourceB']].some(([slot, sk]) => {
+                        const src = dep[sk];
+                        if (!src || src.group !== match.group) return false;
+                        return afterGroup?.rows[src.rank - 1]?.team !== dep[slot];
+                    })
+                );
+                if (wouldBreak) {
+                    return { ok: false, code: 'nextMatchPlayed', error: 'No se puede cambiar el ganador: el siguiente partido ya se jugó.' };
+                }
+            }
+        }
 
         if (previousWinner && previousWinner !== newWinner && match.nextMatchId) {
             const next = findMatch(tournament, match.nextMatchId);
@@ -308,6 +589,13 @@
         if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT) {
             advanceWinner(tournament, match);
             resolveByes(tournament);
+        } else if (tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            if (match.stage === 'group') {
+                syncGroupKnockout(tournament);
+            } else {
+                advanceWinner(tournament, match);
+                resolveByes(tournament);
+            }
         }
         return { ok: true };
     }
@@ -325,13 +613,167 @@
     }
 
     /**
-     * Agrupa los partidos de eliminación directa por ronda.
-     * Los torneos antiguos no guardaban `round`: se deduce por posición,
-     * sabiendo que la primera ronda tiene (n + 1) / 2 partidos.
+     * ¿Se pueden rotar/sortear los cruces del torneo?
+     * Sólo si es Round Robin, Eliminación Directa o Grupos + Eliminación,
+     * tiene el mínimo de duplas y todavía no se jugó ningún partido real.
+     */
+    function canReshuffle(tournament) {
+        if (!tournament || tournament.kotc) return false;
+        const allowed =
+            tournament.format === TOURNAMENT_FORMAT.ROUND_ROBIN ||
+            tournament.format === TOURNAMENT_FORMAT.KNOCKOUT ||
+            tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
+        if (!allowed) return false;
+        const min = tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT ? GROUPS_DEFAULTS.minTeams : 3;
+        if ((tournament.teams || []).length < min) return false;
+        return getProgress(tournament).done === 0;
+    }
+
+    /** Reconstruye los equipos completos (con jugadores y dorsales) desde los partidos actuales. */
+    function extractTeams(tournament) {
+        const size = VP.modality.teamSize(tournament);
+        return (tournament.teams || []).map((name) => {
+            for (const match of tournament.matches || []) {
+                const slot = match.teamA === name ? 'teamA' : match.teamB === name ? 'teamB' : null;
+                if (!slot) continue;
+                return getSlotTeam(match, slot, size);
+            }
+            return { name };
+        });
+    }
+
+    /** Mezcla una copia del array (Fisher-Yates). */
+    function shuffleArray(items, rng = Math.random) {
+        const copy = [...items];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    }
+
+    /** Firma de los cruces actuales para evitar que al rotar salga exactamente lo mismo. */
+    function matchupsSignature(tournament) {
+        if (tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            return (tournament.groups || [])
+                .map((g) => [...g.teams].sort().join('::'))
+                .sort()
+                .join('|');
+        }
+        if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT) {
+            const firstRound = getKnockoutRounds(tournament)[0] || [];
+            return firstRound
+                .map((m) => [m.teamA, m.teamB].sort().join('::'))
+                .sort()
+                .join('|');
+        }
+        return (tournament.matches || []).map((m) => `${m.teamA}::${m.teamB}`).join('|');
+    }
+
+    /**
+     * Rota/sortea aleatoriamente los cruces (o los grupos) del torneo cuando aún no se jugó
+     * ningún partido. Conserva nombres de jugadores, dorsales y pagos (`teams`
+     * mantiene el orden original de inscripción).
+     * @param {Object} tournament
+     * @param {() => number} [rng=Math.random] Generador para tests deterministas.
+     * @returns {{ok:true} | {ok:false, code:string, error:string}}
+     */
+    function reshuffleMatches(tournament, rng = Math.random) {
+        if (!canReshuffle(tournament)) {
+            return { ok: false, code: 'cannotReshuffle', error: 'No se pueden rotar los cruces una vez iniciados los partidos.' };
+        }
+        const teams = extractTeams(tournament);
+        const before = matchupsSignature(tournament);
+        const isKnockout = tournament.format === TOURNAMENT_FORMAT.KNOCKOUT;
+        const isGroupsKo = tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
+
+        // Intentar varias veces para garantizar un sorteo visiblemente distinto al actual
+        for (let attempt = 0; attempt < 12; attempt++) {
+            const shuffled = shuffleArray(teams, rng);
+            if (isGroupsKo) {
+                const grouped = generateGroupsKnockout(shuffled, tournament.groupSettings);
+                const trial = { ...tournament, groups: grouped.groups, matches: grouped.matches };
+                resolveByes(trial);
+                if (matchupsSignature(trial) !== before || attempt === 11) {
+                    tournament.groups = trial.groups;
+                    tournament.matches = trial.matches;
+                    return { ok: true };
+                }
+            } else {
+                const candidate = isKnockout ? generateKnockout(shuffled) : generateRoundRobin(shuffled);
+                const trial = { ...tournament, matches: candidate };
+                if (isKnockout) resolveByes(trial);
+                if (matchupsSignature(trial) !== before || attempt === 11) {
+                    tournament.matches = trial.matches;
+                    return { ok: true };
+                }
+            }
+        }
+        return { ok: true };
+    }
+
+    /**
+     * Cambia la posición de un partido en la lista de juego (p. ej. pasar el
+     * partido 4 al partido 1). No altera los enlaces `nextMatchId` del cuadro.
+     * @param {Object} tournament
+     * @param {number} fromIndex Índice actual (0-based).
+     * @param {number} toIndex   Índice destino (0-based).
+     * @returns {boolean} `true` si cambió el orden.
+     */
+    function reorderMatch(tournament, fromIndex, toIndex) {
+        const matches = tournament?.matches;
+        if (!Array.isArray(matches)) return false;
+        if (fromIndex < 0 || fromIndex >= matches.length || toIndex < 0 || toIndex >= matches.length) return false;
+        if (fromIndex === toIndex) return false;
+        const [moved] = matches.splice(fromIndex, 1);
+        matches.splice(toIndex, 0, moved);
+        return true;
+    }
+
+    /**
+     * Agrupa los partidos de eliminación directa por ronda, respetando el árbol
+     * del cuadro (`nextMatchId` + `nextMatchSlot`) aunque el usuario haya movido
+     * el orden de juego en la lista de partidos.
+     * Los torneos antiguos sin `round` se deducen por posición.
      * @returns {TournamentMatch[][]}
      */
     function getKnockoutRounds(tournament) {
-        const { matches } = tournament;
+        const matches =
+            tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT
+                ? (tournament.matches || []).filter((m) => m.stage === 'knockout')
+                : tournament.matches || [];
+        if (!matches.length) return [];
+
+        // Si los partidos forman un árbol completo hacia la final, ordenar cada ronda
+        // siguiendo `teamA` antes que `teamB` para que el cuadro nunca se cruce al reordenar
+        const finals = matches.filter((m) => !m.nextMatchId);
+        if (finals.length === 1 && matches.length > 1) {
+            const byParent = new Map();
+            matches.forEach((m) => {
+                if (!m.nextMatchId) return;
+                const list = byParent.get(m.nextMatchId) || [];
+                list.push(m);
+                byParent.set(m.nextMatchId, list);
+            });
+            const rounds = [[finals[0]]];
+            let visited = 1;
+            while (true) {
+                const prev = [];
+                rounds[0].forEach((parent) => {
+                    const children = byParent.get(parent.id) || [];
+                    const slotA = children.find((c) => c.nextMatchSlot === 'teamA');
+                    const slotB = children.find((c) => c.nextMatchSlot === 'teamB');
+                    if (slotA) prev.push(slotA);
+                    if (slotB) prev.push(slotB);
+                });
+                if (!prev.length) break;
+                rounds.unshift(prev);
+                visited += prev.length;
+                if (visited > matches.length) break;
+            }
+            if (visited === matches.length) return rounds;
+        }
+
         if (matches.every((m) => Number.isInteger(m.round))) {
             const rounds = [];
             matches.forEach((m) => (rounds[m.round] = rounds[m.round] || []).push(m));
@@ -410,8 +852,12 @@
         }
         if (!tournament.matches.length) return null;
 
-        if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT) {
-            const final = tournament.matches.find((m) => !m.nextMatchId);
+        if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT || tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            const pool =
+                tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT
+                    ? tournament.matches.filter((m) => m.stage === 'knockout')
+                    : tournament.matches;
+            const final = pool.find((m) => !m.nextMatchId);
             const slot = final && getWinnerSlot(final);
             return slot && isRealTeam(final[slot]) ? final[slot] : null;
         }
@@ -435,18 +881,26 @@
         isRealTeam,
         isPlayable,
         bracketSeedOrder,
+        planGroups,
+        buildGroupBracketSlots,
         generateRoundRobin,
         generateKnockout,
+        generateGroupsKnockout,
         createTournament,
         findMatch,
         parseScore,
         getWinnerSlot,
         getSlotTeam,
         resolveByes,
+        syncGroupKnockout,
         recordResult,
         setMatchTeam,
+        canReshuffle,
+        reshuffleMatches,
+        reorderMatch,
         getKnockoutRounds,
         getRoundLabel,
+        computeGroupStandings,
         computeStandings,
         getChampion,
         getProgress

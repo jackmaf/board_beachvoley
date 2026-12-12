@@ -432,7 +432,9 @@
      * @returns {RankGroup[]}
      */
     function getRankGroups(tournament) {
-        if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT) return knockoutGroups(tournament);
+        if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT || tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            return knockoutGroups(tournament);
+        }
         if (tournament.format === TOURNAMENT_FORMAT.ROUND_ROBIN) return roundRobinGroups(tournament);
         if (tournament.format === TOURNAMENT_FORMAT.KING_OF_COURT) return kingOfCourtGroups(tournament);
         return [];

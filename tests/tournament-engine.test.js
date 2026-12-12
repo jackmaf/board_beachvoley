@@ -109,3 +109,162 @@ test('clasificación Round Robin: 2 pts por victoria, 1 por derrota y desempate 
     assert.ok(table.every((r) => r.points === 3));
     assert.equal(engine.getChampion(t), 'D1');
 });
+
+test('rotar cruces: cambia los emparejamientos en eliminación directa sin perder jugadores ni pagos y se bloquea tras jugar', () => {
+    const t = create(TOURNAMENT_FORMAT.KNOCKOUT, 4);
+    assert.equal(engine.canReshuffle(t), true);
+    const originalTeams = [...t.teams];
+    const firstRoundPairs = () =>
+        engine.getKnockoutRounds(t)[0].map((m) => [m.teamA, m.teamB].sort().join(' vs ')).sort();
+    const before = firstRoundPairs();
+
+    // RNG determinista que varía el orden
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const res = engine.reshuffleMatches(t, rng);
+    assert.equal(res.ok, true);
+    assert.notDeepEqual(firstRoundPairs(), before, 'los cruces de primera ronda deben cambiar');
+    assert.deepEqual(t.teams, originalTeams, 'conserva el orden de inscripción de las duplas');
+
+    // Todos los jugadores siguen presentes tras rotar
+    const p1s = engine.getKnockoutRounds(t)[0].flatMap((m) => [m.teamA_p1, m.teamB_p1]).sort();
+    assert.deepEqual(p1s, ['J1a', 'J2a', 'J3a', 'J4a']);
+
+    // Al jugar un partido ya no se puede rotar
+    engine.recordResult(t, t.matches[0].id, 2, 0);
+    assert.equal(engine.canReshuffle(t), false);
+    assert.equal(engine.reshuffleMatches(t).code, 'cannotReshuffle');
+});
+
+test('rotar cruces: en Round Robin cambia el orden de partidos y con 2 duplas no aplica', () => {
+    const small = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 2);
+    assert.equal(engine.canReshuffle(small), false);
+
+    const t = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 4);
+    const before = t.matches.map((m) => `${m.teamA} vs ${m.teamB}`);
+    let seed = 42;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    assert.equal(engine.reshuffleMatches(t, rng).ok, true);
+    assert.equal(t.matches.length, 6);
+    assert.notDeepEqual(t.matches.map((m) => `${m.teamA} vs ${m.teamB}`), before);
+});
+
+test('reordenar partidos: mueve el partido 4 al puesto 1 sin romper el cuadro de eliminación', () => {
+    const rr = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 4); // 6 partidos
+    const fourthId = rr.matches[3].id;
+    assert.equal(engine.reorderMatch(rr, 3, 0), true);
+    assert.equal(rr.matches[0].id, fourthId);
+    assert.equal(engine.reorderMatch(rr, 0, 0), false);
+    assert.equal(engine.reorderMatch(rr, -1, 2), false);
+
+    // En eliminación directa, mover el 4.º partido al 1.º mantiene el árbol del cuadro intacto
+    const ko = create(TOURNAMENT_FORMAT.KNOCKOUT, 8);
+    const roundsBefore = engine.getKnockoutRounds(ko).map((r) => r.map((m) => m.id));
+    const q4 = ko.matches[3];
+    assert.equal(engine.reorderMatch(ko, 3, 0), true);
+    assert.equal(ko.matches[0].id, q4.id, 'en la lista de juego ahora es el Partido 1');
+
+    const roundsAfter = engine.getKnockoutRounds(ko).map((r) => r.map((m) => m.id));
+    assert.deepEqual(roundsAfter, roundsBefore, 'el cuadro visual sigue alineado con sus enlaces');
+
+    // Ganar el partido movido avanza al hueco correcto de semifinal
+    assert.equal(engine.recordResult(ko, q4.id, 2, 0).ok, true);
+    const nextMatch = engine.findMatch(ko, q4.nextMatchId);
+    assert.equal(nextMatch[q4.nextMatchSlot], q4.teamA);
+});
+
+test('Grupos + Eliminación: planGroups reparte siempre en grupos equilibrados de 3 o 4 duplas', () => {
+    assert.deepEqual(engine.planGroups(6, 3), [3, 3]);
+    assert.deepEqual(engine.planGroups(7, 3), [4, 3]);
+    assert.deepEqual(engine.planGroups(8, 4), [4, 4]);
+    assert.deepEqual(engine.planGroups(9, 3), [3, 3, 3]);
+    assert.deepEqual(engine.planGroups(9, 4), [3, 3, 3]);
+    assert.deepEqual(engine.planGroups(10, 3), [4, 3, 3]);
+    assert.deepEqual(engine.planGroups(12, 3), [3, 3, 3, 3]);
+    assert.deepEqual(engine.planGroups(12, 4), [4, 4, 4]);
+    assert.deepEqual(engine.planGroups(16, 4), [4, 4, 4, 4]);
+});
+
+test('Grupos + Eliminación (6 duplas, 2 grupos de 3, pasan 2): cruces 1.º A vs 2.º B, avance automático y campeón', () => {
+    const t = engine.createTournament({
+        name: 'Playa 2x2',
+        category: 'A',
+        gender: 'X',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 3 },
+        groupSettings: { groupSize: 3, advancePerGroup: 2 },
+        teams: teams(6)
+    });
+    assert.equal(t.groups.length, 2);
+    assert.deepEqual(t.groups[0].teams, ['D1', 'D2', 'D3']);
+    assert.deepEqual(t.groups[1].teams, ['D4', 'D5', 'D6']);
+
+    const groupMatches = t.matches.filter((m) => m.stage === 'group');
+    const koRounds = engine.getKnockoutRounds(t);
+    assert.equal(groupMatches.length, 6, '3 partidos por grupo × 2 grupos');
+    assert.equal(koRounds.length, 2, 'Semifinales + Final');
+    assert.equal(koRounds[0].length, 2);
+
+    // Verificar cruces cruzados: 1.º A vs 2.º B y 1.º B vs 2.º A
+    const [semi1, semi2] = koRounds[0];
+    assert.deepEqual(semi1.sourceA, { group: 'A', rank: 1 });
+    assert.deepEqual(semi1.sourceB, { group: 'B', rank: 2 });
+    assert.deepEqual(semi2.sourceA, { group: 'B', rank: 1 });
+    assert.deepEqual(semi2.sourceB, { group: 'A', rank: 2 });
+
+    // Jugar todos los partidos del Grupo A (gana siempre el primero: D1 > D2 > D3)
+    groupMatches.filter((m) => m.group === 'A').forEach((m) => {
+        assert.equal(engine.recordResult(t, m.id, 2, 0).ok, true);
+    });
+    assert.equal(semi1.teamA, 'D1', '1.º A pasa automáticamente a Semi 1');
+    assert.equal(semi1.teamA_p1, 'J1a', 'conserva sus jugadores');
+    assert.equal(semi2.teamB, 'D2', '2.º A pasa automáticamente a Semi 2');
+    assert.equal(semi1.teamB, SLOT.TBD, 'Grupo B aún no termina');
+
+    // Jugar Grupo B (D4 > D5 > D6)
+    groupMatches.filter((m) => m.group === 'B').forEach((m) => {
+        assert.equal(engine.recordResult(t, m.id, 2, 0).ok, true);
+    });
+    assert.equal(semi1.teamB, 'D5');
+    assert.equal(semi2.teamA, 'D4');
+
+    // Jugar Semis y Final
+    assert.equal(engine.recordResult(t, semi1.id, 2, 0).ok, true); // gana D1
+    assert.equal(engine.recordResult(t, semi2.id, 2, 1).ok, true); // gana D4
+    const final = koRounds[1][0];
+    assert.equal(final.teamA, 'D1');
+    assert.equal(final.teamB, 'D4');
+
+    // No se puede alterar un resultado del Grupo A que cambiaría a D1 si Semi 1 ya se jugó
+    const a1 = groupMatches.find((m) => m.group === 'A' && m.teamA === 'D1' && m.teamB === 'D2');
+    assert.equal(engine.recordResult(t, a1.id, 0, 2).code, 'nextMatchPlayed');
+
+    assert.equal(engine.recordResult(t, final.id, 2, 0).ok, true);
+    assert.equal(engine.getChampion(t), 'D1');
+});
+
+test('Grupos + Eliminación (9 duplas, 3 grupos de 3, pasan 2): BYEs se resuelven al cerrar el grupo y rotar grupos funciona', () => {
+    const t = engine.createTournament({
+        name: 'Playa 9',
+        category: 'A',
+        gender: 'M',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 1 },
+        groupSettings: { groupSize: 3, advancePerGroup: 2 },
+        teams: teams(9)
+    });
+    assert.equal(t.groups.length, 3);
+    assert.equal(engine.canReshuffle(t), true);
+    const groupsBefore = t.groups.map((g) => [...g.teams].sort().join(',')).sort();
+    let seed = 7;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    assert.equal(engine.reshuffleMatches(t, rng).ok, true);
+    assert.notDeepEqual(t.groups.map((g) => [...g.teams].sort().join(',')).sort(), groupsBefore);
+
+    // Cerrar todos los grupos: los BYE de Cuartos deben avanzar solos a Semifinales
+    t.matches.filter((m) => m.stage === 'group').forEach((m) => engine.recordResult(t, m.id, 1, 0));
+    const [quarters, semis] = engine.getKnockoutRounds(t);
+    assert.equal(quarters.length, 4);
+    assert.equal(quarters.filter((m) => m.walkover).length, 2, '6 clasificados → 2 pases por BYE');
+    assert.equal(semis.flatMap((m) => [m.teamA, m.teamB]).filter(engine.isRealTeam).length, 2);
+});

@@ -16,10 +16,11 @@
     const VP = (root.VP = root.VP || {});
     const { byId, qs, qsa, delegate, openModal, closeModal } = VP.dom;
     const { escapeHtml, pickTeamEmoji, toInt } = VP.utils;
-    const { TOURNAMENT_FORMAT, MATCH_STATUS, SLOT, STANDING_POINTS, KOTC_DEFAULTS } = VP.constants;
+    const { TOURNAMENT_FORMAT, MATCH_STATUS, SLOT, STANDING_POINTS, KOTC_DEFAULTS, GROUPS_DEFAULTS } = VP.constants;
     const engine = VP.tournamentEngine;
     const prizeEngine = VP.prizeEngine;
     const prizePanel = VP.views.prizePanel;
+    const bracketTree = VP.bracketTree;
     const storage = VP.storage;
     const i18n = VP.i18n;
     const { t } = i18n;
@@ -38,7 +39,8 @@
         tournamentId: null,
         matchId: null,
         slot: null,
-        activeTab: 'fixture'
+        activeTab: 'fixture',
+        stageFilter: 'all'
     };
 
     // Referencias al DOM (se rellenan en init)
@@ -114,18 +116,26 @@
             .map((tour) => {
                 const champion = engine.getChampion(tour);
                 return `
-                <button type="button" class="tournament-card" data-tournament-id="${escapeHtml(tour.id)}">
-                    <span class="tournament-card__title">${escapeHtml(tour.name)}</span>
-                    <span class="tournament-card__meta d-flex flex-wrap justify-content-between gap-2">
-                        <span>${escapeHtml(describeTournament(tour))}</span>
-                        <span class="badge text-bg-light">${escapeHtml(i18n.formatLabel(tour.format))}</span>
-                    </span>
-                    <span class="tournament-card__progress">
-                        ${describeProgress(tour)}
-                        ${champion ? `· 🏆 <strong>${escapeHtml(champion)}</strong>` : ''}
-                    </span>
-                    ${prizeBadgeHtml(tour)}
-                </button>`;
+                <div class="tournament-card">
+                    <button type="button" class="tournament-card__open" data-tournament-id="${escapeHtml(tour.id)}">
+                        <span class="tournament-card__title">${escapeHtml(tour.name)}</span>
+                        <span class="tournament-card__meta d-flex flex-wrap justify-content-between gap-2">
+                            <span>${escapeHtml(describeTournament(tour))}</span>
+                            <span class="badge text-bg-light">${escapeHtml(i18n.formatLabel(tour.format))}</span>
+                        </span>
+                        <span class="tournament-card__progress">
+                            ${describeProgress(tour)}
+                            ${champion ? `· 🏆 <strong>${escapeHtml(champion)}</strong>` : ''}
+                        </span>
+                        ${prizeBadgeHtml(tour)}
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm btn--icon tournament-card__delete"
+                        data-delete-tournament="${escapeHtml(tour.id)}"
+                        title="${escapeHtml(t('detail.delete'))}"
+                        aria-label="${escapeHtml(t('tournaments.deleteCardLabel', { name: tour.name }))}">
+                        <span aria-hidden="true">🗑️</span>
+                    </button>
+                </div>`;
             })
             .join('');
     }
@@ -226,6 +236,7 @@
         renumberTeamRows();
         prizePanel.syncTeamRowPayments();
         prizePanel.renderCreatePreview();
+        renderGroupPreview();
         // Enfocar lo primero que hay que escribir para agilizar la carga
         (pair ? qs('[data-field="p1"]', row) : name)?.focus();
     }
@@ -257,11 +268,44 @@
         });
     }
 
-    /** Muestra las reglas de sets o las de Queen & King según el formato elegido. */
+    /** Muestra la vista previa de grupos y llaves en el formulario de creación. */
+    function renderGroupPreview() {
+        const preview = byId('t-groups-preview');
+        if (!preview || byId('t-format').value !== TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) return;
+        const count = collectTeamRows().length;
+        const min = GROUPS_DEFAULTS.minTeams;
+        if (count < min) {
+            preview.textContent = t('groupsForm.previewMin', { count, min });
+            return;
+        }
+        const size = toInt(byId('t-group-size').value, GROUPS_DEFAULTS.groupSize);
+        const advance = toInt(byId('t-group-advance').value, GROUPS_DEFAULTS.advancePerGroup);
+        const sizes = engine.planGroups(count, size);
+        const qualifiers = sizes.length * advance;
+        const bracketSize = Math.max(2, 2 ** Math.ceil(Math.log2(qualifiers)));
+        const rounds = Math.max(1, Math.log2(bracketSize));
+        const startRound = i18n.roundLabel(0, rounds);
+        const byes = bracketSize - qualifiers;
+        const byeNote = byes > 0 ? ` · ${t('groupsForm.previewByes', { count: byes })}` : '';
+        preview.textContent = t('groupsForm.preview', {
+            teams: count,
+            groups: sizes.length,
+            sizes: sizes.join(' + '),
+            qualifiers,
+            round: startRound,
+            byes: byeNote
+        });
+    }
+
+    /** Muestra las reglas de sets, grupos o Queen & King según el formato elegido. */
     function syncFormatPanels() {
-        const isKingOfCourt = byId('t-format').value === TOURNAMENT_FORMAT.KING_OF_COURT;
+        const format = byId('t-format').value;
+        const isKingOfCourt = format === TOURNAMENT_FORMAT.KING_OF_COURT;
+        const isGroupsKnockout = format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
         byId('t-rules-kotc').hidden = !isKingOfCourt;
+        byId('t-rules-groups').hidden = !isGroupsKnockout;
         byId('t-rules-sets').hidden = isKingOfCourt;
+        renderGroupPreview();
     }
 
     function openCreateModal() {
@@ -332,9 +376,10 @@
         const format = byId('t-format').value;
 
         const isKingOfCourt = format === TOURNAMENT_FORMAT.KING_OF_COURT;
-        const minTeams = isKingOfCourt ? KOTC_DEFAULTS.minTeams : MIN_TEAMS;
+        const isGroupsKnockout = format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
+        const minTeams = isKingOfCourt ? KOTC_DEFAULTS.minTeams : isGroupsKnockout ? GROUPS_DEFAULTS.minTeams : MIN_TEAMS;
         if (teams.length < minTeams) {
-            const why = isKingOfCourt ? ` ${t('kotc.minTeamsWhy')}` : '';
+            const why = isKingOfCourt ? ` ${t('kotc.minTeamsWhy')}` : isGroupsKnockout ? ` ${t('groupsForm.minTeamsWhy')}` : '';
             toast(`${t('tournamentForm.minTeams', { count: minTeams })}${why}`, { type: 'error' });
             return;
         }
@@ -369,6 +414,10 @@
                 ptsTiebreak: toInt(byId('t-pts-tiebreak').value, VP.modality.defaultRules(formModality()).ptsTiebreak)
             },
             teams,
+            groupSettings: {
+                groupSize: toInt(byId('t-group-size').value, GROUPS_DEFAULTS.groupSize),
+                advancePerGroup: toInt(byId('t-group-advance').value, GROUPS_DEFAULTS.advancePerGroup)
+            },
             kotc: {
                 targetPoints: toInt(byId('t-kotc-target').value, KOTC_DEFAULTS.targetPoints),
                 timeLimitMinutes: toInt(byId('t-kotc-minutes').value, 0)
@@ -410,14 +459,20 @@
      */
     function openDetail(tournamentId, tab = 'fixture') {
         context.tournamentId = tournamentId;
-        const update = storage.updateTournament(tournamentId, (tour) => engine.resolveByes(tour));
+        context.stageFilter = 'all';
+        const update = storage.updateTournament(tournamentId, (tour) => {
+            engine.resolveByes(tour);
+            engine.syncGroupKnockout(tour);
+        });
         if (!update) {
             toast(t('tournaments.notFound'), { type: 'error' });
             return;
         }
-        const isKnockout = update.tournament.format === TOURNAMENT_FORMAT.KNOCKOUT;
-        // Mostrar sólo las pestañas que aplican al formato
-        qs('[data-tab="bracket"]', el.tabs).hidden = !isKnockout;
+        const { format } = update.tournament;
+        const isKnockout = format === TOURNAMENT_FORMAT.KNOCKOUT;
+        const isGroupsKo = format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
+        // Mostrar sólo las pestañas que aplican al formato (Grupos + Eliminación muestra todas)
+        qs('[data-tab="bracket"]', el.tabs).hidden = !isKnockout && !isGroupsKo;
         qs('[data-tab="standings"]', el.tabs).hidden = isKnockout;
         context.activeTab = qs(`[data-tab="${tab}"]`, el.tabs)?.hidden === false ? tab : 'fixture';
 
@@ -451,6 +506,7 @@
         if (context.activeTab === 'standings') renderStandings(tour);
         if (context.activeTab === 'bracket') renderBracket(tour);
         if (context.activeTab === 'prizes') prizePanel.render(tour.id, { onChange: renderList });
+        if (el.modalBracketFull?.open) renderBracketFull(tour);
     }
 
     /** Activa la pestaña seleccionada y muestra su panel. */
@@ -467,19 +523,17 @@
 
     /** HTML de un hueco (dupla) dentro de la tarjeta de partido. */
     function teamSlotHtml(match, slot, { canEdit, isWinner, tourModality }) {
-        const name = match[slot];
-        const players = VP.modality.teamPlayers(engine.getSlotTeam(match, slot), tourModality);
-        const placeholderText = { [SLOT.TBD]: t('tournaments.tbd'), [SLOT.BYE]: t('tournaments.bye') };
-        const isPlaceholder = name in placeholderText;
+        const info = bracketTree.slotLabel(match, slot);
+        const players = info.real ? VP.modality.teamPlayers(engine.getSlotTeam(match, slot), tourModality) : [];
 
         return `
             <div class="match-card__team ${isWinner ? 'match-card__team--winner' : ''}">
-                ${isPlaceholder
-                    ? '<span aria-hidden="true">⏳</span>'
-                    : `<img class="avatar avatar--md" src="${escapeHtml(VP.photos.teamSrc(name))}" alt="">`}
+                ${!info.real
+                    ? `<span aria-hidden="true">${info.seed ? '🎯' : '⏳'}</span>`
+                    : `<img class="avatar avatar--md" src="${escapeHtml(VP.photos.teamSrc(info.text))}" alt="">`}
                 <div class="match-card__team-info">
-                    <span class="match-card__team-name ${isPlaceholder ? 'match-card__team-name--placeholder' : ''}">
-                        ${escapeHtml(isPlaceholder ? placeholderText[name] : name)}
+                    <span class="match-card__team-name ${!info.real ? 'match-card__team-name--placeholder' : ''}">
+                        ${escapeHtml(info.text)}
                     </span>
                     ${players.some(Boolean) ? `<span class="match-card__players">👤 ${escapeHtml(players.map((p) => p || '?').join(' / '))}</span>` : ''}
                 </div>
@@ -533,29 +587,94 @@
             </button>`;
     }
 
-    /** Lista de tarjetas de partido. */
+    /** Lista de tarjetas de partido y barra de acciones (rotar cruces, filtro de fase y reordenar). */
     function renderMatches(tour) {
-        const rounds = tour.format === TOURNAMENT_FORMAT.KNOCKOUT ? engine.getKnockoutRounds(tour) : null;
-        const roundOf = (match) => {
-            if (!rounds) return '';
-            const index = rounds.findIndex((r) => r.includes(match));
-            return i18n.roundLabel(index, rounds.length);
+        const isGroupsKo = tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
+        const hasKnockout = tour.format === TOURNAMENT_FORMAT.KNOCKOUT || isGroupsKo;
+        const rounds = hasKnockout ? engine.getKnockoutRounds(tour) : null;
+        const groupIndexMap = new Map((tour.groups || []).map((g, i) => [g.id, (i % 8) + 1]));
+
+        const stageBadgeOf = (match) => {
+            if (isGroupsKo && match.stage === 'group') {
+                const c = groupIndexMap.get(match.group) || 1;
+                return `<span class="badge match-card__group-badge match-card__group-badge--c${c}">${escapeHtml(t('groups.groupName', { id: match.group }))}</span>`;
+            }
+            if (rounds) {
+                const idx = rounds.findIndex((r) => r.includes(match));
+                if (idx >= 0) return `<span class="match-card__round">${escapeHtml(i18n.roundLabel(idx, rounds.length))}</span>`;
+            }
+            return '';
         };
 
         const liveId = getLiveMatchId(tour);
-        el.matches.innerHTML = tour.matches
-            .map((match, index) => {
+        const canReshuffle = engine.canReshuffle(tour) && !liveId;
+        const filter = isGroupsKo ? context.stageFilter : 'all';
+        const canReorder = tour.matches.length > 1 && filter === 'all';
+
+        const stageBtn = (key, label) => `
+            <button type="button" class="btn ${filter === key ? 'btn-primary' : 'btn-outline-secondary'}"
+                data-stage-filter="${key}" aria-pressed="${filter === key ? 'true' : 'false'}">
+                ${escapeHtml(label)}
+            </button>`;
+
+        const stagePills = isGroupsKo
+            ? `<div class="btn-group btn-group-sm" role="group" aria-label="${escapeHtml(t('groups.filterStage'))}">
+                   ${stageBtn('all', t('groups.stageAll'))}
+                   ${stageBtn('group', t('groups.stageGroups'))}
+                   ${stageBtn('knockout', t('groups.stageKnockout'))}
+               </div>`
+            : '';
+
+        el.fixtureToolbar.hidden = !canReshuffle && !canReorder && !isGroupsKo;
+        el.fixtureToolbar.innerHTML = [
+            canReshuffle
+                ? `<button type="button" class="btn btn-outline-primary btn-sm" data-fixture-action="reshuffle">${escapeHtml(t(isGroupsKo ? 'groups.reshuffle' : 'tournaments.reshuffle'))}</button>`
+                : '',
+            stagePills,
+            canReorder
+                ? `<span class="fixture-toolbar__hint small text-body-secondary">${escapeHtml(t('tournaments.reorderHint'))}</span>`
+                : ''
+        ].join('');
+
+        const visible = tour.matches
+            .map((match, index) => ({ match, index }))
+            .filter(({ match }) => filter === 'all' || match.stage === filter);
+
+        el.matches.innerHTML = visible
+            .map(({ match, index }) => {
                 const winnerSlot = engine.getWinnerSlot(match);
                 const isFinished = match.status === MATCH_STATUS.FINISHED;
                 const isLive = !isFinished && match.id === liveId;
                 const canEdit = !isFinished && !isLive;
                 const modifier = isFinished ? 'match-card--finished' : engine.isPlayable(match) ? '' : 'match-card--waiting';
+                const num = index + 1;
                 return `
-                <article class="card match-card ${modifier}">
+                <article class="card match-card ${modifier}" data-match-index="${index}" data-match-card-id="${escapeHtml(match.id)}">
                     <div class="card-body vstack gap-3">
-                        <header class="d-flex justify-content-between gap-2">
-                            <span class="match-card__label">${escapeHtml(t('tournaments.matchNumber', { number: index + 1 }))}</span>
-                            ${rounds ? `<span class="match-card__round">${escapeHtml(roundOf(match))}</span>` : ''}
+                        <header class="match-card__header">
+                            <div class="match-card__head-left">
+                                ${canReorder
+                                    ? `<button type="button" class="match-card__drag" data-drag-handle
+                                           title="${escapeHtml(t('tournaments.dragMatch'))}"
+                                           aria-label="${escapeHtml(t('tournaments.dragMatchLabel', { number: num }))}">⋮⋮</button>`
+                                    : ''}
+                                <span class="match-card__label">${escapeHtml(t('tournaments.matchNumber', { number: num }))}</span>
+                            </div>
+                            <div class="match-card__head-right">
+                                ${stageBadgeOf(match)}
+                                ${canReorder
+                                    ? `<div class="match-card__order">
+                                           <button type="button" class="btn btn-outline-secondary btn-sm match-card__move"
+                                               data-action="move-up" data-index="${index}" ${index === 0 ? 'disabled' : ''}
+                                               title="${escapeHtml(t('tournaments.moveUp'))}"
+                                               aria-label="${escapeHtml(t('tournaments.moveUpLabel', { number: num }))}">↑</button>
+                                           <button type="button" class="btn btn-outline-secondary btn-sm match-card__move"
+                                               data-action="move-down" data-index="${index}" ${index === tour.matches.length - 1 ? 'disabled' : ''}
+                                               title="${escapeHtml(t('tournaments.moveDown'))}"
+                                               aria-label="${escapeHtml(t('tournaments.moveDownLabel', { number: num }))}">↓</button>
+                                       </div>`
+                                    : ''}
+                            </div>
                         </header>
                         <div class="vstack gap-1">
                             ${teamSlotHtml(match, 'teamA', { canEdit, isWinner: winnerSlot === 'teamA', tourModality: tour })}
@@ -571,15 +690,207 @@
             .join('');
     }
 
-    /** Tabla de clasificación (sólo Round Robin). */
+    /** Rota aleatoriamente los cruces del torneo abierto (sólo antes de jugar partidos). */
+    function handleReshuffle() {
+        const tour = getOpenTournament();
+        if (!tour) return;
+        if (getLiveMatchId(tour)) {
+            toast(t('errors.cannotReshuffle'), { type: 'error' });
+            return;
+        }
+        const update = storage.updateTournament(tour.id, (tr) => engine.reshuffleMatches(tr));
+        if (!update?.result?.ok) {
+            toast(i18n.errorMessage(update?.result || { code: 'cannotReshuffle' }), { type: 'error' });
+            return;
+        }
+        renderDetail();
+        renderList();
+        toast(t('tournaments.reshuffled'), { type: 'success' });
+    }
+
+    /** Mueve un partido de `fromIndex` a `toIndex` y actualiza la vista. */
+    function moveMatch(fromIndex, toIndex) {
+        const tour = getOpenTournament();
+        if (!tour) return;
+        const update = storage.updateTournament(tour.id, (tr) => engine.reorderMatch(tr, fromIndex, toIndex));
+        if (!update?.result) return;
+        renderDetail();
+        toast(t('tournaments.matchMoved', { from: fromIndex + 1, to: toIndex + 1 }), { type: 'info' });
+    }
+
+    /**
+     * Arrastre táctil y de ratón sobre el asa `⋮⋮` para reordenar partidos
+     * (Pointer Events con `setPointerCapture` para que funcione igual en móvil).
+     */
+    function initMatchDrag() {
+        let drag = null;
+
+        function updateDropPosition(clientY) {
+            if (!drag) return;
+            const siblings = qsa('.match-card:not(.match-card--dragging)', el.matches);
+            let insertBefore = null;
+            let targetIndex = siblings.length;
+            for (let i = 0; i < siblings.length; i++) {
+                const box = siblings[i].getBoundingClientRect();
+                if (clientY < box.top + box.height / 2) {
+                    insertBefore = siblings[i];
+                    targetIndex = i;
+                    break;
+                }
+            }
+            if (targetIndex !== drag.toIndex) {
+                drag.toIndex = targetIndex;
+                el.matches.insertBefore(drag.placeholder, insertBefore);
+            }
+        }
+
+        function stepAutoScroll() {
+            if (!drag) return;
+            const panel = drag.scrollHost;
+            const rect = panel.getBoundingClientRect();
+            const edge = 64;
+            let delta = 0;
+            if (drag.lastY < rect.top + edge) delta = -10;
+            else if (drag.lastY > rect.bottom - edge) delta = 10;
+            if (delta !== 0) {
+                panel.scrollTop += delta;
+                updateDropPosition(drag.lastY);
+            }
+            drag.rafId = requestAnimationFrame(stepAutoScroll);
+        }
+
+        function finishDrag(commit) {
+            if (!drag) return;
+            const { handle, pointerId, card, placeholder, fromIndex, toIndex, rafId } = drag;
+            drag = null;
+            cancelAnimationFrame(rafId);
+            if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
+            card.classList.remove('match-card--dragging');
+            card.style.width = '';
+            card.style.left = '';
+            card.style.top = '';
+            placeholder.remove();
+            if (commit && toIndex !== fromIndex) moveMatch(fromIndex, toIndex);
+        }
+
+        el.matches.addEventListener('pointerdown', (event) => {
+            const handle = event.target.closest('[data-drag-handle]');
+            if (!handle || (event.pointerType === 'mouse' && event.button !== 0)) return;
+            const card = handle.closest('.match-card');
+            if (!card) return;
+
+            event.preventDefault();
+            const fromIndex = Number(card.dataset.matchIndex);
+            const rect = card.getBoundingClientRect();
+            const placeholder = document.createElement('div');
+            placeholder.className = 'match-card-placeholder';
+            placeholder.style.height = `${rect.height}px`;
+            el.matches.insertBefore(placeholder, card);
+
+            card.classList.add('match-card--dragging');
+            card.style.width = `${rect.width}px`;
+            card.style.left = `${rect.left}px`;
+            card.style.top = `${rect.top}px`;
+            handle.setPointerCapture?.(event.pointerId);
+
+            drag = {
+                pointerId: event.pointerId,
+                handle,
+                card,
+                placeholder,
+                fromIndex,
+                toIndex: fromIndex,
+                startY: event.clientY,
+                lastY: event.clientY,
+                startTop: rect.top,
+                scrollHost: qs('.app-dialog__panel', el.modalDetail) || el.modalDetail,
+                rafId: 0
+            };
+            drag.rafId = requestAnimationFrame(stepAutoScroll);
+        });
+
+        el.matches.addEventListener('pointermove', (event) => {
+            if (!drag || event.pointerId !== drag.pointerId) return;
+            drag.lastY = event.clientY;
+            drag.card.style.top = `${drag.startTop + (event.clientY - drag.startY)}px`;
+            updateDropPosition(event.clientY);
+        });
+
+        el.matches.addEventListener('pointerup', (event) => {
+            if (!drag || event.pointerId !== drag.pointerId) return;
+            finishDrag(true);
+        });
+
+        el.matches.addEventListener('pointercancel', (event) => {
+            if (!drag || event.pointerId !== drag.pointerId) return;
+            finishDrag(false);
+        });
+    }
+
+    /** Tabla de clasificación (Round Robin o tarjetas visuales por grupo en Grupos + Eliminación). */
     function renderStandings(tour) {
-        const rows = engine.computeStandings(tour);
         const panel = byId('panel-standings');
+        const th = (key) => `<th scope="col" title="${escapeHtml(t(`standings.${key}Hint`))}">${escapeHtml(t(`standings.${key}`))}</th>`;
+
+        if (tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            const groups = engine.computeGroupStandings(tour);
+            const advance = tour.groupSettings?.advancePerGroup ?? GROUPS_DEFAULTS.advancePerGroup;
+            panel.innerHTML = `
+                <div class="group-cards">
+                    ${groups
+                        .map((g, idx) => {
+                            const c = (idx % 8) + 1;
+                            const badge = g.complete
+                                ? `<span class="badge text-bg-success">${escapeHtml(t('groups.complete'))}</span>`
+                                : `<span class="badge text-bg-light">${escapeHtml(t('groups.groupProgress', { done: g.done, total: g.total }))}</span>`;
+                            return `
+                            <section class="group-card group-card--c${c}">
+                                <header class="group-card__header">
+                                    <h3 class="group-card__title mb-0">${escapeHtml(t('groups.groupName', { id: g.id }))}</h3>
+                                    ${badge}
+                                </header>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle text-center mb-0">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th scope="col">#</th><th scope="col">${escapeHtml(t('standings.team'))}</th>
+                                                ${th('played')}${th('won')}${th('lost')}${th('sets')}${th('points')}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${g.rows
+                                                .map(
+                                                    (r) => `
+                                                <tr class="${r.confirmed ? 'group-card__row--confirmed' : r.qualified ? 'group-card__row--qualified' : ''}">
+                                                    <td>${r.confirmed ? '✅' : r.rank}</td>
+                                                    <td class="text-start text-nowrap">
+                                                        <img class="avatar avatar--xs me-1" src="${escapeHtml(VP.photos.teamSrc(r.team))}" alt="">
+                                                        ${escapeHtml(r.team)}
+                                                    </td>
+                                                    <td>${r.played}</td><td>${r.won}</td><td>${r.lost}</td>
+                                                    <td>${r.setsFor}-${r.setsAgainst}</td>
+                                                    <td><strong>${r.points}</strong></td>
+                                                </tr>`
+                                                )
+                                                .join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>`;
+                        })
+                        .join('')}
+                </div>
+                <p class="small text-body-secondary text-center mt-2 mb-0">
+                    ${escapeHtml(t('groups.standingsLegend', { count: advance, win: STANDING_POINTS.win, loss: STANDING_POINTS.loss }))}
+                </p>`;
+            return;
+        }
+
+        const rows = engine.computeStandings(tour);
         if (!rows.length) {
             panel.innerHTML = `<p class="text-center text-body-secondary py-3">${escapeHtml(t('standings.empty'))}</p>`;
             return;
         }
-        const th = (key) => `<th scope="col" title="${escapeHtml(t(`standings.${key}Hint`))}">${escapeHtml(t(`standings.${key}`))}</th>`;
         panel.innerHTML = `
             <div class="table-responsive">
                 <table class="table table-sm table-striped align-middle text-center mb-0">
@@ -610,49 +921,50 @@
             </p>`;
     }
 
-    /** Cuadro visual de eliminación directa, una columna por ronda. */
+    /** Árbol visual SVG del cuadro de eliminación directa (y flujo desde los grupos). */
     function renderBracket(tour) {
-        const rounds = engine.getKnockoutRounds(tour);
-        const teamHtml = (match, slot) => {
-            const winnerSlot = engine.getWinnerSlot(match);
-            const score = engine.parseScore(match.score);
-            let value = '-';
-            if (match.walkover) value = winnerSlot === slot ? '✓' : '';
-            else if (match.status === MATCH_STATUS.FINISHED && score) value = slot === 'teamA' ? score.a : score.b;
-            const name = match[slot] === SLOT.TBD ? t('tournaments.tbd') : match[slot];
-            return `
-                <div class="bracket__team ${winnerSlot === slot ? 'bracket__team--winner' : ''}">
-                    <span class="text-truncate">${escapeHtml(name)}</span>
-                    <span class="bracket__team-score">${value}</span>
-                </div>`;
-        };
-
-        byId('panel-bracket').innerHTML = `
-            <div class="bracket">
-                ${rounds
-                    .map(
-                        (round, r) => `
-                    <div class="bracket__round">
-                        <h4 class="bracket__round-title">${escapeHtml(i18n.roundLabel(r, rounds.length))}</h4>
-                        <div class="bracket__matches">
-                            ${round
-                                .map(
-                                    (match) => `
-                                <div class="bracket__match ${match.walkover ? 'bracket__match--walkover' : ''}">
-                                    ${teamHtml(match, 'teamA')}
-                                    ${teamHtml(match, 'teamB')}
-                                </div>`
-                                )
-                                .join('')}
-                        </div>
-                    </div>`
-                    )
-                    .join('')}
-            </div>`;
+        bracketTree.render(byId('panel-bracket'), tour, { showFullscreenButton: true, liveId: getLiveMatchId(tour) });
     }
 
-    async function handleDeleteTournament() {
+    /** Pinta el árbol visual dentro del diálogo a pantalla completa. */
+    function renderBracketFull(tour) {
+        byId('bracket-full-title').textContent = tour.name;
+        byId('bracket-full-subtitle').textContent = `${describeTournament(tour)} · ${i18n.formatLabel(tour.format)}`;
+        bracketTree.render(byId('bracket-full-host'), tour, { showFullscreenButton: false, liveId: getLiveMatchId(tour) });
+    }
+
+    /** Abre el árbol visual del torneo a pantalla completa. */
+    function openBracketFullscreen() {
         const tour = getOpenTournament();
+        if (!tour) return;
+        renderBracketFull(tour);
+        openModal(el.modalBracketFull);
+    }
+
+    /** Al tocar un partido en el árbol visual: retoma si está en juego, edita si acabó o salta a su tarjeta. */
+    function handleTreeMatchClick(matchId) {
+        const tour = getOpenTournament();
+        const match = tour && engine.findMatch(tour, matchId);
+        if (!match || match.walkover) return;
+        if (el.modalBracketFull?.open) closeModal(el.modalBracketFull);
+
+        const liveId = getLiveMatchId(tour);
+        if (match.status !== MATCH_STATUS.FINISHED && match.id === liveId) {
+            startMatch(matchId);
+            return;
+        }
+        if (match.status === MATCH_STATUS.FINISHED) {
+            openManualScore(matchId);
+            return;
+        }
+        context.activeTab = 'fixture';
+        context.stageFilter = 'all';
+        renderDetail();
+        qs(`[data-match-card-id="${matchId}"]`, el.matches)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function deleteTournamentById(tournamentId) {
+        const tour = storage.getTournament(tournamentId);
         if (!tour) return;
         const accepted = await confirm({
             title: t('tournaments.deleteTitle'),
@@ -665,9 +977,13 @@
         // Si el partido en curso pertenecía a este torneo, se desvincula
         if (VP.matchStore.getState().tournamentId === tour.id) VP.matchStore.discard();
         storage.deleteTournament(tour.id);
-        closeModal(el.modalDetail);
+        if (context.tournamentId === tour.id && el.modalDetail.open) closeModal(el.modalDetail);
         renderList();
         toast(t('tournaments.deleted'), { type: 'success' });
+    }
+
+    function handleDeleteTournament() {
+        return deleteTournamentById(context.tournamentId);
     }
 
     // =====================================================================
@@ -826,7 +1142,9 @@
             formTournament: byId('form-tournament'),
             teamRows: byId('t-dynamic-teams'),
             modalDetail: byId('modal-tournament-detail'),
+            modalBracketFull: byId('modal-bracket-full'),
             tabs: byId('detail-tabs'),
+            fixtureToolbar: byId('fixture-toolbar'),
             matches: byId('tournament-matches'),
             modalManual: byId('modal-manual-score'),
             manualSets: byId('manual-sets'),
@@ -841,6 +1159,9 @@
         byId('btn-create-tournament').addEventListener('click', openCreateModal);
         byId('btn-add-team').addEventListener('click', addTeamRow);
         byId('t-format').addEventListener('change', syncFormatPanels);
+        byId('t-group-size').addEventListener('change', renderGroupPreview);
+        byId('t-group-advance').addEventListener('change', renderGroupPreview);
+        el.teamRows.addEventListener('input', renderGroupPreview);
         el.formTournament.addEventListener('submit', handleCreateSubmit);
         delegate(el.teamRows, 'click', '.team-row__remove', (_event, button) => {
             if (qsa('.team-row', el.teamRows).length <= MIN_TEAMS) {
@@ -850,10 +1171,12 @@
             button.closest('.team-row').remove();
             renumberTeamRows();
             prizePanel.renderCreatePreview();
+            renderGroupPreview();
         });
 
-        // Abrir detalle desde una tarjeta
-        delegate(el.list, 'click', '.tournament-card', (_event, card) => openTournament(card.dataset.tournamentId));
+        // Abrir o eliminar un torneo desde su tarjeta en el listado
+        delegate(el.list, 'click', '.tournament-card__open', (_event, button) => openTournament(button.dataset.tournamentId));
+        delegate(el.list, 'click', '[data-delete-tournament]', (_event, button) => deleteTournamentById(button.dataset.deleteTournament));
 
         // Pestañas del detalle
         delegate(el.tabs, 'click', '.nav-link', (_event, tab) => {
@@ -861,13 +1184,36 @@
             renderDetail();
         });
 
+        // Barra de acciones del fixture (rotar cruces y filtro de fase)
+        delegate(el.fixtureToolbar, 'click', '[data-fixture-action="reshuffle"]', handleReshuffle);
+        delegate(el.fixtureToolbar, 'click', '[data-stage-filter]', (_event, button) => {
+            context.stageFilter = button.dataset.stageFilter;
+            renderMatches(getOpenTournament());
+        });
+
+        // Árbol visual (pestaña Llaves y visor a pantalla completa)
+        [byId('panel-bracket'), byId('bracket-full-host')].forEach((host) => {
+            delegate(host, 'click', '[data-bracket-fullscreen]', openBracketFullscreen);
+            delegate(host, 'click', '[data-tree-match]', (_event, node) => handleTreeMatchClick(node.dataset.treeMatch));
+            host.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                const node = event.target.closest('[data-tree-match]');
+                if (!node) return;
+                event.preventDefault();
+                handleTreeMatchClick(node.dataset.treeMatch);
+            });
+        });
+
         // Acciones de las tarjetas de partido (delegación: un solo listener)
         delegate(el.matches, 'click', '[data-action]', (_event, button) => {
-            const { action, matchId, slot } = button.dataset;
+            const { action, matchId, slot, index } = button.dataset;
             if (action === 'start-match') startMatch(matchId);
             if (action === 'manual-score') openManualScore(matchId);
             if (action === 'edit-team') openEditTeam(matchId, slot);
+            if (action === 'move-up') moveMatch(Number(index), Number(index) - 1);
+            if (action === 'move-down') moveMatch(Number(index), Number(index) + 1);
         });
+        initMatchDrag();
 
         byId('btn-delete-tournament').addEventListener('click', handleDeleteTournament);
         // Estadísticas del torneo abierto (Stats en modo «Torneo»)

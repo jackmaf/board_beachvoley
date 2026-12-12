@@ -1215,6 +1215,7 @@
                             <option value="" disabled selected data-i18n="common.choose">Elegir…</option>
                             <option value="Round Robin" data-i18n="tournamentForm.formatRoundRobin">Round Robin (todos vs todos)</option>
                             <option value="Eliminacion Directa" data-i18n="tournamentForm.formatKnockout">Eliminación directa (llaves)</option>
+                            <option value="Grupos y Eliminacion" data-i18n="tournamentForm.formatGroupsKnockout">Grupos + Eliminación directa</option>
                             <option value="Queen &amp; King of the Court" data-i18n="tournamentForm.formatKingOfCourt">Queen &amp; King of the Court (una cancha)</option>
                         </select>
                     </div>
@@ -1231,6 +1232,32 @@
                         data-i18n="tournamentForm.addTeam">
                         + Agregar otra dupla
                     </button>
+                </div>
+
+                <!-- Ajustes de Grupos + Eliminación directa (visibles sólo con ese formato) -->
+                <div id="t-rules-groups" class="p-3 rounded-3 bg-body-tertiary vstack gap-3" role="group"
+                    aria-labelledby="t-groups-title" hidden>
+                    <h3 id="t-groups-title" class="h6 fw-bold text-center" data-i18n="groupsForm.title">🌳 Fase de grupos + Eliminación directa</h3>
+                    <p class="small text-body-secondary text-center mb-0" data-i18n="groupsForm.hint">
+                        Se arman grupos de 3 o 4 duplas (todos contra todos) y los mejores pasan automáticamente a llaves de eliminación directa.
+                    </p>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label" for="t-group-size" data-i18n="groupsForm.sizeLabel">Duplas por grupo</label>
+                            <select class="form-select" id="t-group-size">
+                                <option value="3" selected data-i18n="groupsForm.size3">3 por grupo</option>
+                                <option value="4" data-i18n="groupsForm.size4">4 por grupo</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="t-group-advance" data-i18n="groupsForm.advanceLabel">Clasifican por grupo</label>
+                            <select class="form-select" id="t-group-advance">
+                                <option value="2" selected data-i18n="groupsForm.advance2">Top 2 (pasan 2)</option>
+                                <option value="1" data-i18n="groupsForm.advance1">Top 1 (pasa 1)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p id="t-groups-preview" class="small fw-semibold text-center mb-0" aria-live="polite"></p>
                 </div>
 
                 <!-- Ajustes de Queen & King of the Court (visibles sólo con ese formato) -->
@@ -1539,7 +1566,8 @@
                     aria-controls="panel-prizes" data-i18n="detail.tabPrizes">💰 Premios</button>
             </div>
 
-            <div id="panel-fixture" role="tabpanel">
+            <div id="panel-fixture" class="vstack gap-3" role="tabpanel">
+                <div id="fixture-toolbar" class="fixture-toolbar" hidden></div>
                 <div id="tournament-matches" class="vstack gap-3"></div>
             </div>
             <div id="panel-standings" role="tabpanel" hidden></div>
@@ -1554,6 +1582,19 @@
                 <button type="button" id="btn-delete-tournament" class="btn btn-danger flex-fill"
                     data-i18n="detail.delete">Eliminar torneo</button>
             </footer>
+        </div>
+    </dialog>
+
+    <!-- Árbol visual del torneo a pantalla completa (Eliminación directa y Grupos + Eliminación) -->
+    <dialog id="modal-bracket-full" class="app-dialog app-dialog--full" aria-labelledby="bracket-full-title">
+        <div class="app-dialog__panel app-dialog__panel--full">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <div class="pe-5">
+                <h2 id="bracket-full-title" class="h5 fw-bold mb-0"></h2>
+                <p id="bracket-full-subtitle" class="small text-body-secondary mb-0"></p>
+            </div>
+            <div id="bracket-full-host" class="tree-full-host"></div>
         </div>
     </dialog>
 
@@ -1830,6 +1871,7 @@
     <script src="js/ui/heat-grid.js" defer></script>
     <script src="js/ui/court-focus.js" defer></script>
     <script src="js/ui/roster.js" defer></script>
+    <script src="js/ui/bracket-tree.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>

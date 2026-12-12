@@ -167,6 +167,7 @@
     const TOURNAMENT_FORMAT = Object.freeze({
         ROUND_ROBIN: 'Round Robin',
         KNOCKOUT: 'Eliminacion Directa',
+        GROUPS_KNOCKOUT: 'Grupos y Eliminacion',
         KING_OF_COURT: 'Queen & King of the Court'
     });
 
@@ -174,8 +175,12 @@
     const FORMAT_LABEL = Object.freeze({
         [TOURNAMENT_FORMAT.ROUND_ROBIN]: 'Round Robin',
         [TOURNAMENT_FORMAT.KNOCKOUT]: 'Eliminación directa',
+        [TOURNAMENT_FORMAT.GROUPS_KNOCKOUT]: 'Grupos + Eliminación directa',
         [TOURNAMENT_FORMAT.KING_OF_COURT]: 'Queen & King of the Court'
     });
+
+    /** Grupos + Eliminación directa: valores por defecto. */
+    const GROUPS_DEFAULTS = Object.freeze({ groupSize: 3, advancePerGroup: 2, minTeams: 6 });
 
     /** Estados de un partido dentro de un torneo. */
     const MATCH_STATUS = Object.freeze({
@@ -278,6 +283,7 @@
         POSITIVE_RECEPTION_MIN,
         TOURNAMENT_FORMAT,
         FORMAT_LABEL,
+        GROUPS_DEFAULTS,
         MATCH_STATUS,
         SLOT,
         STANDING_POINTS,

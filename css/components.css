@@ -435,6 +435,12 @@
     object-fit: cover;
 }
 
+.avatar--xs {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+}
+
 .avatar--sm {
     width: 30px;
     height: 30px;

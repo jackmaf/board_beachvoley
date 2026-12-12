@@ -245,3 +245,32 @@ test('cambiar a tarifa club con monto ya anotado recalcula el vuelto; tarifa clu
     assert.equal(s.entries[0].players.p1.change, 0);
     assert.equal(s.entries[0].players.p1.paid, true);
 });
+
+test('Grupos + Eliminación directa: los premios se reparten según las llaves finales', () => {
+    const t = engine.createTournament({
+        name: 'Grupos Premios',
+        category: 'A',
+        gender: 'X',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 1 },
+        groupSettings: { groupSize: 3, advancePerGroup: 2 },
+        teams: teams(6)
+    });
+    prize.enablePrize(t, settings({ feePerPlayer: 10000, poolPercent: 100, distribution: [60, 30, 10] }));
+    payTeams(t, 6); // 12 jugadores × $10.000 = $120.000
+
+    // Jugar fase de grupos y luego semis + final
+    t.matches.filter((m) => m.stage === 'group').forEach((m) => play(t, m, 'teamA'));
+    const [semis, [final]] = engine.getKnockoutRounds(t);
+    play(t, semis[0], 'teamA');
+    play(t, semis[1], 'teamA');
+    play(t, final, 'teamA');
+
+    const s = prize.summarize(t);
+    assert.equal(s.pool, 120000);
+    assert.deepEqual(s.awards[0].teams, [final.teamA]);
+    assert.equal(s.awards[0].amount, 72000);
+    assert.equal(s.awards[1].amount, 36000);
+    assert.equal(s.awards[2].shared, true);
+    assert.equal(s.awards[2].amount, 12000);
+});

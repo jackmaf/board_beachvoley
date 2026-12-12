@@ -12,7 +12,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
 - **Modalidades** (selector junto al nombre de la app, arriba a la izquierda): playa **2×2, 3×3, 4×4, 5×5** y **piso 6×6**.
   Cada una es un espacio de trabajo: historial, torneos y pizarra se filtran por la activa, con un aviso de cuántos hay en
   otras. Con un partido en curso de otra modalidad no se cambia: se termina o se guarda en un archivo para retomarlo (ver 6.12).
-- **Torneos**: Round Robin (con tabla de clasificación), Eliminación Directa (llaves con pases automáticos por BYE) y **Queen & King of the Court** (una cancha con cola de duplas y pista en vivo), campeón y progreso.
+- **Torneos**: Round Robin (con tabla de clasificación), Eliminación Directa (llaves con pases automáticos por BYE), **Grupos + Eliminación directa** (fase de grupos de 3 o 4 duplas con pase automático de los mejores a un **árbol visual SVG** interactivo y visor a pantalla completa) y **Queen & King of the Court** (una cancha con cola de duplas y pista en vivo), campeón, progreso, botón para **rotar cruces/grupos** antes de jugar partidos, **reordenar el orden de juego** (arrastrando `⋮⋮` o con `↑↓` sin romper las llaves) y eliminación directa desde el listado.
 - **Premios** (opcional en cualquier formato): inscripción por jugador, pagos marcados jugador a jugador, bolsa calculada sobre lo **pagado**, % de administración y reparto por puestos.
 - **Idiomas**: español / inglés con el selector ES · EN de la cabecera (i18next).
 - **Scout táctico**: se toca la cancha donde cayó el balón y se elige jugador, punto/error y gesto técnico.
@@ -115,6 +115,7 @@ voley playa/
 │   │   ├── heat-grid.js       Mapa de calor por zonas de 1 m² (celdas, <title>, toque → detalle)
 │   │   ├── court-focus.js     Modo «cancha grande» de Scout y Swipe (pantalla completa + marcador mínimo)
 │   │   ├── roster.js          Botones de jugador y filas de recepción para N jugadores (Scout y Swipe)
+│   │   ├── bracket-tree.js    Árbol visual SVG de eliminación directa y flujo de grupos (también a pantalla completa)
 │   │   ├── modality-switch.js Selector de modalidad de la cabecera y diálogo de bloqueo con partido en curso
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
