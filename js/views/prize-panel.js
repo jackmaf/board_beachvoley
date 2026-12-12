@@ -64,10 +64,12 @@
         let distribution = [...initial.distribution];
 
         field('fee').value = initial.feePerPlayer;
+        field('club-fee').value = initial.clubFeePerPlayer ?? '';
         field('pool').value = initial.poolPercent;
 
         const read = () => ({
             feePerPlayer: field('fee').value === '' ? NaN : Number(field('fee').value),
+            clubFeePerPlayer: field('club-fee').value === '' ? null : Number(field('club-fee').value),
             poolPercent: field('pool').value === '' ? NaN : Number(field('pool').value),
             distribution: [...distribution]
         });
@@ -97,8 +99,14 @@
         }
 
         function renderOutputs() {
-            const { feePerPlayer, poolPercent } = read();
+            const { feePerPlayer, clubFeePerPlayer, poolPercent } = read();
             output('feePerTeam').textContent = feePerPlayer > 0 ? t('prize.feePerTeam', { amount: i18n.money(feePerPlayer * teamSize) }) : '';
+            output('clubFeeHint').textContent =
+                clubFeePerPlayer === null
+                    ? t('prize.clubFeeHintEmpty')
+                    : Number.isFinite(clubFeePerPlayer) && clubFeePerPlayer >= 0
+                        ? t('prize.clubFeeHintActive', { amount: i18n.money(clubFeePerPlayer) })
+                        : '';
             output('admin').textContent =
                 poolPercent >= 0 && poolPercent <= 100 ? t('prize.adminPercent', { percent: percent(100 - poolPercent) }) : '';
             const sum = distribution.reduce((total, value) => total + (Number(value) || 0), 0);
@@ -171,10 +179,64 @@
 
     const isCreateEnabled = () => byId('t-prize-enabled').checked;
 
-    /** Muestra u oculta las casillas «¿Pagó?» de cada dupla según el interruptor. */
+    /** Tarifa aplicable a una fila de pago del formulario de creación. */
+    function createRowFee(settings, isClub) {
+        if (prize.hasClubFee(settings) && isClub) return Math.max(0, Number(settings.clubFeePerPlayer) || 0);
+        return Math.max(0, Number(settings.feePerPlayer) || 0);
+    }
+
+    /** Muestra u oculta los controles de pago y la casilla «Club» según los ajustes. */
     function syncTeamRowPayments() {
         const enabled = isCreateEnabled();
+        const settings = createForm.settings ? createForm.settings.read() : PRIZE_DEFAULTS;
+        const showClub = enabled && prize.hasClubFee(settings) && Number(settings.clubFeePerPlayer) >= 0;
         qsa('#t-dynamic-teams .team-row__payments').forEach((box) => (box.hidden = !enabled));
+        qsa('#t-dynamic-teams .team-paid').forEach((item) => {
+            const clubWrap = qs('.team-paid__club', item);
+            const clubCheck = qs('[data-club]', item);
+            const amountInput = qs('[data-amount]', item);
+            if (clubWrap) clubWrap.hidden = !showClub;
+            if (amountInput) {
+                const fee = createRowFee(settings, showClub && Boolean(clubCheck?.checked));
+                amountInput.placeholder = fee > 0 ? String(fee) : '0';
+            }
+        });
+    }
+
+    /** Sincroniza casilla de pago, marca de club y monto en una fila del formulario de creación. */
+    function syncCreatePaymentControl(target) {
+        if (!createForm.settings || !isCreateEnabled()) return;
+        const item = target.closest('.team-paid');
+        if (!item) return;
+        const settings = createForm.settings.read();
+        const showClub = prize.hasClubFee(settings) && Number(settings.clubFeePerPlayer) >= 0;
+        const paidCheck = qs('[data-paid]', item);
+        const clubCheck = qs('[data-club]', item);
+        const amountInput = qs('[data-amount]', item);
+        const isClub = showClub && Boolean(clubCheck?.checked);
+        const fee = createRowFee(settings, isClub);
+
+        if (target === paidCheck) {
+            if (paidCheck.checked) {
+                const current = amountInput.value.trim() === '' ? 0 : Number(amountInput.value);
+                if (current < fee) amountInput.value = fee > 0 ? String(fee) : '';
+            } else {
+                amountInput.value = '';
+            }
+        } else if (target === clubCheck) {
+            const prevFee = createRowFee(settings, !isClub);
+            amountInput.placeholder = fee > 0 ? String(fee) : '0';
+            const raw = amountInput.value.trim();
+            if (paidCheck.checked && (raw === '' || Number(raw) === prevFee)) {
+                amountInput.value = fee > 0 ? String(fee) : '';
+            } else if (raw !== '') {
+                paidCheck.checked = Number(raw) >= fee;
+            }
+        } else if (target === amountInput) {
+            const raw = amountInput.value.trim();
+            const val = raw === '' ? 0 : Number(raw);
+            paidCheck.checked = raw !== '' && Number.isFinite(val) && val >= fee && (val > 0 || fee === 0);
+        }
     }
 
     /** Vista previa: proyección si pagan todas las duplas y lo ya cobrado al inscribir. */
@@ -184,30 +246,63 @@
         const rows = qsa('#t-dynamic-teams .team-row');
         // Equipos válidos como en tournaments-view: en 2×2 con sus dos jugadores; si no, con nombre
         const mode = VP.activeModality.get();
+        const keys = VP.modality.playerKeys(mode.id);
         const filled = (row, field) => Boolean(qs(`[data-field="${field}"]`, row)?.value.trim());
-        const teamCount = rows.filter((row) =>
-            mode.pair ? VP.modality.playerKeys(mode.id).every((key) => filled(row, key)) : filled(row, 'name')).length;
-        const paidPlayers = qsa('#t-dynamic-teams [data-paid]:checked').length;
+        const validRows = rows.filter((row) =>
+            mode.pair ? keys.every((key) => filled(row, key)) : filled(row, 'name'));
+        const teamCount = validRows.length;
 
         if (!prize.validateSettings(settings).ok) {
             createForm.preview.innerHTML = `<p class="small text-body-secondary mb-0">${escapeHtml(t('prize.previewInvalid'))}</p>`;
             return;
         }
-        const projection = prize.project(teamCount, settings, mode.teamSize);
-        createForm.preview.innerHTML = `
-            <p class="prize-preview__line mb-1">${t('prize.previewTotal', {
+
+        const useClub = prize.hasClubFee(settings);
+        let clubPlayers = 0;
+        let paidPlayers = 0;
+        let collected = 0;
+        let changeOwed = 0;
+
+        validRows.forEach((row) => {
+            keys.forEach((key) => {
+                const isClub = useClub && Boolean(qs(`[data-club="${key}"]`, row)?.checked);
+                const fee = createRowFee(settings, isClub);
+                const rawAmount = qs(`[data-amount="${key}"]`, row)?.value.trim() ?? '';
+                const checked = Boolean(qs(`[data-paid="${key}"]`, row)?.checked);
+                const given = rawAmount !== '' ? Math.max(0, Number(rawAmount) || 0) : checked ? fee : 0;
+                if (isClub) clubPlayers++;
+                if (given >= fee) paidPlayers++;
+                collected += Math.min(given, fee);
+                changeOwed += Math.max(0, given - fee);
+            });
+        });
+
+        const projection = prize.project(teamCount, settings, mode.teamSize, clubPlayers);
+        const totalLine = clubPlayers > 0
+            ? t('prize.previewTotalMixed', {
+                count: teamCount,
+                club: clubPlayers,
+                total: `<strong>${money(projection.total)}</strong>`
+            })
+            : t('prize.previewTotal', {
                 count: teamCount,
                 fee: money(settings.feePerPlayer * mode.teamSize),
                 total: `<strong>${money(projection.total)}</strong>`
-            })}</p>
+            });
+        const changeNote = changeOwed > 0
+            ? ` · 💸 ${escapeHtml(t('prize.previewChange', { amount: i18n.money(changeOwed) }))}`
+            : '';
+
+        createForm.preview.innerHTML = `
+            <p class="prize-preview__line mb-1">${totalLine}</p>
             <p class="prize-preview__totals mb-2">
                 🏆 ${escapeHtml(t('prize.pool'))} <strong>${money(projection.pool)}</strong> ·
                 🧾 ${escapeHtml(t('prize.admin'))} <strong>${money(projection.admin)}</strong>
             </p>
             ${placesListHtml(projection.places, mode.teamSize)}
             <p class="small text-body-secondary mt-2 mb-0">${escapeHtml(
-                t('prize.previewPaid', { count: paidPlayers, amount: i18n.money(paidPlayers * settings.feePerPlayer) })
-            )}</p>`;
+                t('prize.previewPaid', { count: paidPlayers, amount: i18n.money(collected) })
+            )}${changeNote}</p>`;
     }
 
     /** Muestra u oculta los ajustes al pulsar el interruptor. */
@@ -225,7 +320,16 @@
         createForm.preview.className = 'prize-preview';
         createForm.preview.setAttribute('aria-live', 'polite');
         box.replaceChildren(createForm.host, createForm.preview);
-        createForm.settings = mountSettings(createForm.host, initial, 't-prize', renderCreatePreview, VP.activeModality.get().teamSize);
+        createForm.settings = mountSettings(
+            createForm.host,
+            initial,
+            't-prize',
+            () => {
+                syncTeamRowPayments();
+                renderCreatePreview();
+            },
+            VP.activeModality.get().teamSize
+        );
     }
 
     /** Deja la sección como nueva (se llama al abrir el formulario). */
@@ -250,7 +354,7 @@
     // 2. PESTAÑA «PREMIOS» DEL DETALLE
     // =====================================================================
 
-    const panelState = { tournamentId: null, editing: false, onlyPending: false, editor: null, onChange: null, host: null };
+    const panelState = { tournamentId: null, editing: false, filter: 'all', editor: null, onChange: null, host: null };
 
     /** Prefijo de `id` del contenedor actual: evita ids repetidos entre la pestaña y el diálogo. */
     const idPrefix = () => panelState.host.id;
@@ -310,27 +414,86 @@
             </li>`;
     }
 
-    /** Fila de pagos de un equipo, con un interruptor por jugador. */
-    function paymentHtml(entry, index, fee, keys) {
+    /** Fila de pagos de un equipo: pago rápido, tarifa club (si existe), monto y vuelto. */
+    function paymentHtml(entry, index, summary, keys) {
         const prefix = idPrefix();
-        const status =
-            entry.paidCount === keys.length
-                ? { modifier: 'paid', text: t('prize.statusPaid') }
-                : entry.paidCount > 0
-                    ? { modifier: 'partial', text: t('prize.statusOwes', { amount: i18n.money(entry.owed) }) }
-                    : { modifier: 'unpaid', text: t('prize.statusOwes', { amount: i18n.money(entry.owed) }) };
+        let status;
+        if (entry.owed === 0 && entry.change === 0) {
+            status = { modifier: 'paid', text: t('prize.statusPaid') };
+        } else if (entry.owed === 0 && entry.change > 0) {
+            status = { modifier: 'change', text: t('prize.statusChange', { amount: i18n.money(entry.change) }) };
+        } else if (entry.owed > 0 && entry.change > 0) {
+            status = {
+                modifier: 'partial',
+                text: t('prize.statusOwesAndChange', { owes: i18n.money(entry.owed), change: i18n.money(entry.change) })
+            };
+        } else if (entry.paidCount > 0 || entry.hasPartial) {
+            status = { modifier: 'partial', text: t('prize.statusOwes', { amount: i18n.money(entry.owed) }) };
+        } else {
+            status = { modifier: 'unpaid', text: t('prize.statusOwes', { amount: i18n.money(entry.owed) }) };
+        }
 
         const player = (key, fallback) => {
+            const p = entry.players[key];
             const id = `${prefix}-pay-${index}-${key}`;
-            const name = entry[key] || fallback;
+            const name = p.name || fallback;
+
+            let state = 'unpaid';
+            let balanceText = t('prize.statusOwes', { amount: i18n.money(p.owed) });
+            if (p.change > 0) {
+                state = 'change';
+                balanceText = t('prize.playerChange', { amount: i18n.money(p.change) });
+            } else if (p.paid) {
+                state = 'paid';
+                balanceText = p.fee === 0 ? t('prize.playerFree') : t('prize.playerPaid');
+            } else if (p.partial) {
+                state = 'partial';
+                balanceText = t('prize.playerPartial', { amount: i18n.money(p.owed) });
+            }
+
+            const clubButton = summary.hasClubFee
+                ? `
+                <button type="button" class="btn btn-sm ${p.club ? 'btn-primary' : 'btn-outline-secondary'} payment-player__club"
+                    id="${id}-club" data-club-toggle="${key}" data-entry="${index}" aria-pressed="${p.club ? 'true' : 'false'}"
+                    title="${escapeHtml(t('prize.toggleClubTitle', { name }))}">
+                    ${escapeHtml(p.club ? t('prize.rateClub', { amount: i18n.money(p.fee) }) : t('prize.rateGeneral', { amount: i18n.money(p.fee) }))}
+                </button>`
+                : '';
+
+            const settleButton = p.change > 0
+                ? `
+                <button type="button" class="btn btn-sm btn-outline-primary payment-player__settle"
+                    data-settle-change="${key}" data-entry="${index}"
+                    title="${escapeHtml(t('prize.returnChangeTitle', { name, amount: i18n.money(p.change) }))}">
+                    ${escapeHtml(t('prize.returnChange'))}
+                </button>`
+                : '';
+
             return `
-                <input type="checkbox" class="btn-check" id="${id}" data-pay="${key}" data-entry="${index}" autocomplete="off"
-                    ${entry.paid?.[key] ? 'checked' : ''}>
-                <label class="btn btn-sm btn-outline-success payment-row__player" for="${id}"
-                    title="${escapeHtml(t('prize.markPaid', { name, amount: i18n.money(fee) }))}">
-                    <span class="payment-row__check" aria-hidden="true">${entry.paid?.[key] ? '✓' : '○'}</span>
-                    <span class="text-truncate">${escapeHtml(name)}</span>
-                </label>`;
+                <div class="payment-player payment-player--${state}">
+                    <div class="payment-player__top">
+                        <input type="checkbox" class="btn-check" id="${id}" data-pay="${key}" data-entry="${index}" autocomplete="off"
+                            ${p.paid ? 'checked' : ''} ${p.fee === 0 && p.change === 0 ? 'disabled' : ''}>
+                        <label class="btn btn-sm btn-outline-success payment-row__player" for="${id}"
+                            title="${escapeHtml(t('prize.markPaid', { name, amount: i18n.money(p.fee) }))}">
+                            <span class="payment-row__check" aria-hidden="true">${p.paid ? '✓' : '○'}</span>
+                            <span class="text-truncate">${escapeHtml(name)}</span>
+                        </label>
+                        ${clubButton}
+                    </div>
+                    <div class="payment-player__bottom">
+                        <div class="input-group input-group-sm payment-player__input">
+                            <span class="input-group-text">$</span>
+                            <input class="form-control" type="number" id="${id}-amount" min="0" step="1" inputmode="numeric"
+                                data-pay-amount="${key}" data-entry="${index}"
+                                value="${p.given > 0 ? p.given : ''}"
+                                placeholder="${p.fee}"
+                                aria-label="${escapeHtml(t('prize.amountLabel', { name }))}">
+                        </div>
+                        <span class="payment-player__balance payment-player__balance--${state}">${escapeHtml(balanceText)}</span>
+                        ${settleButton}
+                    </div>
+                </div>`;
         };
 
         return `
@@ -338,7 +501,7 @@
                 <span class="payment-row__number" aria-hidden="true">${index + 1}</span>
                 <span class="payment-row__team text-truncate">${escapeHtml(entry.name)}</span>
                 <span class="badge payment-row__status">${escapeHtml(status.text)}</span>
-                <div class="payment-row__players d-flex flex-wrap gap-2">
+                <div class="payment-row__players vstack gap-2">
                     ${keys.map((key) => player(key, t('config.playerLabel', { number: Number(key.slice(1)) }))).join('')}
                 </div>
             </li>`;
@@ -346,13 +509,47 @@
 
     /** Pestaña con los premios activos. */
     function summaryHtml(tour, summary) {
+        const pendingTeamsCount = summary.teams - summary.paidTeams;
         const entries = summary.entries
             .map((entry, index) => ({ entry, index }))
-            .filter(({ entry }) => !panelState.onlyPending || entry.paidCount < summary.teamSize);
+            .filter(({ entry }) => {
+                if (panelState.filter === 'pending') return entry.owed > 0;
+                if (panelState.filter === 'change') return entry.change > 0;
+                return true;
+            });
 
+        const emptyMsg = panelState.filter === 'change' ? t('prize.noChangeOwed') : t('prize.allPaid');
         const payments = entries.length
-            ? entries.map(({ entry, index }) => paymentHtml(entry, index, summary.feePerPlayer, prize.playerKeysOf(tour))).join('')
-            : `<li class="text-center text-body-secondary py-2">${escapeHtml(t('prize.allPaid'))}</li>`;
+            ? entries.map(({ entry, index }) => paymentHtml(entry, index, summary, prize.playerKeysOf(tour))).join('')
+            : `<li class="text-center text-body-secondary py-2">${escapeHtml(emptyMsg)}</li>`;
+
+        const expectedSub = summary.hasClubFee
+            ? t('prize.feeSummaryDual', { general: i18n.money(summary.feePerPlayer), club: i18n.money(summary.clubFeePerPlayer) })
+            : t('prize.feeSummary', { amount: i18n.money(summary.feePerPlayer) });
+
+        const changeBanner = summary.changeOwed > 0
+            ? `
+            <div class="prize-change-banner" role="status">
+                <div class="prize-change-banner__info">
+                    <strong>💸 ${escapeHtml(t('prize.changeBannerTitle', { amount: i18n.money(summary.changeOwed) }))}</strong>
+                    <span class="small">${escapeHtml(t('prize.changeBannerSub', { count: summary.playersWithChange }))}</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary flex-shrink-0"
+                    data-prize-filter="${panelState.filter === 'change' ? 'all' : 'change'}">
+                    ${escapeHtml(panelState.filter === 'change' ? t('prize.filterAll') : t('prize.viewChange'))}
+                </button>
+            </div>`
+            : '';
+
+        const hint = summary.hasClubFee
+            ? t('prize.paymentsHintDual', { general: i18n.money(summary.feePerPlayer), club: i18n.money(summary.clubFeePerPlayer) })
+            : t('prize.paymentsHint', { amount: i18n.money(summary.feePerPlayer) });
+
+        const filterBtn = (key, label) => `
+            <button type="button" class="btn ${panelState.filter === key ? 'btn-primary' : 'btn-outline-secondary'}"
+                data-prize-filter="${key}" aria-pressed="${panelState.filter === key ? 'true' : 'false'}">
+                ${escapeHtml(label)}
+            </button>`;
 
         const projection = summary.pending > 0
             ? `<p class="small text-body-secondary mb-0">${escapeHtml(t('prize.ifAllPay', { amount: i18n.money(summary.projectedPool) }))}</p>`
@@ -364,9 +561,11 @@
         return `
             <div class="row g-2">
                 ${kpiHtml(t('prize.collected'), money(summary.collected), t('prize.playersPaid', { paid: summary.paidPlayers, total: summary.totalPlayers }), 'prize-kpi--accent')}
-                ${kpiHtml(t('prize.expected'), money(summary.expected), t('prize.feeSummary', { amount: i18n.money(summary.feePerPlayer) }))}
-                ${kpiHtml(t('prize.pending'), money(summary.pending), t('prize.teamsPending', { count: summary.teams - summary.paidTeams }), summary.pending > 0 ? 'prize-kpi--warning' : '')}
+                ${kpiHtml(t('prize.expected'), money(summary.expected), expectedSub)}
+                ${kpiHtml(t('prize.pending'), money(summary.pending), t('prize.teamsPending', { count: pendingTeamsCount }), summary.pending > 0 ? 'prize-kpi--warning' : '')}
             </div>
+
+            ${changeBanner}
 
             <div class="prize-pool">
                 <span>🏆 ${escapeHtml(t('prize.poolWithPercent', { percent: percent(summary.poolPercent) }))} <strong>${money(summary.pool)}</strong></span>
@@ -385,13 +584,15 @@
                     <h3 id="prize-payments-title" class="prize-panel__title mb-0">
                         ${escapeHtml(t('prize.paymentsTitle', { paid: summary.paidTeams, total: summary.teams }))}
                     </h3>
-                    <div class="form-check form-switch mb-0 small">
-                        <input class="form-check-input" type="checkbox" role="switch" id="${idPrefix()}-only-pending"
-                            data-prize-action="toggle-pending" ${panelState.onlyPending ? 'checked' : ''}>
-                        <label class="form-check-label" for="${idPrefix()}-only-pending">${escapeHtml(t('prize.onlyPending'))}</label>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="${escapeHtml(t('prize.filterLabel'))}">
+                        ${filterBtn('all', t('prize.filterAll'))}
+                        ${filterBtn('pending', t('prize.filterPending', { count: pendingTeamsCount }))}
+                        ${summary.teamsWithChange > 0 || panelState.filter === 'change'
+                            ? filterBtn('change', t('prize.filterChange', { count: summary.teamsWithChange }))
+                            : ''}
                     </div>
                 </div>
-                <p class="small text-body-secondary mb-0">${escapeHtml(t('prize.paymentsHint', { amount: i18n.money(summary.feePerPlayer) }))}</p>
+                <p class="small text-body-secondary mb-0">${escapeHtml(hint)}</p>
                 <ul class="list-unstyled vstack gap-2 mb-0">${payments}</ul>
             </section>
 
@@ -470,7 +671,7 @@
     function render(tournamentId, { onChange, host = byId('panel-prizes') } = {}) {
         if (panelState.tournamentId !== tournamentId || panelState.host !== host) {
             panelState.editing = false;
-            panelState.onlyPending = false;
+            panelState.filter = 'all';
             panelState.editor = null;
         }
         // Vaciar el otro contenedor: así nunca hay dos copias del panel en la página
@@ -481,7 +682,7 @@
         renderPanel();
     }
 
-    /** Texto para pegar en WhatsApp con la bolsa, el reparto y los pagos pendientes. */
+    /** Texto para pegar en WhatsApp con la bolsa, el reparto, pendientes y vueltos. */
     function buildSummaryText(tour, summary) {
         const lines = [
             `🏆 ${tour.name} · ${t('prize.sectionTitle').replace(/^💰\s*/, '')}`,
@@ -496,13 +697,27 @@
             const teams = award.teams.length ? award.teams.join(' / ') : t('prize.toBeDecided');
             lines.push(`${medal(award.rank)} ${places} (${percent(award.percent)} %): ${i18n.money(award.amount)} — ${teams}`);
         });
-        const pending = summary.entries.filter((e) => e.paidCount < summary.teamSize);
         const keys = prize.playerKeysOf(tour);
+        const labelOf = (entry, k) => entry[k] || t('config.playerLabel', { number: Number(k.slice(1)) });
+
+        const pending = summary.entries.filter((e) => e.owed > 0);
         if (pending.length) {
             lines.push('', t('prize.textPending'));
             pending.forEach((e) => {
-                const who = keys.filter((k) => !e.paid?.[k]).map((k) => e[k] || t('config.playerLabel', { number: Number(k.slice(1)) }));
-                lines.push(`• ${e.name}: ${who.join(', ')} (${i18n.money(e.owed)})`);
+                const who = keys
+                    .filter((k) => e.players[k].owed > 0)
+                    .map((k) => `${labelOf(e, k)} (${i18n.money(e.players[k].owed)})`);
+                lines.push(`• ${e.name}: ${who.join(', ')}`);
+            });
+        }
+        const withChange = summary.entries.filter((e) => e.change > 0);
+        if (withChange.length) {
+            lines.push('', t('prize.textChange', { amount: i18n.money(summary.changeOwed) }));
+            withChange.forEach((e) => {
+                const who = keys
+                    .filter((k) => e.players[k].change > 0)
+                    .map((k) => `${labelOf(e, k)} (${i18n.money(e.players[k].change)})`);
+                lines.push(`• ${e.name}: ${who.join(', ')}`);
             });
         }
         return lines.join('\n');
@@ -580,8 +795,16 @@
         // Formulario de creación
         byId('t-prize-enabled').addEventListener('change', syncCreateForm);
         const teamRows = byId('t-dynamic-teams');
-        teamRows.addEventListener('input', renderCreatePreview);
-        teamRows.addEventListener('change', renderCreatePreview);
+        teamRows.addEventListener('input', (event) => {
+            if (event.target.dataset.amount) syncCreatePaymentControl(event.target);
+            renderCreatePreview();
+        });
+        teamRows.addEventListener('change', (event) => {
+            if (event.target.dataset.paid || event.target.dataset.club || event.target.dataset.amount) {
+                syncCreatePaymentControl(event.target);
+            }
+            renderCreatePreview();
+        });
 
         // Pestaña del detalle y diálogo de premios (delegación: el contenido se repinta entero)
         [byId('panel-prizes'), byId('modal-prizes-panel')].forEach(bindHost);
@@ -605,13 +828,45 @@
                 update((tr) => prize.setPayment(tr, tr.prize.entries[index].name, input.dataset.pay, input.checked));
                 // Repintar pierde el foco: se devuelve a la misma casilla para poder seguir con el teclado
                 byId(input.id)?.focus();
-            } else if (input.dataset.prizeAction === 'toggle-pending') {
-                panelState.onlyPending = input.checked;
-                renderPanel();
-                byId(`${idPrefix()}-only-pending`)?.focus();
+            } else if (input.dataset.payAmount) {
+                const index = Number(input.dataset.entry);
+                update((tr) => prize.setPaymentAmount(tr, tr.prize.entries[index].name, input.dataset.payAmount, input.value));
+            }
+        });
+        panel.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && event.target.dataset.payAmount) {
+                event.preventDefault();
+                event.target.blur();
             }
         });
         delegate(panel, 'click', 'button[data-prize-action]', (_event, button) => handlePanelAction(button.dataset.prizeAction));
+        delegate(panel, 'click', 'button[data-prize-filter]', (_event, button) => {
+            panelState.filter = button.dataset.prizeFilter;
+            renderPanel();
+            if (button.closest('.prize-change-banner')) {
+                qs('#prize-payments-title', panel)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        });
+        delegate(panel, 'click', 'button[data-club-toggle]', (_event, button) => {
+            const index = Number(button.dataset.entry);
+            const key = button.dataset.clubToggle;
+            const id = button.id;
+            update((tr) => {
+                const entry = tr.prize.entries[index];
+                prize.setClubMember(tr, entry.name, key, !entry.club?.[key]);
+            });
+            byId(id)?.focus();
+        });
+        delegate(panel, 'click', 'button[data-settle-change]', (_event, button) => {
+            const index = Number(button.dataset.entry);
+            const key = button.dataset.settleChange;
+            const tour = getTournament();
+            const entry = tour?.prize?.entries?.[index];
+            if (!entry) return;
+            const name = entry[key] || t('config.playerLabel', { number: Number(key.slice(1)) });
+            update((tr) => prize.settleChange(tr, tr.prize.entries[index].name, key));
+            toast(t('prize.toastChangeReturned', { name }), { type: 'success' });
+        });
     }
 
     VP.views = VP.views || {};

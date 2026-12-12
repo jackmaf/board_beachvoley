@@ -158,3 +158,90 @@ test('Queen & King of the Court: jugadores de su cola y puestos por puntos de tr
     assert.deepEqual(s.awards[0].teams, ['D1']);
     assert.equal(s.awards[0].amount, 28000);
 });
+
+test('tarifa de club opcional: valida valores y calcula esperado mixto ($7.000 club / $15.000 general)', () => {
+    assert.equal(prize.validateSettings(settings({ feePerPlayer: 15000, clubFeePerPlayer: 7000 })).ok, true);
+    assert.equal(prize.validateSettings(settings({ feePerPlayer: 15000, clubFeePerPlayer: 0 })).ok, true);
+    assert.equal(prize.validateSettings(settings({ feePerPlayer: 15000, clubFeePerPlayer: null })).ok, true);
+    assert.equal(prize.validateSettings(settings({ feePerPlayer: 15000, clubFeePerPlayer: -100 })).code, 'clubFee');
+    assert.equal(prize.validateSettings(settings({ feePerPlayer: 15000, clubFeePerPlayer: NaN })).code, 'clubFee');
+
+    const t = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 2); // 4 jugadores
+    prize.enablePrize(t, settings({ feePerPlayer: 15000, clubFeePerPlayer: 7000, poolPercent: 100 }));
+    prize.setClubMember(t, 'D1', 'p1', true);
+    prize.setClubMember(t, 'D2', 'p2', true);
+
+    const s = prize.summarize(t);
+    assert.equal(s.hasClubFee, true);
+    assert.equal(s.clubPlayers, 2);
+    assert.equal(s.expected, 7000 * 2 + 15000 * 2); // 44.000
+    assert.equal(s.pending, 44000);
+
+    const proj = prize.project(2, { feePerPlayer: 15000, clubFeePerPlayer: 7000, poolPercent: 100, distribution: [100] }, 2, 2);
+    assert.equal(proj.total, 44000);
+    assert.equal(proj.pool, 44000);
+});
+
+test('montos entregados: abonos parciales suman a la bolsa y pagos de más generan vuelto (no inflan la bolsa)', () => {
+    const t = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 2);
+    prize.enablePrize(t, settings({ feePerPlayer: 15000, clubFeePerPlayer: 7000, poolPercent: 100, distribution: [100] }));
+
+    // D1: p1 es club ($7.000) y paga con billete de $10.000 -> vuelto $3.000; p2 es general ($15.000) y abona $10.000 -> debe $5.000
+    prize.setClubMember(t, 'D1', 'p1', true);
+    prize.setPaymentAmount(t, 'D1', 'p1', 10000);
+    prize.setPaymentAmount(t, 'D1', 'p2', 10000);
+
+    // D2: p1 es general ($15.000) y paga con $20.000 -> vuelto $5.000; p2 sin pagar ($15.000)
+    prize.setPaymentAmount(t, 'D2', 'p1', 20000);
+
+    let s = prize.summarize(t);
+    assert.equal(s.expected, 7000 + 15000 + 15000 + 15000); // 52.000
+    assert.equal(s.collected, 7000 + 10000 + 15000);        // 32.000 (los vueltos NO inflan la bolsa)
+    assert.equal(s.pool, 32000);
+    assert.equal(s.pending, 5000 + 15000);                  // 20.000
+    assert.equal(s.changeOwed, 3000 + 5000);                // 8.000
+    assert.equal(s.totalGiven, 40000);                      // 32.000 + 8.000
+    assert.equal(s.paidPlayers, 2);                         // D1.p1 y D2.p1 cubrieron su tarifa
+    assert.equal(s.playersWithChange, 2);
+    assert.equal(s.teamsWithChange, 2);
+    assert.equal(s.partialTeams, 2);
+    assert.equal(s.entries[0].players.p1.change, 3000);
+    assert.equal(s.entries[0].players.p2.owed, 5000);
+    assert.equal(s.entries[0].players.p2.partial, true);
+
+    // Al entregar el vuelto a D1.p1, baja changeOwed pero collected/pool no cambia
+    prize.settleChange(t, 'D1', 'p1');
+    s = prize.summarize(t);
+    assert.equal(s.collected, 32000);
+    assert.equal(s.changeOwed, 5000);
+    assert.equal(s.playersWithChange, 1);
+    assert.equal(s.entries[0].players.p1.change, 0);
+    assert.equal(s.entries[0].players.p1.given, 7000);
+});
+
+test('cambiar a tarifa club con monto ya anotado recalcula el vuelto; tarifa club $0 queda al día', () => {
+    const t = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 2);
+    prize.enablePrize(
+        t,
+        settings({ feePerPlayer: 15000, clubFeePerPlayer: 7000, poolPercent: 100, distribution: [100] }),
+        { D1: { p1: { paid: true, amount: 15000, club: false }, p2: { paid: false, amount: 0, club: true } } }
+    );
+
+    // Si descubrimos que D1.p1 era del club y ya entregó $15.000, ahora le debemos $8.000
+    prize.setClubMember(t, 'D1', 'p1', true);
+    let s = prize.summarize(t);
+    assert.equal(s.entries[0].players.p1.fee, 7000);
+    assert.equal(s.entries[0].players.p1.change, 8000);
+    assert.equal(s.collected, 7000);
+
+    // Si el club es gratis ($0), los socios quedan al día sin deber nada
+    prize.enablePrize(t, settings({ feePerPlayer: 15000, clubFeePerPlayer: 0, poolPercent: 100, distribution: [100] }));
+    s = prize.summarize(t);
+    assert.equal(s.entries[0].players.p2.owed, 0);
+    assert.equal(s.entries[0].players.p2.paid, true);
+    assert.equal(s.entries[0].players.p1.change, 15000);
+    prize.settleChange(t, 'D1', 'p1');
+    s = prize.summarize(t);
+    assert.equal(s.entries[0].players.p1.change, 0);
+    assert.equal(s.entries[0].players.p1.paid, true);
+});

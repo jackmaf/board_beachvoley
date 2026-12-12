@@ -4,9 +4,14 @@
  * por jugador, bolsa, administración y reparto por puestos.
  *
  * Reglas:
- *  - Cada JUGADOR paga `feePerPlayer` (la dupla paga el doble).
- *  - La bolsa se calcula sobre lo PAGADO de verdad, nunca sobre lo esperado:
- *    así no se promete un premio con dinero que aún no ha entrado.
+ *  - Cada JUGADOR paga `feePerPlayer` (o `clubFeePerPlayer` si está marcado
+ *    como socio del club y el torneo tiene tarifa de club).
+ *  - Cada jugador puede registrar el monto exacto que entregó (`amounts`):
+ *    · Abono parcial (`given < fee`): lo entregado ya entra a lo recaudado y el
+ *      resto queda pendiente (`owed = fee - given`).
+ *    · Pago de más (`given > fee`): a la bolsa sólo entra hasta su tarifa
+ *      (`applied = min(given, fee)`) y el sobrante se muestra como vuelto que el
+ *      organizador le debe al jugador (`change = given - fee`).
  *  - `poolPercent` de lo recaudado va a premios; el resto es administración.
  *  - La bolsa se reparte por puestos según `distribution` (suma 100 %).
  *  - Montos exactos en pesos: sin redondear a miles. Para que no se "pierda"
@@ -20,10 +25,16 @@
  * Forma de los datos (se guarda en `tournament.prize`):
  * {
  *   enabled: true,
- *   feePerPlayer: 5000,
+ *   feePerPlayer: 15000,
+ *   clubFeePerPlayer: 7000,          // opcional (`null` si todos pagan lo mismo)
  *   poolPercent: 100,
  *   distribution: [60, 30, 10],
- *   entries: [{ name, p1, p2, paid: { p1: true, p2: false } }]   // p1…pN según la modalidad
+ *   entries: [{
+ *     name, p1, p2,
+ *     paid: { p1: true, p2: false }, // compatibilidad y pago rápido exacto
+ *     amounts: { p1: 10000 },        // opcional: dinero entregado cuando se anota monto
+ *     club: { p1: true }             // opcional: jugadores con tarifa de club
+ *   }]
  * }
  */
 (function (root) {
@@ -42,18 +53,44 @@
     /** Equipo `{ name, p1, …, pN }` con los jugadores de `source` ('' si faltan). */
     const pickPlayers = (name, source, keys) => ({ name, ...Object.fromEntries(keys.map((k) => [k, (source && source[k]) || ''])) });
 
+    /** Normaliza la tarifa opcional de club: `null` si viene vacía. */
+    const normalizeClubFee = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
+
+    /** ¿El torneo tiene configurada una tarifa especial de club? */
+    const hasClubFee = (prize) =>
+        prize?.clubFeePerPlayer !== null && prize?.clubFeePerPlayer !== undefined && Number.isFinite(Number(prize.clubFeePerPlayer));
+
+    /** Tarifa que corresponde pagar a un jugador concreto (general o club). */
+    function getPlayerFee(prize, entry, playerKey) {
+        if (hasClubFee(prize) && entry?.club?.[playerKey]) return Number(prize.clubFeePerPlayer);
+        return Number(prize?.feePerPlayer) || 0;
+    }
+
+    /**
+     * Dinero entregado por un jugador. Si tiene un monto anotado en `amounts`,
+     * manda ese valor; si no (datos antiguos o pago rápido exacto), `paid` equivale
+     * a haber pagado exactamente su tarifa.
+     */
+    function getPlayerGiven(prize, entry, playerKey) {
+        const raw = entry?.amounts?.[playerKey];
+        if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, raw);
+        return entry?.paid?.[playerKey] ? getPlayerFee(prize, entry, playerKey) : 0;
+    }
+
     // =====================================================================
     // CONFIGURACIÓN
     // =====================================================================
 
     /**
      * Valida los ajustes del formulario de premios.
-     * @param {{feePerPlayer:number, poolPercent:number, distribution:number[]}} settings
+     * @param {{feePerPlayer:number, clubFeePerPlayer?:number|null, poolPercent:number, distribution:number[]}} settings
      * @returns {{ok:true} | {ok:false, code:string, params?:Object}} `code` es la
      *   clave de traducción del error (`errors.prize.<code>`).
      */
-    function validateSettings({ feePerPlayer, poolPercent, distribution }) {
+    function validateSettings({ feePerPlayer, clubFeePerPlayer = null, poolPercent, distribution }) {
         if (!Number.isFinite(feePerPlayer) || feePerPlayer <= 0) return { ok: false, code: 'fee' };
+        const clubFee = normalizeClubFee(clubFeePerPlayer);
+        if (clubFee !== null && (!Number.isFinite(clubFee) || clubFee < 0)) return { ok: false, code: 'clubFee' };
         if (!Number.isFinite(poolPercent) || poolPercent < 0 || poolPercent > 100) return { ok: false, code: 'pool' };
         if (!Array.isArray(distribution) || distribution.length === 0) return { ok: false, code: 'noPlaces' };
         if (distribution.length > MAX_PRIZE_PLACES) return { ok: false, code: 'tooManyPlaces', params: { max: MAX_PRIZE_PLACES } };
@@ -91,22 +128,37 @@
      * marcados: sirve tanto al crear el torneo como al editar los ajustes.
      *
      * @param {Object} tournament Se modifica en el sitio.
-     * @param {{feePerPlayer:number, poolPercent:number, distribution:number[]}} settings
-     * @param {Object<string, {p1:boolean, p2:boolean}>} [payments] Pagos iniciales por nombre de dupla (p1…pN).
+     * @param {{feePerPlayer:number, clubFeePerPlayer?:number|null, poolPercent:number, distribution:number[]}} settings
+     * @param {Object<string, Object<string, boolean|{paid?:boolean, amount?:number|null, club?:boolean}>>} [payments]
+     *   Pagos iniciales por nombre de dupla (p1…pN). Acepta booleanos (legado) u objetos con monto/club.
      * @returns {Object} `tournament.prize`
      */
     function enablePrize(tournament, settings, payments = {}) {
         const previous = tournament.prize;
+        const clubFee = normalizeClubFee(settings.clubFeePerPlayer);
         tournament.prize = {
             enabled: true,
             feePerPlayer: Number(settings.feePerPlayer),
+            clubFeePerPlayer: clubFee,
             poolPercent: Number(settings.poolPercent),
             distribution: settings.distribution.map(Number),
             entries: previous?.entries || []
         };
         syncEntries(tournament);
-        Object.entries(payments).forEach(([name, paid]) => {
-            playerKeysOf(tournament).forEach((key) => setPayment(tournament, name, key, Boolean(paid?.[key])));
+        Object.entries(payments).forEach(([name, teamPayments]) => {
+            playerKeysOf(tournament).forEach((key) => {
+                const info = teamPayments?.[key];
+                if (info && typeof info === 'object') {
+                    if ('club' in info) setClubMember(tournament, name, key, Boolean(info.club));
+                    if (info.amount !== null && info.amount !== undefined && info.amount !== '') {
+                        setPaymentAmount(tournament, name, key, Number(info.amount));
+                    } else {
+                        setPayment(tournament, name, key, Boolean(info.paid));
+                    }
+                } else {
+                    setPayment(tournament, name, key, Boolean(info));
+                }
+            });
         });
         return tournament.prize;
     }
@@ -121,8 +173,8 @@
 
     /**
      * Alinea la lista de pagos con las duplas del torneo: añade las que falten
-     * (sin pagar) y actualiza los nombres de los jugadores. Los pagos marcados
-     * se conservan. Devuelve `true` si cambió algo.
+     * (sin pagar) y actualiza los nombres de los jugadores. Los pagos, montos y
+     * marca de club se conservan. Devuelve `true` si cambió algo.
      */
     function syncEntries(tournament) {
         const prize = tournament.prize;
@@ -131,19 +183,52 @@
         const previous = new Map((prize.entries || []).map((entry) => [entry.name, entry]));
         const entries = readTeams(tournament).map((team) => {
             const old = previous.get(team.name);
-            return {
+            const paid = {};
+            const amounts = {};
+            const club = {};
+            keys.forEach((k) => {
+                if (old?.club?.[k]) club[k] = true;
+                const raw = old?.amounts?.[k];
+                if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+                    amounts[k] = raw;
+                    paid[k] = raw >= getPlayerFee(prize, { club }, k);
+                } else {
+                    paid[k] = Boolean(old?.paid?.[k]);
+                }
+            });
+            const entry = {
                 name: team.name,
                 ...Object.fromEntries(keys.map((k) => [k, team[k] || old?.[k] || ''])),
-                paid: Object.fromEntries(keys.map((k) => [k, Boolean(old?.paid?.[k])]))
+                paid
             };
+            if (Object.keys(amounts).length) entry.amounts = amounts;
+            if (Object.keys(club).length) entry.club = club;
+            return entry;
         });
         const changed = JSON.stringify(entries) !== JSON.stringify(prize.entries || []);
         prize.entries = entries;
         return changed;
     }
 
+    /** Busca una entrada de pago válida y verifica la clave del jugador. */
+    function findEntry(tournament, teamName, playerKey) {
+        const entry = tournament.prize?.entries?.find((e) => e.name === teamName);
+        if (!entry || !playerKeysOf(tournament).includes(playerKey)) return null;
+        return entry;
+    }
+
+    /** Elimina una clave de un mapa opcional del entry sin dejar objetos vacíos. */
+    function clearOptionalKey(entry, prop, key) {
+        if (!entry[prop] || !(key in entry[prop])) return;
+        const copy = { ...entry[prop] };
+        delete copy[key];
+        if (Object.keys(copy).length) entry[prop] = copy;
+        else delete entry[prop];
+    }
+
     /**
-     * Marca o desmarca el pago de un jugador.
+     * Marca o desmarca el pago exacto de un jugador (atajo de un toque).
+     * Borra cualquier monto personalizado previo para que siga exactamente su tarifa.
      * @param {Object} tournament
      * @param {string} teamName
      * @param {string} playerKey 'p1'…'pN'
@@ -151,9 +236,80 @@
      * @returns {boolean} `false` si la dupla no existe.
      */
     function setPayment(tournament, teamName, playerKey, paid) {
-        const entry = tournament.prize?.entries?.find((e) => e.name === teamName);
-        if (!entry || !playerKeysOf(tournament).includes(playerKey)) return false;
+        const entry = findEntry(tournament, teamName, playerKey);
+        if (!entry) return false;
         entry.paid = { ...entry.paid, [playerKey]: Boolean(paid) };
+        clearOptionalKey(entry, 'amounts', playerKey);
+        return true;
+    }
+
+    /**
+     * Registra el monto exacto entregado por un jugador (permite abonos parciales
+     * y pagos de más que generan vuelto). `null`, `''` o `0` lo dejan sin pago.
+     * @param {Object} tournament
+     * @param {string} teamName
+     * @param {string} playerKey 'p1'…'pN'
+     * @param {number|string|null} amount
+     * @returns {boolean} `false` si la dupla no existe.
+     */
+    function setPaymentAmount(tournament, teamName, playerKey, amount) {
+        const entry = findEntry(tournament, teamName, playerKey);
+        if (!entry) return false;
+        if (amount === null || amount === undefined || amount === '') {
+            return setPayment(tournament, teamName, playerKey, false);
+        }
+        const value = Number(amount);
+        if (!Number.isFinite(value) || value <= 0) {
+            return setPayment(tournament, teamName, playerKey, false);
+        }
+        const fee = getPlayerFee(tournament.prize, entry, playerKey);
+        entry.amounts = { ...(entry.amounts || {}), [playerKey]: value };
+        entry.paid = { ...entry.paid, [playerKey]: value >= fee };
+        return true;
+    }
+
+    /**
+     * Marca o desmarca a un jugador como socio del club (aplica `clubFeePerPlayer`).
+     * Si ya tenía un monto anotado, lo conserva para reflejar de inmediato si sobra vuelto.
+     * @param {Object} tournament
+     * @param {string} teamName
+     * @param {string} playerKey 'p1'…'pN'
+     * @param {boolean} isClub
+     * @returns {boolean}
+     */
+    function setClubMember(tournament, teamName, playerKey, isClub) {
+        const entry = findEntry(tournament, teamName, playerKey);
+        if (!entry) return false;
+        if (isClub) entry.club = { ...(entry.club || {}), [playerKey]: true };
+        else clearOptionalKey(entry, 'club', playerKey);
+
+        const raw = entry.amounts?.[playerKey];
+        if (typeof raw === 'number' && Number.isFinite(raw)) {
+            const fee = getPlayerFee(tournament.prize, entry, playerKey);
+            entry.paid = { ...entry.paid, [playerKey]: raw >= fee };
+        }
+        return true;
+    }
+
+    /**
+     * Marca el vuelto de un jugador como entregado: ajusta su monto al valor exacto
+     * de su tarifa (si la tarifa es 0, borra el monto excedente).
+     * @param {Object} tournament
+     * @param {string} teamName
+     * @param {string} playerKey 'p1'…'pN'
+     * @returns {boolean}
+     */
+    function settleChange(tournament, teamName, playerKey) {
+        const entry = findEntry(tournament, teamName, playerKey);
+        if (!entry) return false;
+        const fee = getPlayerFee(tournament.prize, entry, playerKey);
+        if (fee <= 0) {
+            clearOptionalKey(entry, 'amounts', playerKey);
+            entry.paid = { ...entry.paid, [playerKey]: true };
+            return true;
+        }
+        entry.amounts = { ...(entry.amounts || {}), [playerKey]: fee };
+        entry.paid = { ...entry.paid, [playerKey]: true };
         return true;
     }
 
@@ -310,40 +466,122 @@
         if (!prize?.enabled) return null;
 
         const fee = Number(prize.feePerPlayer) || 0;
+        const clubEnabled = hasClubFee(prize);
+        const clubFee = clubEnabled ? Number(prize.clubFeePerPlayer) : null;
         const poolPercent = Number(prize.poolPercent) || 0;
         const distribution = prize.distribution?.length ? prize.distribution : [...PRIZE_DEFAULTS.distribution];
-        const entries = prize.entries || [];
-        const PLAYER_KEYS = playerKeysOf(tournament); // Jugadores por equipo de su modalidad
+        const rawEntries = prize.entries || [];
+        const keys = playerKeysOf(tournament); // Jugadores por equipo de su modalidad
 
-        const paidPlayers = entries.reduce((sum, e) => sum + PLAYER_KEYS.filter((k) => e.paid?.[k]).length, 0);
-        const paidTeams = entries.filter((e) => PLAYER_KEYS.every((k) => e.paid?.[k])).length;
-        const partialTeams = entries.filter((e) => PLAYER_KEYS.some((k) => e.paid?.[k])).length - paidTeams;
+        let expected = 0;
+        let collected = 0;
+        let totalGiven = 0;
+        let changeOwed = 0;
+        let paidPlayers = 0;
+        let clubPlayers = 0;
+        let playersWithChange = 0;
+        let paidTeams = 0;
+        let partialTeams = 0;
+        let teamsWithChange = 0;
 
-        const totalPlayers = entries.length * PLAYER_KEYS.length;
-        const expected = totalPlayers * fee;
-        const collected = paidPlayers * fee;
+        const entries = rawEntries.map((e) => {
+            const players = {};
+            let teamExpected = 0;
+            let teamCollected = 0;
+            let teamGiven = 0;
+            let teamOwed = 0;
+            let teamChange = 0;
+            let paidCount = 0;
+
+            keys.forEach((k) => {
+                const isClub = clubEnabled && Boolean(e.club?.[k]);
+                const playerFee = isClub ? clubFee : fee;
+                const given = getPlayerGiven(prize, e, k);
+                const applied = Math.min(given, playerFee);
+                const owed = Math.max(0, playerFee - given);
+                const change = Math.max(0, given - playerFee);
+                const isPaid = owed === 0;
+                const partial = owed > 0 && given > 0;
+
+                if (isClub) clubPlayers++;
+                if (isPaid) {
+                    paidPlayers++;
+                    paidCount++;
+                }
+                if (change > 0) playersWithChange++;
+
+                teamExpected += playerFee;
+                teamCollected += applied;
+                teamGiven += given;
+                teamOwed += owed;
+                teamChange += change;
+
+                players[k] = {
+                    key: k,
+                    name: e[k] || '',
+                    club: isClub,
+                    fee: playerFee,
+                    given,
+                    applied,
+                    owed,
+                    change,
+                    paid: isPaid,
+                    partial
+                };
+            });
+
+            expected += teamExpected;
+            collected += teamCollected;
+            totalGiven += teamGiven;
+            changeOwed += teamChange;
+
+            if (paidCount === keys.length) paidTeams++;
+            else if (teamGiven > 0 || paidCount > 0) partialTeams++;
+            if (teamChange > 0) teamsWithChange++;
+
+            return {
+                ...e,
+                players,
+                paidCount,
+                expected: teamExpected,
+                collected: teamCollected,
+                given: teamGiven,
+                owed: teamOwed,
+                change: teamChange,
+                hasPartial: teamOwed > 0 && teamGiven > 0
+            };
+        });
+
+        const totalPlayers = rawEntries.length * keys.length;
         const [pool, admin] = splitExact(collected, [poolPercent, 100 - poolPercent]);
         const projectedPool = splitExact(expected, [poolPercent, 100 - poolPercent])[0];
 
         const placeAmounts = splitExact(pool, distribution);
-        const awards = buildAwards(getRankGroups(tournament), distribution, placeAmounts, PLAYER_KEYS.length);
+        const awards = buildAwards(getRankGroups(tournament), distribution, placeAmounts, keys.length);
         const assigned = awards.reduce((sum, a) => sum + a.amount, 0);
 
         return {
             feePerPlayer: fee,
-            feePerTeam: fee * PLAYER_KEYS.length,
-            teamSize: PLAYER_KEYS.length,
+            clubFeePerPlayer: clubFee,
+            hasClubFee: clubEnabled,
+            feePerTeam: fee * keys.length,
+            teamSize: keys.length,
             poolPercent,
             adminPercent: 100 - poolPercent,
             distribution: [...distribution],
-            teams: entries.length,
+            teams: rawEntries.length,
             totalPlayers,
             paidPlayers,
+            clubPlayers,
+            playersWithChange,
             paidTeams,
             partialTeams,
-            unpaidTeams: entries.length - paidTeams - partialTeams,
+            unpaidTeams: rawEntries.length - paidTeams - partialTeams,
+            teamsWithChange,
             expected,
             collected,
+            totalGiven,
+            changeOwed,
             pending: expected - collected,
             pool,
             admin,
@@ -351,11 +589,7 @@
             awards,
             // Puestos configurados que el torneo no llega a tener (p. ej. 4 premios con 3 duplas)
             unassigned: pool - assigned,
-            entries: entries.map((e) => ({
-                ...e,
-                paidCount: PLAYER_KEYS.filter((k) => e.paid?.[k]).length,
-                owed: PLAYER_KEYS.filter((k) => !e.paid?.[k]).length * fee
-            }))
+            entries
         };
     }
 
@@ -409,13 +643,20 @@
 
     /**
      * Proyección para el formulario de creación: cuánto habría si TODAS las
-     * duplas pagaran. No necesita un torneo creado.
+     * duplas pagaran (teniendo en cuenta los jugadores marcados como club).
      * @param {number} teamCount
-     * @param {{feePerPlayer:number, poolPercent:number, distribution:number[]}} settings
+     * @param {{feePerPlayer:number, clubFeePerPlayer?:number|null, poolPercent:number, distribution:number[]}} settings
      * @param {number} [teamSize=2] Jugadores por equipo de la modalidad.
+     * @param {number} [clubPlayers=0] Jugadores marcados con tarifa de club.
      */
-    function project(teamCount, { feePerPlayer, poolPercent, distribution }, teamSize = 2) {
-        const total = teamCount * teamSize * (Number(feePerPlayer) || 0);
+    function project(teamCount, { feePerPlayer, clubFeePerPlayer = null, poolPercent, distribution }, teamSize = 2, clubPlayers = 0) {
+        const fee = Number(feePerPlayer) || 0;
+        const clubFee = normalizeClubFee(clubFeePerPlayer);
+        const useClub = clubFee !== null && Number.isFinite(clubFee) && clubFee >= 0;
+        const totalPlayers = teamCount * teamSize;
+        const club = useClub ? Math.min(Math.max(0, clubPlayers), totalPlayers) : 0;
+        const regular = totalPlayers - club;
+        const total = regular * fee + club * (useClub ? clubFee : 0);
         const [pool, admin] = splitExact(total, [poolPercent, 100 - poolPercent]);
         return { total, pool, admin, places: splitExact(pool, distribution) };
     }
@@ -423,6 +664,9 @@
     VP.prizeEngine = Object.freeze({
         PLAYER_KEYS,
         playerKeysOf,
+        hasClubFee,
+        getPlayerFee,
+        getPlayerGiven,
         validateSettings,
         readTeams,
         enablePrize,
@@ -430,6 +674,9 @@
         isEnabled,
         syncEntries,
         setPayment,
+        setPaymentAmount,
+        setClubMember,
+        settleChange,
         splitExact,
         getRankGroups,
         summarize,

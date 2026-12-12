@@ -95,9 +95,34 @@
     font-weight: 700;
 }
 
-/* Casillas «¿Pagó?» (sólo con premios activos) */
+/* Controles de pago por jugador (sólo con premios activos) */
 .team-row__payments {
     padding-top: var(--space-1);
+}
+
+/* Fila de pago de un jugador en el formulario de creación */
+.team-paid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-soft);
+}
+
+.team-paid__check {
+    flex: 1 1 5.5rem;
+    min-width: 0;
+}
+
+.team-paid__club {
+    flex-shrink: 0;
+}
+
+.team-paid__amount {
+    flex: 0 1 7.25rem;
+    min-width: 5.5rem;
 }
 
 /* Jugadores plegados (3 o más por equipo): el nombre del equipo es lo obligatorio */

@@ -56,9 +56,12 @@
     function prizeBadgeHtml(tour) {
         const summary = prizeEngine.summarize(tour);
         if (!summary) return '';
+        const change = summary.changeOwed > 0
+            ? ` · 💸 ${escapeHtml(t('tournaments.prizeChangeBadge', { amount: i18n.money(summary.changeOwed) }))}`
+            : '';
         return `
             <span class="tournament-card__prize">
-                💰 ${escapeHtml(t('tournaments.prizeBadge', { amount: i18n.money(summary.pool), paid: summary.paidTeams, total: summary.teams }))}
+                💰 ${escapeHtml(t('tournaments.prizeBadge', { amount: i18n.money(summary.pool), paid: summary.paidTeams, total: summary.teams }))}${change}
             </span>`;
     }
 
@@ -208,11 +211,15 @@
         picker.attach(name, PHOTO_KIND.TEAM);
         buildTeamPlayers(players, modalityId, { required: pair, column: 'col-sm-6' });
 
-        // Una casilla «¿Pagó?» por jugador
+        // Controles de pago por jugador (pago rápido, club opcional y monto recibido)
         const payments = qs('.team-row__payments', row);
         VP.modality.playerKeys(modalityId).forEach((key) => {
             const box = byId('tpl-team-paid').content.cloneNode(true);
-            qs('input', box).dataset.paid = key;
+            VP.language.translate(box);
+            qs('.team-paid', box).dataset.playerKey = key;
+            qs('[data-paid-check]', box).dataset.paid = key;
+            qs('[data-paid-club]', box).dataset.club = key;
+            qs('[data-paid-amount]', box).dataset.amount = key;
             payments.append(box);
         });
 
@@ -238,6 +245,14 @@
                 const player = Number(input.dataset.paid.slice(1));
                 input.setAttribute('aria-label', t('tournamentForm.paidLabel', { number, player }));
                 input.nextElementSibling.textContent = t(paidText, { number: player });
+            });
+            qsa('[data-club]', row).forEach((input) => {
+                const player = Number(input.dataset.club.slice(1));
+                input.setAttribute('aria-label', t('tournamentForm.clubLabel', { number, player }));
+            });
+            qsa('[data-amount]', row).forEach((input) => {
+                const player = Number(input.dataset.amount.slice(1));
+                input.setAttribute('aria-label', t('tournamentForm.amountLabel', { number, player }));
             });
         });
     }
@@ -284,7 +299,12 @@
                     team[key] = value(key);
                     const jersey = jerseys ? value(`n${index + 1}`) : '';
                     if (jersey) team[`n${index + 1}`] = jersey;
-                    team.paid[key] = Boolean(qs(`[data-paid="${key}"]`, row)?.checked);
+                    const rawAmount = qs(`[data-amount="${key}"]`, row)?.value.trim() ?? '';
+                    team.paid[key] = {
+                        paid: Boolean(qs(`[data-paid="${key}"]`, row)?.checked),
+                        club: Boolean(qs(`[data-club="${key}"]`, row)?.checked),
+                        amount: rawAmount === '' ? null : Number(rawAmount)
+                    };
                 });
                 const players = keys.map((key) => team[key]);
                 team.name = value('name') || (pair ? players.join(' / ') : '');

@@ -1316,9 +1316,9 @@
                 <details class="team-row__roster" hidden>
                     <summary class="team-row__roster-toggle small fw-bold" data-i18n="tournamentForm.rosterToggle">👥 Jugadores (opcional)</summary>
                 </details>
-                <!-- Pago de la inscripción de cada jugador (sólo con premios activos); las casillas las pinta JS -->
-                <div class="team-row__payments d-flex flex-wrap align-items-center gap-3" hidden>
-                    <span class="small fw-bold text-body-secondary" data-i18n="prize.paidQuestion">💵 ¿Pagó?</span>
+                <!-- Pago de la inscripción de cada jugador (sólo con premios activos); los controles los pinta JS -->
+                <div class="team-row__payments vstack gap-2" hidden>
+                    <span class="small fw-bold text-body-secondary" data-i18n="prize.paidQuestion">💵 Pagos</span>
                 </div>
             </div>
             <button type="button" class="btn btn-danger btn--icon flex-shrink-0 team-row__remove"
@@ -1338,12 +1338,23 @@
         </div>
     </template>
 
-    <!-- Casilla «¿Pagó?» de un jugador (sólo con premios activos) -->
+    <!-- Pago de un jugador en el formulario de creación (sólo con premios activos) -->
     <template id="tpl-team-paid">
-        <label class="form-check mb-0 small">
-            <input class="form-check-input" type="checkbox">
-            <span class="form-check-label"></span>
-        </label>
+        <div class="team-paid">
+            <label class="form-check mb-0 small team-paid__check">
+                <input class="form-check-input" type="checkbox" data-paid-check>
+                <span class="form-check-label team-paid__label"></span>
+            </label>
+            <label class="form-check mb-0 small team-paid__club" hidden>
+                <input class="form-check-input" type="checkbox" data-paid-club>
+                <span class="form-check-label" data-i18n="prize.clubShort">Club</span>
+            </label>
+            <div class="input-group input-group-sm team-paid__amount">
+                <span class="input-group-text">$</span>
+                <input class="form-control" type="number" min="0" step="1" inputmode="numeric"
+                    data-paid-amount placeholder="0">
+            </div>
+        </div>
     </template>
 
     <!--
@@ -1451,13 +1462,23 @@
         <div class="prize-settings vstack gap-3">
             <div class="row g-3">
                 <div class="col-sm-6">
-                    <label class="form-label" data-for="fee" data-i18n="prize.feePerPlayer">Inscripción por jugador</label>
+                    <label class="form-label" data-for="fee" data-i18n="prize.feePerPlayer">Inscripción general (por jugador)</label>
                     <div class="input-group">
                         <span class="input-group-text">$</span>
                         <input class="form-control" type="number" min="1" step="1" inputmode="numeric"
                             data-prize-field="fee">
                     </div>
                     <div class="form-text" data-prize-out="feePerTeam"></div>
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" data-for="club-fee" data-i18n="prize.clubFeePerPlayer">Tarifa club (opcional)</label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input class="form-control" type="number" min="0" step="1" inputmode="numeric"
+                            data-prize-field="club-fee" placeholder="Ej. 7000"
+                            data-i18n-attr="placeholder:prize.clubFeePlaceholder">
+                    </div>
+                    <div class="form-text" data-prize-out="clubFeeHint"></div>
                 </div>
                 <div class="col-sm-6">
                     <label class="form-label" data-for="pool" data-i18n="prize.poolPercent">% de lo recaudado para premios</label>

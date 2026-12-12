@@ -624,20 +624,23 @@ flowchart LR
 
 ### 6.8 Premios de torneo
 
-`tournament.prize = { enabled, feePerPlayer, poolPercent, distribution: [60, 30, 10], entries: [{ name, p1, p2, paid: { p1, p2 } }] }`
+`tournament.prize = { enabled, feePerPlayer, clubFeePerPlayer, poolPercent, distribution: [60, 30, 10], entries: [{ name, p1, p2, paid: { p1, p2 }, amounts?: { p1 }, club?: { p1 } }] }`
 
 ```mermaid
 flowchart LR
-    PAY["entries[].paid<br/>(un interruptor por jugador)"] --> COL["Recaudado = jugadores que pagaron × inscripción"]
+    PAY["entries[].paid / amounts / club<br/>(tarifa general o club + monto entregado)"] --> COL["Recaudado = Σ min(entregado, tarifa)"]
+    PAY --> CHG["Vueltos = Σ max(0, entregado − tarifa)"]
     COL --> SPLIT["splitExact (mayor resto)<br/>sin redondear a miles, sin perder pesos"]
     SPLIT --> POOL["Bolsa = poolPercent %"] & ADM["Administración = resto"]
     POOL --> PLACES["Reparto por puestos (distribution)"]
     GROUPS["getRankGroups<br/>RR: clasificación (provisional hasta terminar)<br/>KO: campeón · finalista · semis comparten 3.º-4.º…<br/>Q&K: tabla de puntos de trono"] --> PLACES
 ```
 
+- **Tarifa club opcional (`clubFeePerPlayer`):** si se configura (p. ej. \$7.000 frente a \$15.000 general, o \$0), cada jugador puede marcarse como inscrito en el club tanto al crear el torneo como en la pestaña «Premios».
+- **Montos entregados y vueltos (`amounts`):** además del toque rápido para marcar el pago exacto, se puede escribir el valor exacto que entregó cada jugador. Los abonos parciales suman a lo recaudado y muestran cuánto falta; si entregó de más, la bolsa sólo cuenta hasta su tarifa y el excedente se muestra como **vuelto por devolver** (con aviso arriba, filtro «💸 Vueltos», botón «✓ Vuelto dado» y resumen en WhatsApp).
 - La bolsa se calcula sobre lo **pagado**; lo esperado y lo pendiente se muestran aparte.
-- Se activa al crear el torneo (casillas «¿Pagó?» en cada dupla) o después desde la pestaña «Premios».
-  Reconfigurar o desactivar **conserva los pagos**.
+- Se activa al crear el torneo o después desde la pestaña «Premios».
+  Reconfigurar o desactivar **conserva los pagos, montos y marca de club**.
 - Los pases por BYE no ocupan puesto. Si hay más puestos premiados que duplas, el sobrante se avisa (`unassigned`).
 - *Queen & King of the Court*: los puestos salen de su tabla (`kotcEngine.computeStandings`) y los jugadores de
   `tournament.kotc.teams`. Como no tiene detalle con pestañas, la pista abre el mismo panel en el diálogo `#modal-prizes`
