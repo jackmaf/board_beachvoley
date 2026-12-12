@@ -268,3 +268,44 @@ test('Grupos + Eliminación (9 duplas, 3 grupos de 3, pasan 2): BYEs se resuelve
     assert.equal(quarters.filter((m) => m.walkover).length, 2, '6 clasificados → 2 pases por BYE');
     assert.equal(semis.flatMap((m) => [m.teamA, m.teamB]).filter(engine.isRealTeam).length, 2);
 });
+
+test('Grupos + Eliminación: mover y reordenar duplas entre grupos regenera partidos y protege el mínimo de 2', () => {
+    const t = engine.createTournament({
+        name: 'Playa 6',
+        category: 'A',
+        gender: 'X',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 1 },
+        groupSettings: { groupSize: 3, advancePerGroup: 2 },
+        teams: teams(6)
+    });
+    // Reordenar dentro del mismo grupo A: D3 pasa al puesto 0
+    let res = engine.moveTeamInGroups(t, 'A', 'D3', 'A', 0);
+    assert.equal(res.ok, true);
+    assert.equal(res.swapped, false);
+    assert.deepEqual(t.groups[0].teams, ['D3', 'D1', 'D2']);
+
+    // Mover D3 del Grupo A (3 duplas) al Grupo B (3 duplas) → A queda con 2, B con 4
+    res = engine.moveTeamInGroups(t, 'A', 'D3', 'B', 1);
+    assert.equal(res.ok, true);
+    assert.equal(res.swapped, false);
+    assert.deepEqual(t.groups[0].teams, ['D1', 'D2']);
+    assert.deepEqual(t.groups[1].teams, ['D4', 'D3', 'D5', 'D6']);
+    assert.equal(t.matches.filter((m) => m.stage === 'group' && m.group === 'A').length, 1);
+    assert.equal(t.matches.filter((m) => m.stage === 'group' && m.group === 'B').length, 6);
+    // Conserva los jugadores tras mover de grupo
+    const bMatchWithD3 = t.matches.find((m) => m.stage === 'group' && m.group === 'B' && (m.teamA === 'D3' || m.teamB === 'D3'));
+    assert.equal(bMatchWithD3[bMatchWithD3.teamA === 'D3' ? 'teamA_p1' : 'teamB_p1'], 'J3a');
+
+    // Si Grupo A sólo tiene 2 duplas e intentamos sacar D1 a Grupo B, intercambia con el destino
+    res = engine.moveTeamInGroups(t, 'A', 'D1', 'B', 0);
+    assert.equal(res.ok, true);
+    assert.equal(res.swapped, true);
+    assert.equal(res.swappedWith, 'D4');
+    assert.deepEqual(t.groups[0].teams, ['D4', 'D2']);
+    assert.deepEqual(t.groups[1].teams, ['D1', 'D3', 'D5', 'D6']);
+
+    // Al jugar un partido ya no se pueden modificar los grupos
+    engine.recordResult(t, t.matches[0].id, 1, 0);
+    assert.equal(engine.moveTeamInGroups(t, 'B', 'D6', 'A', 0).code, 'cannotReshuffle');
+});

@@ -304,6 +304,79 @@
     }
 
     /**
+     * Genera los partidos de fase de grupos (intercalados entre grupos) a partir
+     * de `groups` y un mapa `name -> team` con jugadores y dorsales.
+     */
+    function buildInterleavedGroupMatches(groups, teamByName) {
+        const perGroupMatches = groups.map((g) => {
+            const slice = g.teams.map((name) => teamByName.get(name) || { name });
+            return generateRoundRobin(slice).map((m) => ({ ...m, stage: 'group', group: g.id }));
+        });
+        const out = [];
+        const maxLen = Math.max(0, ...perGroupMatches.map((list) => list.length));
+        for (let i = 0; i < maxLen; i++) {
+            perGroupMatches.forEach((list) => {
+                if (list[i]) out.push(list[i]);
+            });
+        }
+        return out;
+    }
+
+    /**
+     * Mueve una dupla dentro del mismo grupo o de un grupo a otro (antes de jugar
+     * ningún partido) y regenera los partidos de la fase de grupos conservando
+     * jugadores, dorsales, llaves y pagos.
+     *
+     * Si el grupo de origen sólo tiene 2 duplas y se intenta sacar una a otro grupo,
+     * la intercambia con la dupla del puesto destino para no dejar un grupo con 1 dupla.
+     *
+     * @param {Object} tournament
+     * @param {string} fromGroupId
+     * @param {string} teamName
+     * @param {string} toGroupId
+     * @param {number} toIndex Posición destino en `toGroup.teams` (0-based).
+     * @returns {{ok:true, swapped:boolean, swappedWith?:string} | {ok:false, code:string}}
+     */
+    function moveTeamInGroups(tournament, fromGroupId, teamName, toGroupId, toIndex) {
+        if (tournament?.format !== TOURNAMENT_FORMAT.GROUPS_KNOCKOUT || !canReshuffle(tournament)) {
+            return { ok: false, code: 'cannotReshuffle' };
+        }
+        const fromGroup = tournament.groups?.find((g) => g.id === fromGroupId);
+        const toGroup = tournament.groups?.find((g) => g.id === toGroupId);
+        if (!fromGroup || !toGroup) return { ok: false, code: 'cannotReshuffle' };
+        const fromIndex = fromGroup.teams.indexOf(teamName);
+        if (fromIndex < 0) return { ok: false, code: 'cannotReshuffle' };
+
+        const fullTeams = extractTeams(tournament);
+        const teamByName = new Map(fullTeams.map((t) => [t.name, t]));
+        let swapped = false;
+        let swappedWith;
+
+        if (fromGroupId === toGroupId) {
+            const clamped = Math.max(0, Math.min(toIndex, fromGroup.teams.length - 1));
+            if (clamped === fromIndex) return { ok: true, swapped: false };
+            const [moved] = fromGroup.teams.splice(fromIndex, 1);
+            fromGroup.teams.splice(clamped, 0, moved);
+        } else if (fromGroup.teams.length <= 2) {
+            // Un grupo no puede quedarse con menos de 2 duplas: intercambiar con el puesto destino
+            const swapIdx = Math.max(0, Math.min(toIndex, toGroup.teams.length - 1));
+            swappedWith = toGroup.teams[swapIdx];
+            fromGroup.teams[fromIndex] = swappedWith;
+            toGroup.teams[swapIdx] = teamName;
+            swapped = true;
+        } else {
+            const clamped = Math.max(0, Math.min(toIndex, toGroup.teams.length));
+            fromGroup.teams.splice(fromIndex, 1);
+            toGroup.teams.splice(clamped, 0, teamName);
+        }
+
+        const groupMatches = buildInterleavedGroupMatches(tournament.groups, teamByName);
+        const knockoutMatches = (tournament.matches || []).filter((m) => m.stage === 'knockout');
+        tournament.matches = [...groupMatches, ...knockoutMatches];
+        return { ok: true, swapped, swappedWith };
+    }
+
+    /**
      * Crea un torneo nuevo con sus partidos ya generados.
      * @param {Object} input
      * @param {string} input.name
@@ -897,6 +970,7 @@
         setMatchTeam,
         canReshuffle,
         reshuffleMatches,
+        moveTeamInGroups,
         reorderMatch,
         getKnockoutRounds,
         getRoundLabel,
