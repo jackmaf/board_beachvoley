@@ -50,6 +50,7 @@
             ptsTiebreak: pick(source.ptsTiebreak, defaults.ptsTiebreak)
         };
         if (modality.isValid(source.modality)) rules.modality = source.modality;
+        if (source.sideChangeEnabled !== undefined) rules.sideChangeEnabled = Boolean(source.sideChangeEnabled);
         return rules;
     }
 
@@ -150,6 +151,7 @@
      * @param {'A'|'B'} [lastWinner] Quién ganó el último punto (necesario en piso).
      */
     function isSideChange(set, setIndex, rules, lastWinner) {
+        if (rules?.sideChangeEnabled === false) return false;
         if (isSetFinished(set, setIndex, rules)) return false;
         const sideChange = modality.get(rules || {}).sideChange;
         const tiebreak = isTiebreakSet(setIndex, rules);

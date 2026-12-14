@@ -177,6 +177,17 @@
                                         <option value="B">Equipo B</option>
                                     </select>
                                 </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="input-side-change">
+                                        <label class="form-check-label" for="input-side-change" data-i18n="config.sideChange">
+                                            🔄 Avisar cambio de cancha
+                                        </label>
+                                    </div>
+                                    <div class="form-text" data-i18n="config.sideChangeHint">
+                                        Desactivado por defecto. Actívalo si quieres el aviso automático de cambio de lado.
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -1126,6 +1137,7 @@
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-primary flex-fill" id="btn-kotc-add-team" data-i18n="addTeam.openButton">➕ Agregar dupla</button>
                     <button type="button" class="btn btn-outline-primary flex-fill" id="btn-kotc-stats" data-i18n="tStats.openButton">📊 Ver estadísticas</button>
                     <button type="button" class="btn btn-danger flex-fill" id="btn-kotc-delete" data-i18n="detail.delete">Eliminar torneo</button>
                 </div>
@@ -1256,6 +1268,14 @@
                                 <option value="1" data-i18n="groupsForm.advance1">Top 1 (pasa 1)</option>
                             </select>
                         </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="t-group-repechage" checked>
+                                <label class="form-check-label" for="t-group-repechage" data-i18n="groupsForm.repechage">
+                                    🔄 Incluir cuadro de repechaje (consolación para el resto)
+                                </label>
+                            </div>
+                        </div>
                     </div>
                     <p id="t-groups-preview" class="small fw-semibold text-center mb-0" aria-live="polite"></p>
                 </div>
@@ -1305,6 +1325,14 @@
                             <label class="form-label" for="t-pts-tiebreak" data-i18n="common.ptsTiebreak">Pts. tie-break</label>
                             <input class="form-control" type="number" id="t-pts-tiebreak" value="15" min="1"
                                 max="50" inputmode="numeric">
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="t-side-change">
+                                <label class="form-check-label" for="t-side-change" data-i18n="config.sideChange">
+                                    🔄 Avisar cambio de cancha
+                                </label>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1381,6 +1409,10 @@
                 <input class="form-control" type="number" min="0" step="1" inputmode="numeric"
                     data-paid-amount placeholder="0">
             </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm team-paid__method"
+                data-paid-method data-method="cash"
+                title="Cambiar entre efectivo y transferencia"
+                data-i18n-attr="title:prize.toggleMethodTitle">💵</button>
         </div>
     </template>
 
@@ -1428,6 +1460,15 @@
         <button type="button" class="btn btn-outline-secondary random-name" title="Nombre al azar"
             aria-label="Nombre al azar" data-i18n-attr="title:config.randomName;aria-label:config.randomName">
             <span aria-hidden="true">🎲</span>
+        </button>
+    </template>
+
+    <!-- Botón 🎤 de dictado por voz junto a cada nombre (Config y Torneos) -->
+    <template id="tpl-voice-name">
+        <button type="button" class="btn btn-outline-secondary voice-name" title="Dictar nombre por voz"
+            aria-label="Dictar nombre por voz" aria-pressed="false"
+            data-i18n-attr="title:voice.button;aria-label:voice.button">
+            <span aria-hidden="true">🎤</span>
         </button>
     </template>
 
@@ -1576,6 +1617,9 @@
             <div id="panel-prizes" class="prize-panel vstack gap-3" role="tabpanel" hidden></div>
 
             <footer class="app-dialog__footer d-flex flex-wrap gap-2">
+                <button type="button" id="btn-add-tournament-team" class="btn btn-outline-primary flex-fill" data-i18n="addTeam.openButton">
+                    ➕ Agregar dupla
+                </button>
                 <button type="button" id="btn-tournament-stats" class="btn btn-outline-primary flex-fill" data-i18n="tStats.openButton">
                     📊 Ver estadísticas
                 </button>
@@ -1651,6 +1695,35 @@
                     <button type="button" class="btn btn-outline-primary flex-fill" data-close-modal
                         data-i18n="common.back">Volver</button>
                     <button type="submit" class="btn btn-primary flex-fill" data-i18n="manual.save">Guardar resultado</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Agregar nueva dupla a un torneo ya creado o en curso -->
+    <dialog id="modal-add-tournament-team" class="app-dialog app-dialog--compact" aria-labelledby="add-team-title">
+        <div class="app-dialog__panel">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <h2 id="add-team-title" class="h4 fw-bold pe-5" data-i18n="addTeam.title">Agregar dupla al torneo</h2>
+            <p class="small text-body-secondary mb-0" data-i18n="addTeam.hint">
+                Los partidos ya jugados y sus estadísticas se conservan intactos.
+            </p>
+            <form id="form-add-tournament-team" class="vstack gap-3">
+                <div id="add-team-target-box" hidden>
+                    <label class="form-label" for="add-team-target" id="add-team-target-label" data-i18n="addTeam.targetLabel">Ubicación</label>
+                    <select class="form-select" id="add-team-target"></select>
+                </div>
+                <div>
+                    <label class="form-label" for="add-team-name" data-i18n="editTeam.name">Nombre del equipo / dupla</label>
+                    <input class="form-control" type="text" id="add-team-name" maxlength="40"
+                        placeholder="Dupla (opcional)"
+                        data-i18n-attr="placeholder:tournamentForm.teamNamePlaceholder">
+                </div>
+                <div class="vstack gap-2" id="add-team-players"></div>
+                <div class="d-flex gap-3">
+                    <button type="button" class="btn btn-outline-primary flex-fill" data-close-modal data-i18n="common.cancel">Cancelar</button>
+                    <button type="submit" class="btn btn-primary flex-fill" data-i18n="addTeam.submit">Agregar</button>
                 </div>
             </form>
         </div>
@@ -1862,6 +1935,7 @@
     <script src="js/ui/dom.js" defer></script>
     <script src="js/ui/feedback.js" defer></script>
     <script src="js/ui/photo-picker.js" defer></script>
+    <script src="js/ui/voice-input.js" defer></script>
     <script src="js/ui/router.js" defer></script>
     <script src="js/ui/language.js" defer></script>
     <script src="js/ui/modality-switch.js" defer></script>

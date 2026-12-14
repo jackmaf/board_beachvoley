@@ -198,7 +198,12 @@
         clearInterval(timerInterval);
         state = {
             ...createEmptyMatch(),
-            config: { ...config, ...rules.normalizeRules(config), firstServer: config.firstServer === 'B' ? 'B' : 'A' },
+            config: {
+                ...config,
+                ...rules.normalizeRules(config),
+                sideChangeEnabled: Boolean(config.sideChangeEnabled),
+                firstServer: config.firstServer === 'B' ? 'B' : 'A'
+            },
             tournamentId: link.tournamentId || null,
             tournamentMatchId: link.tournamentMatchId || null
         };
@@ -208,7 +213,13 @@
     /** Cambia nombres o reglas sin perder lo jugado (p. ej. corregir un nombre). */
     function updateConfig(config) {
         if (!hasMatch()) return;
-        state.config = { ...state.config, ...config, ...rules.normalizeRules(config), firstServer: config.firstServer === 'B' ? 'B' : 'A' };
+        state.config = {
+            ...state.config,
+            ...config,
+            ...rules.normalizeRules(config),
+            sideChangeEnabled: Boolean(config.sideChangeEnabled),
+            firstServer: config.firstServer === 'B' ? 'B' : 'A'
+        };
         commit();
     }
 
@@ -428,8 +439,11 @@
             if (won.A === won.B) {
                 return { ok: false, code: 'tournamentNeedsWinner', params: { a: won.A, b: won.B }, error: `Los sets van ${won.A}-${won.B}: un partido de torneo necesita un ganador.` };
             }
+            const setScores = state.sets
+                .filter((s) => s.scoreA > 0 || s.scoreB > 0)
+                .map((s) => ({ a: s.scoreA, b: s.scoreB }));
             const update = storage.updateTournament(tournamentId, (t) =>
-                tournamentEngine.recordResult(t, tournamentMatchId, won.A, won.B)
+                tournamentEngine.recordResult(t, tournamentMatchId, won.A, won.B, setScores)
             );
             if (update && !update.result.ok) return { ok: false, ...update.result };
         }

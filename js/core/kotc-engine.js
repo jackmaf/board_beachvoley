@@ -65,7 +65,7 @@
             const team = { id: `k${i + 1}`, name: t.name, p1: t.p1 || '', p2: t.p2 || '' };
             // Equipos de más de 2 (3×3…6×6) y dorsales: se copian todos los jugadores
             Object.keys(t).forEach((key) => {
-                if (/^[pn][1-9]d*$/.test(key) && t[key]) team[key] = t[key];
+                if (/^[pn][1-9]\d*$/.test(key) && t[key]) team[key] = t[key];
             });
             return team;
         });
@@ -273,9 +273,37 @@
         return last;
     }
 
+    /**
+     * Incorpora una dupla nueva al final de la cola en un torneo ya empezado
+     * sin perder puntos, rachas ni el historial jugado.
+     * @param {Object} state `tournament.kotc`
+     * @param {{name:string, p1?:string, p2?:string}} team
+     * @returns {{ok:true, team:Object} | {ok:false, code:string}}
+     */
+    function addTeam(state, team) {
+        if (isFinished(state)) return { ok: false, code: 'kotcFinished' };
+        const name = String(team?.name || '').trim();
+        if (!name) return { ok: false, code: 'teamInvalid' };
+        if (state.teams.some((t) => t.name.toLowerCase() === name.toLowerCase())) {
+            return { ok: false, code: 'teamExists' };
+        }
+        const maxNum = state.teams.reduce((max, t) => Math.max(max, parseInt(String(t.id).slice(1), 10) || 0), 0);
+        const id = `k${maxNum + 1}`;
+        const entry = { id, name, p1: team.p1 || '', p2: team.p2 || '' };
+        Object.keys(team || {}).forEach((key) => {
+            if (/^[pn][1-9]\d*$/.test(key) && team[key]) entry[key] = team[key];
+        });
+        state.teams.push(entry);
+        state.queue.push(id);
+        state.points[id] = 0;
+        state.stats[id] = { thrones: 0, kingRallies: 0, dethroned: 0 };
+        return { ok: true, team: entry };
+    }
+
     VP.kotcEngine = Object.freeze({
         normalizeSettings,
         createState,
+        addTeam,
         getTeam,
         getChallengerId,
         isFinished,

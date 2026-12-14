@@ -47,6 +47,12 @@
     /** Los dos jugadores de una dupla (playa 2×2), en el orden en que se guardan. */
     const PLAYER_KEYS = Object.freeze(['p1', 'p2']);
 
+    /** Medios de pago soportados. */
+    const PAYMENT_METHOD = Object.freeze({ CASH: 'cash', TRANSFER: 'transfer' });
+
+    /** Normaliza un medio de pago: 'transfer' o 'cash' por defecto. */
+    const normalizeMethod = (value) => (value === PAYMENT_METHOD.TRANSFER ? PAYMENT_METHOD.TRANSFER : PAYMENT_METHOD.CASH);
+
     /** Claves de los jugadores de cada equipo del torneo según su modalidad: p1…pN. */
     const playerKeysOf = (tournament) => VP.modality.playerKeys(tournament || {});
 
@@ -155,6 +161,7 @@
                     } else {
                         setPayment(tournament, name, key, Boolean(info.paid));
                     }
+                    if (info.method) setPaymentMethod(tournament, name, key, info.method);
                 } else {
                     setPayment(tournament, name, key, Boolean(info));
                 }
@@ -186,8 +193,10 @@
             const paid = {};
             const amounts = {};
             const club = {};
+            const methods = {};
             keys.forEach((k) => {
                 if (old?.club?.[k]) club[k] = true;
+                if (old?.methods?.[k] === PAYMENT_METHOD.TRANSFER) methods[k] = PAYMENT_METHOD.TRANSFER;
                 const raw = old?.amounts?.[k];
                 if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
                     amounts[k] = raw;
@@ -203,6 +212,7 @@
             };
             if (Object.keys(amounts).length) entry.amounts = amounts;
             if (Object.keys(club).length) entry.club = club;
+            if (Object.keys(methods).length) entry.methods = methods;
             return entry;
         });
         const changed = JSON.stringify(entries) !== JSON.stringify(prize.entries || []);
@@ -240,6 +250,68 @@
         if (!entry) return false;
         entry.paid = { ...entry.paid, [playerKey]: Boolean(paid) };
         clearOptionalKey(entry, 'amounts', playerKey);
+        if (!paid) clearOptionalKey(entry, 'methods', playerKey);
+        return true;
+    }
+
+    /**
+     * Cambia el medio de pago de un jugador ('cash' efectivo | 'transfer' transferencia).
+     * @param {Object} tournament
+     * @param {string} teamName
+     * @param {string} playerKey
+     * @param {'cash'|'transfer'} method
+     * @returns {boolean}
+     */
+    function setPaymentMethod(tournament, teamName, playerKey, method) {
+        const entry = findEntry(tournament, teamName, playerKey);
+        if (!entry) return false;
+        if (normalizeMethod(method) === PAYMENT_METHOD.TRANSFER) {
+            entry.methods = { ...(entry.methods || {}), [playerKey]: PAYMENT_METHOD.TRANSFER };
+        } else {
+            clearOptionalKey(entry, 'methods', playerKey);
+        }
+        return true;
+    }
+
+    /** Quita por completo el pago de un jugador (monto, marca y método; conserva si es club). */
+    function clearPayment(tournament, teamName, playerKey) {
+        return setPayment(tournament, teamName, playerKey, false);
+    }
+
+    /**
+     * Quita el pago a varios jugadores (si se pasa `targets`) o a todos los del torneo
+     * (si `targets` es `null`). Conserva la marca de club. Devuelve cuántos se limpiaron.
+     * @param {Object} tournament
+     * @param {Array<{teamName:string, playerKey:string}>|null} [targets=null]
+     * @returns {number}
+     */
+    function clearPayments(tournament, targets = null) {
+        const prize = tournament?.prize;
+        if (!prize?.entries) return 0;
+        const keys = playerKeysOf(tournament);
+        const list =
+            targets ||
+            prize.entries.flatMap((entry) => keys.map((playerKey) => ({ teamName: entry.name, playerKey })));
+        let cleared = 0;
+        list.forEach(({ teamName, playerKey }) => {
+            const entry = findEntry(tournament, teamName, playerKey);
+            if (!entry) return;
+            const hadAny = Boolean(entry.paid?.[playerKey]) || getPlayerGiven(prize, entry, playerKey) > 0;
+            if (hadAny) cleared++;
+            clearPayment(tournament, teamName, playerKey);
+        });
+        return cleared;
+    }
+
+    /** Instantánea profunda de las entradas de pagos para poder deshacer cambios. */
+    function snapshotPayments(tournament) {
+        return JSON.parse(JSON.stringify(tournament?.prize?.entries || []));
+    }
+
+    /** Restaura una instantánea previa de pagos (deshacer). */
+    function restorePayments(tournament, snapshot) {
+        if (!tournament?.prize || !Array.isArray(snapshot)) return false;
+        tournament.prize.entries = JSON.parse(JSON.stringify(snapshot));
         return true;
     }
 
@@ -477,10 +549,16 @@
 
         let expected = 0;
         let collected = 0;
+        let collectedCash = 0;
+        let collectedTransfer = 0;
         let totalGiven = 0;
+        let givenCash = 0;
+        let givenTransfer = 0;
         let changeOwed = 0;
         let paidPlayers = 0;
         let clubPlayers = 0;
+        let cashPlayers = 0;
+        let transferPlayers = 0;
         let playersWithChange = 0;
         let paidTeams = 0;
         let partialTeams = 0;
@@ -504,11 +582,23 @@
                 const change = Math.max(0, given - playerFee);
                 const isPaid = owed === 0;
                 const partial = owed > 0 && given > 0;
+                const method = normalizeMethod(e.methods?.[k]);
 
                 if (isClub) clubPlayers++;
                 if (isPaid) {
                     paidPlayers++;
                     paidCount++;
+                }
+                if (given > 0) {
+                    if (method === PAYMENT_METHOD.TRANSFER) {
+                        transferPlayers++;
+                        collectedTransfer += applied;
+                        givenTransfer += given;
+                    } else {
+                        cashPlayers++;
+                        collectedCash += applied;
+                        givenCash += given;
+                    }
                 }
                 if (change > 0) playersWithChange++;
 
@@ -522,6 +612,7 @@
                     key: k,
                     name: e[k] || '',
                     club: isClub,
+                    method,
                     fee: playerFee,
                     given,
                     applied,
@@ -575,6 +666,8 @@
             totalPlayers,
             paidPlayers,
             clubPlayers,
+            cashPlayers,
+            transferPlayers,
             playersWithChange,
             paidTeams,
             partialTeams,
@@ -582,7 +675,11 @@
             teamsWithChange,
             expected,
             collected,
+            collectedCash,
+            collectedTransfer,
             totalGiven,
+            givenCash,
+            givenTransfer,
             changeOwed,
             pending: expected - collected,
             pool,
@@ -665,6 +762,7 @@
 
     VP.prizeEngine = Object.freeze({
         PLAYER_KEYS,
+        PAYMENT_METHOD,
         playerKeysOf,
         hasClubFee,
         getPlayerFee,
@@ -677,6 +775,11 @@
         syncEntries,
         setPayment,
         setPaymentAmount,
+        setPaymentMethod,
+        clearPayment,
+        clearPayments,
+        snapshotPayments,
+        restorePayments,
         setClubMember,
         settleChange,
         splitExact,

@@ -12,8 +12,8 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
 - **Modalidades** (selector junto al nombre de la app, arriba a la izquierda): playa **2×2, 3×3, 4×4, 5×5** y **piso 6×6**.
   Cada una es un espacio de trabajo: historial, torneos y pizarra se filtran por la activa, con un aviso de cuántos hay en
   otras. Con un partido en curso de otra modalidad no se cambia: se termina o se guarda en un archivo para retomarlo (ver 6.12).
-- **Torneos**: Round Robin (con tabla de clasificación), Eliminación Directa (llaves con pases automáticos por BYE), **Grupos + Eliminación directa** (fase de grupos de 3 o 4 duplas con pase automático de los mejores a un **árbol visual SVG** interactivo y visor a pantalla completa) y **Queen & King of the Court** (una cancha con cola de duplas y pista en vivo), campeón, progreso, botón para **rotar cruces/grupos** antes de jugar partidos, **reordenar el orden de juego** (arrastrando `⋮⋮` o con `↑↓` sin romper las llaves) y eliminación directa desde el listado.
-- **Premios** (opcional en cualquier formato): inscripción por jugador, pagos marcados jugador a jugador, bolsa calculada sobre lo **pagado**, % de administración y reparto por puestos.
+- **Torneos**: Round Robin (con tabla de clasificación con cociente de sets y puntos), Eliminación Directa (llaves con pases automáticos por BYE), **Grupos + Eliminación directa** (fase de grupos de 3 o 4 duplas con cociente de sets/puntos, ranking general completo de todas las posiciones y pase automático a **Cuadro Principal** y **Cuadro de Repechaje/Consolación** en un **árbol visual SVG** interactivo y a pantalla completa) y **Queen & King of the Court** (una cancha con cola de duplas y pista en vivo). Incluye campeón, progreso, botón para **rotar cruces/grupos** o **arrastrar duplas entre grupos** antes de jugar, **agregar nuevas duplas incluso con el torneo empezado** sin perder partidos ni estadísticas, **reordenar el orden de juego** (`⋮⋮` / `↑↓`) y eliminación directa desde el listado.
+- **Premios** (opcional en cualquier formato): inscripción general y tarifa club opcional por jugador, montos exactos con abonos y control de **vueltos**, método de pago (**💵 efectivo / 📲 transferencia**), edición/borrado individual y en lote con **↩️ Deshacer**, bolsa calculada sobre lo **pagado**, % de administración y reparto por puestos.
 - **Idiomas**: español / inglés con el selector ES · EN de la cabecera (i18next).
 - **Scout táctico**: se toca la cancha donde cayó el balón y se elige jugador, punto/error y gesto técnico.
 - **Scout por gesto («Swipe»)**: se desliza desde donde se golpeó hasta donde cayó; la app propone equipo, punto/error y
@@ -31,7 +31,8 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
   **pantalla completa** para dibujar con más espacio, selector del **tema de la app** sin salir de la pizarra y control
   **«A A A»** para agrandar botones y fichas (normal, grande, muy grande).
-- **Nombres al azar**: botón 🎲 junto a cada nombre de dupla y jugador en Config, en el formulario de crear torneo y en «Editar dupla» (sin repetir y respetando la rama del torneo o el género del compañero).
+- **Nombres al azar y dictado por voz**: botones 🎲 (sin repetir y respetando la rama o el género del compañero) y 🎤 (Web Speech API en ES/EN) junto a cada nombre de dupla y jugador en Config, crear torneo, «Editar dupla» y «Agregar dupla».
+- **Cambio de cancha configurable**: interruptor «🔄 Avisar cambio de cancha» en Config y al crear torneos (desactivado por defecto).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
 - **Fotos y avatares**: cada jugador y dupla puede llevar una foto (cámara o galería del móvil) o un avatar de ejemplo; sin elección, uno por defecto. Todo se guarda en el dispositivo y funciona sin conexión.
 - **Recomendaciones con IA** (Config): elige partido (en curso o del historial), dupla, tipo de análisis (**📖 completo**, ≈ 5 min
@@ -108,6 +109,7 @@ voley playa/
 │   │   ├── dom.js             Selectores, delegación de eventos, modales, flechas de los carriles de scroll
 │   │   ├── feedback.js        toast, callout, confirm (Promise), spinner
 │   │   ├── photo-picker.js    Selector 📷 que se engancha a un input de nombre
+│   │   ├── voice-input.js     Dictado por voz 🎤 (Web Speech API) para nombres en Config y Torneos
 │   │   ├── router.js          Navegación entre vistas
 │   │   ├── line-chart.js      Gráfica SVG de líneas escalonadas (evolución de puntos)
 │   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)

@@ -283,12 +283,20 @@
 }
 
 /* -------------------------------------------------------------------------
-   Bloque: random-name (botón 🎲 al final del input de nombre, lo pone config-view.js)
+   Bloque: random-name y voice-name (botones 🎲 y 🎤 al final del input)
    ------------------------------------------------------------------------- */
-.random-name {
+.random-name,
+.voice-name {
     flex: 0 0 auto;
     padding-inline: var(--space-2);
     line-height: 1;
+}
+
+.voice-name--listening {
+    border-color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger) 15%, var(--color-surface));
+    color: var(--color-danger);
+    animation: pulse-ring 1.4s infinite;
 }
 
 /* -------------------------------------------------------------------------

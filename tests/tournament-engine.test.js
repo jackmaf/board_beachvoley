@@ -309,3 +309,99 @@ test('Grupos + Eliminación: mover y reordenar duplas entre grupos regenera part
     engine.recordResult(t, t.matches[0].id, 1, 0);
     assert.equal(engine.moveTeamInGroups(t, 'B', 'D6', 'A', 0).code, 'cannotReshuffle');
 });
+
+test('cociente de sets (CS) y cociente de puntos (CP): desempatan correctamente en grupos y Round Robin', () => {
+    const t = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 3);
+    const [ab, ac, bc] = t.matches; // D1-D2, D1-D3, D2-D3
+    // Triple empate en puntos (3 pts) Y en sets (3-2? no: todos 2-1 → cada uno gana 2-1 y pierde 1-2 → sets 3-3, CS=1.00)
+    engine.recordResult(t, ab.id, 2, 1, [{ a: 21, b: 10 }, { a: 18, b: 21 }, { a: 15, b: 10 }]); // D1 +13 pts
+    engine.recordResult(t, ac.id, 1, 2, [{ a: 21, b: 19 }, { a: 19, b: 21 }, { a: 13, b: 15 }]); // D3 +2 pts
+    engine.recordResult(t, bc.id, 2, 1, [{ a: 21, b: 19 }, { a: 19, b: 21 }, { a: 15, b: 13 }]); // D2 +2 pts
+
+    const table = engine.computeStandings(t);
+    assert.equal(table[0].team, 'D1', 'D1 desempata por mejor cociente de puntos (CP)');
+    assert.equal(table[0].setRatio, 1);
+    assert.ok(table[0].pointRatio > table[1].pointRatio);
+});
+
+test('Grupos + Eliminación: ranking general (1.º a N.º) y cuadro de repechaje automático', () => {
+    const t = engine.createTournament({
+        name: 'Playa 8',
+        category: 'A',
+        gender: 'X',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 1 },
+        groupSettings: { groupSize: 4, advancePerGroup: 2, repechage: true },
+        teams: teams(8)
+    });
+    assert.equal(engine.hasRepechage(t), true);
+    const mainRounds = engine.getKnockoutRounds(t, 'main');
+    const repRounds = engine.getKnockoutRounds(t, 'repechage');
+    assert.equal(mainRounds.length, 2, 'Cuadro principal: Semis + Final');
+    assert.equal(repRounds.length, 2, 'Repechaje: Semis + Final para 3.º y 4.º de ambos grupos');
+
+    // Jugar todos los partidos de grupos con puntos de set
+    t.matches
+        .filter((m) => m.stage === 'group')
+        .forEach((m) => engine.recordResult(t, m.id, 1, 0, [{ a: 21, b: 15 }]));
+
+    const overall = engine.computeOverallGroupRanking(t);
+    assert.equal(overall.length, 8, 'rankea todas las posiciones de 1.º a 8.º');
+    assert.equal(overall[0].overallRank, 1);
+    assert.equal(overall[7].overallRank, 8);
+    assert.equal(overall.filter((r) => r.bracket === 'main').length, 4);
+    assert.equal(overall.filter((r) => r.bracket === 'repechage').length, 4);
+
+    // Repechaje se llena automáticamente con 3.º A vs 4.º B y 3.º B vs 4.º A
+    const [repSemis, [repFinal]] = engine.getKnockoutRounds(t, 'repechage');
+    assert.ok(engine.isPlayable(repSemis[0]));
+    assert.ok(engine.isPlayable(repSemis[1]));
+    engine.recordResult(t, repSemis[0].id, 1, 0);
+    engine.recordResult(t, repSemis[1].id, 1, 0);
+    engine.recordResult(t, repFinal.id, 1, 0);
+    assert.equal(engine.getRepechageChampion(t), repFinal.teamA);
+});
+
+test('agregar nueva dupla a torneos ya empezados conserva resultados e IDs intactos', () => {
+    // 1) Round Robin empezado
+    const rr = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 3);
+    const firstId = rr.matches[0].id;
+    engine.recordResult(rr, firstId, 2, 0, [{ a: 21, b: 12 }, { a: 21, b: 14 }]);
+    const resRR = engine.addTeamToTournament(rr, { name: 'D4', p1: 'J4a', p2: 'J4b' });
+    assert.equal(resRR.ok, true);
+    assert.equal(resRR.addedMatches, 3);
+    assert.equal(rr.matches.length, 6);
+    assert.equal(engine.findMatch(rr, firstId).status, MATCH_STATUS.FINISHED, 'partido jugado intacto');
+    assert.equal(engine.addTeamToTournament(rr, { name: 'd4' }).code, 'teamExists');
+
+    // 2) Grupos + Eliminación empezado: agregar dupla a Grupo B
+    const gk = engine.createTournament({
+        name: 'GK',
+        category: 'A',
+        gender: 'X',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 1 },
+        groupSettings: { groupSize: 3, advancePerGroup: 2, repechage: true },
+        teams: teams(6)
+    });
+    const playedA = gk.matches.find((m) => m.stage === 'group' && m.group === 'A');
+    engine.recordResult(gk, playedA.id, 1, 0, [{ a: 21, b: 10 }]);
+    const resGK = engine.addTeamToTournament(gk, { name: 'D7', p1: 'J7a', p2: 'J7b' }, { groupId: 'B' });
+    assert.equal(resGK.ok, true);
+    assert.equal(resGK.groupId, 'B');
+    assert.equal(resGK.addedMatches, 3);
+    assert.equal(gk.groups[1].teams.length, 4);
+    assert.equal(engine.findMatch(gk, playedA.id).score, '1 - 0', 'Grupo A jugado intacto');
+
+    // 3) Eliminación directa llena (4 duplas, 1 semifinal ya jugada): inserta ronda previa en la otra rama
+    const ko = create(TOURNAMENT_FORMAT.KNOCKOUT, 4);
+    const [semi1, semi2] = engine.getKnockoutRounds(ko)[0];
+    engine.recordResult(ko, semi1.id, 2, 0);
+    const targets = engine.getAddTeamTargets(ko);
+    assert.ok(targets.some((x) => x.kind === 'playin' && x.matchId === semi2.id));
+    const resKO = engine.addTeamToTournament(ko, { name: 'D5', p1: 'J5a', p2: 'J5b' }, { matchId: semi2.id, slot: 'teamB' });
+    assert.equal(resKO.ok, true);
+    assert.equal(resKO.addedMatches, 1);
+    assert.equal(engine.findMatch(ko, semi1.id).status, MATCH_STATUS.FINISHED, 'semi1 jugada intacta');
+    assert.equal(engine.getKnockoutRounds(ko).length, 3, 'Ronda previa + Semis + Final');
+});

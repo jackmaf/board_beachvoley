@@ -40,7 +40,9 @@
         matchId: null,
         slot: null,
         activeTab: 'fixture',
-        stageFilter: 'all'
+        stageFilter: 'all',
+        addTeamTourId: null,
+        addTeamOnDone: null
     };
 
     // Referencias al DOM (se rellenan en init)
@@ -161,34 +163,37 @@
      */
     function fillRandomName(input, kind) {
         const inCreate = Boolean(input.closest('#t-dynamic-teams'));
+        const inAdd = Boolean(input.closest('#modal-add-tournament-team'));
+        const activeTour = inAdd ? storage.getTournament(context.addTeamTourId) : getOpenTournament();
         if (kind === 'team') {
             const exclude = inCreate
                 ? qsa('[data-field="name"]', el.teamRows).filter((other) => other !== input).map((other) => other.value)
-                : (getOpenTournament()?.teams || []).filter((n) => n !== input.value);
+                : (activeTour?.teams || []).filter((n) => n !== input.value);
             input.value = VP.randomNames.randomTeamName({ lang: i18n.getLanguage(), exclude });
         } else {
-            const teamScope = input.closest('.team-row') || el.editTeamPlayers;
-            const formScope = inCreate ? el.teamRows : el.editTeamPlayers;
+            const teamScope = input.closest('.team-row') || (inAdd ? el.addTeamPlayers : el.editTeamPlayers);
+            const formScope = inCreate ? el.teamRows : teamScope;
             const teammates = qsa('.team-player__name', teamScope)
                 .filter((other) => other !== input)
                 .map((other) => other.value);
             const exclude = qsa('.team-player__name', formScope)
                 .filter((other) => other !== input)
                 .map((other) => other.value);
-            const rawGender = inCreate ? byId('t-gender').value : getOpenTournament()?.gender;
+            const rawGender = inCreate ? byId('t-gender').value : activeTour?.gender;
             const gender = rawGender === 'F' || rawGender === 'M' ? rawGender : undefined;
             input.value = VP.randomNames.randomPlayerName({ gender, teammates, exclude });
         }
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    /** Pone el botón 🎲 al final de un input de nombre (dentro de su `.photo-field`). */
+    /** Pone los botones 🎤 y 🎲 al final de un input de nombre (dentro de su `.photo-field`). */
     function attachRandomName(input, kind) {
         const fragment = byId('tpl-random-name').content.cloneNode(true);
         VP.language.translate(fragment);
         const button = qs('.random-name', fragment);
         button.addEventListener('click', () => fillRandomName(input, kind));
         input.after(button);
+        VP.voiceInput.attach(input);
     }
 
     /**
@@ -271,6 +276,7 @@
             qs('[data-paid-check]', box).dataset.paid = key;
             qs('[data-paid-club]', box).dataset.club = key;
             qs('[data-paid-amount]', box).dataset.amount = key;
+            qs('[data-paid-method]', box).dataset.methodKey = key;
             payments.append(box);
         });
 
@@ -321,6 +327,7 @@
         }
         const size = toInt(byId('t-group-size').value, GROUPS_DEFAULTS.groupSize);
         const advance = toInt(byId('t-group-advance').value, GROUPS_DEFAULTS.advancePerGroup);
+        const repechage = byId('t-group-repechage').checked;
         const sizes = engine.planGroups(count, size);
         const qualifiers = sizes.length * advance;
         const bracketSize = Math.max(2, 2 ** Math.ceil(Math.log2(qualifiers)));
@@ -328,13 +335,15 @@
         const startRound = i18n.roundLabel(0, rounds);
         const byes = bracketSize - qualifiers;
         const byeNote = byes > 0 ? ` · ${t('groupsForm.previewByes', { count: byes })}` : '';
+        const repCount = count - qualifiers;
+        const repNote = repechage && repCount >= 2 ? ` · ${t('groupsForm.previewRepechage', { count: repCount })}` : '';
         preview.textContent = t('groupsForm.preview', {
             teams: count,
             groups: sizes.length,
             sizes: sizes.join(' + '),
             qualifiers,
             round: startRound,
-            byes: byeNote
+            byes: `${byeNote}${repNote}`
         });
     }
 
@@ -355,6 +364,7 @@
         byId('t-max-sets').value = rules.maxSets;
         byId('t-pts-normal').value = rules.ptsNormal;
         byId('t-pts-tiebreak').value = rules.ptsTiebreak;
+        byId('t-side-change').checked = false;
         renderModalityNote();
         syncFormatPanels();
         el.teamRows.innerHTML = '';
@@ -385,10 +395,12 @@
                     const jersey = jerseys ? value(`n${index + 1}`) : '';
                     if (jersey) team[`n${index + 1}`] = jersey;
                     const rawAmount = qs(`[data-amount="${key}"]`, row)?.value.trim() ?? '';
+                    const method = qs(`[data-method-key="${key}"]`, row)?.dataset.method || 'cash';
                     team.paid[key] = {
                         paid: Boolean(qs(`[data-paid="${key}"]`, row)?.checked),
                         club: Boolean(qs(`[data-club="${key}"]`, row)?.checked),
-                        amount: rawAmount === '' ? null : Number(rawAmount)
+                        amount: rawAmount === '' ? null : Number(rawAmount),
+                        method
                     };
                 });
                 const players = keys.map((key) => team[key]);
@@ -452,12 +464,14 @@
             rules: {
                 maxSets: toInt(byId('t-max-sets').value, VP.modality.defaultRules(formModality()).maxSets),
                 ptsNormal: toInt(byId('t-pts-normal').value, VP.modality.defaultRules(formModality()).ptsNormal),
-                ptsTiebreak: toInt(byId('t-pts-tiebreak').value, VP.modality.defaultRules(formModality()).ptsTiebreak)
+                ptsTiebreak: toInt(byId('t-pts-tiebreak').value, VP.modality.defaultRules(formModality()).ptsTiebreak),
+                sideChangeEnabled: byId('t-side-change').checked
             },
             teams,
             groupSettings: {
                 groupSize: toInt(byId('t-group-size').value, GROUPS_DEFAULTS.groupSize),
-                advancePerGroup: toInt(byId('t-group-advance').value, GROUPS_DEFAULTS.advancePerGroup)
+                advancePerGroup: toInt(byId('t-group-advance').value, GROUPS_DEFAULTS.advancePerGroup),
+                repechage: byId('t-group-repechage').checked
             },
             kotc: {
                 targetPoints: toInt(byId('t-kotc-target').value, KOTC_DEFAULTS.targetPoints),
@@ -632,7 +646,9 @@
     function renderMatches(tour) {
         const isGroupsKo = tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
         const hasKnockout = tour.format === TOURNAMENT_FORMAT.KNOCKOUT || isGroupsKo;
-        const rounds = hasKnockout ? engine.getKnockoutRounds(tour) : null;
+        const mainRounds = hasKnockout ? engine.getKnockoutRounds(tour, 'main') : null;
+        const repRounds = isGroupsKo ? engine.getKnockoutRounds(tour, 'repechage') : null;
+        const hasRep = Boolean(repRounds?.length);
         const groupIndexMap = new Map((tour.groups || []).map((g, i) => [g.id, (i % 8) + 1]));
 
         const stageBadgeOf = (match) => {
@@ -640,9 +656,19 @@
                 const c = groupIndexMap.get(match.group) || 1;
                 return `<span class="badge match-card__group-badge match-card__group-badge--c${c}">${escapeHtml(t('groups.groupName', { id: match.group }))}</span>`;
             }
-            if (rounds) {
-                const idx = rounds.findIndex((r) => r.includes(match));
-                if (idx >= 0) return `<span class="match-card__round">${escapeHtml(i18n.roundLabel(idx, rounds.length))}</span>`;
+            if (isGroupsKo && match.bracket === 'repechage' && repRounds) {
+                const idx = repRounds.findIndex((r) => r.includes(match));
+                if (idx >= 0) {
+                    return `<span class="badge match-card__repechage-badge">${escapeHtml(t('groups.repechageRound', { round: i18n.roundLabel(idx, repRounds.length) }))}</span>`;
+                }
+            }
+            if (mainRounds) {
+                const idx = mainRounds.findIndex((r) => r.includes(match));
+                if (idx >= 0) {
+                    const hasPrelim = mainRounds.length > 1 && mainRounds[0].length < mainRounds[1].length;
+                    const label = hasPrelim && idx === 0 ? t('groups.prelimRound') : i18n.roundLabel(idx, mainRounds.length);
+                    return `<span class="match-card__round">${escapeHtml(label)}</span>`;
+                }
             }
             return '';
         };
@@ -653,7 +679,13 @@
 
         const visible = tour.matches
             .map((match, index) => ({ match, index }))
-            .filter(({ match }) => filter === 'all' || match.stage === filter);
+            .filter(({ match }) => {
+                if (filter === 'all') return true;
+                if (filter === 'group') return match.stage === 'group';
+                if (filter === 'main') return match.stage === 'knockout' && (match.bracket || 'main') === 'main';
+                if (filter === 'repechage') return match.stage === 'knockout' && match.bracket === 'repechage';
+                return true;
+            });
 
         const canReorder = visible.length > 1;
 
@@ -667,7 +699,8 @@
             ? `<div class="btn-group btn-group-sm" role="group" aria-label="${escapeHtml(t('groups.filterStage'))}">
                    ${stageBtn('all', t('groups.stageAll'))}
                    ${stageBtn('group', t('groups.stageGroups'))}
-                   ${stageBtn('knockout', t('groups.stageKnockout'))}
+                   ${stageBtn('main', t('groups.stageMain'))}
+                   ${hasRep ? stageBtn('repechage', t('groups.stageRepechage')) : ''}
                </div>`
             : '';
 
@@ -875,15 +908,25 @@
         });
     }
 
-    /** Tabla de clasificación (Round Robin o tarjetas visuales por grupo en Grupos + Eliminación). */
+    /** Formatea un cociente FIVB (sets o puntos): '—' sin datos, '∞' sin recibidos, o 2 decimales. */
+    function formatRatio(value, hasData) {
+        if (!hasData) return '—';
+        if (value === Infinity) return '∞';
+        return i18n.number(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    /** Tabla de clasificación (Round Robin o tarjetas visuales por grupo + ranking general en Grupos + Eliminación). */
     function renderStandings(tour) {
         const panel = byId('panel-standings');
         const th = (key) => `<th scope="col" title="${escapeHtml(t(`standings.${key}Hint`))}">${escapeHtml(t(`standings.${key}`))}</th>`;
 
         if (tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
             const groups = engine.computeGroupStandings(tour);
+            const overall = engine.computeOverallGroupRanking(tour);
+            const hasRep = engine.hasRepechage(tour);
             const advance = tour.groupSettings?.advancePerGroup ?? GROUPS_DEFAULTS.advancePerGroup;
             const canEditGroups = engine.canReshuffle(tour) && !getLiveMatchId(tour);
+            const groupColorMap = new Map(groups.map((g, i) => [g.id, (i % 8) + 1]));
             const toolbar = canEditGroups
                 ? `
                 <div class="fixture-toolbar mb-3">
@@ -892,6 +935,57 @@
                     </button>
                     <span class="fixture-toolbar__hint small text-body-secondary">${escapeHtml(t('groups.dragTeamsHint'))}</span>
                 </div>`
+                : '';
+
+            const overallHtml = overall.length
+                ? `
+                <section class="vstack gap-2 mt-3" aria-labelledby="overall-ranking-title">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <h3 id="overall-ranking-title" class="h6 fw-bold mb-0">${escapeHtml(t('groups.overallRankingTitle'))}</h3>
+                        <span class="small text-body-secondary">${escapeHtml(t(overall[0].confirmed ? 'groups.overallFinal' : 'groups.overallProvisional'))}</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle text-center mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th scope="col">#</th>
+                                    <th scope="col" class="text-start">${escapeHtml(t('standings.team'))}</th>
+                                    <th scope="col">${escapeHtml(t('groups.colGroup'))}</th>
+                                    ${th('played')}${th('sets')}${th('setRatio')}${th('pointRatio')}${th('points')}
+                                    <th scope="col">${escapeHtml(t('groups.colBracket'))}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${overall
+                                    .map((r) => {
+                                        const c = groupColorMap.get(r.group) || 1;
+                                        const destBadge =
+                                            r.bracket === 'main'
+                                                ? `<span class="badge text-bg-success">${escapeHtml(t('groups.destMain'))}</span>`
+                                                : hasRep
+                                                    ? `<span class="badge text-bg-secondary">${escapeHtml(t('groups.destRepechage'))}</span>`
+                                                    : `<span class="badge text-bg-light">${escapeHtml(t('groups.destEliminated'))}</span>`;
+                                        return `
+                                        <tr>
+                                            <td><strong>${r.overallRank}.º</strong></td>
+                                            <td class="text-start text-nowrap">
+                                                <img class="avatar avatar--xs me-1" src="${escapeHtml(VP.photos.teamSrc(r.team))}" alt="">
+                                                ${escapeHtml(r.team)}
+                                            </td>
+                                            <td><span class="badge match-card__group-badge match-card__group-badge--c${c}">${escapeHtml(r.group)} · ${r.groupRank}.º</span></td>
+                                            <td>${r.played}</td>
+                                            <td>${r.setsFor}-${r.setsAgainst}</td>
+                                            <td>${escapeHtml(formatRatio(r.setRatio, r.setsFor + r.setsAgainst > 0))}</td>
+                                            <td>${escapeHtml(formatRatio(r.pointRatio, r.pointsFor + r.pointsAgainst > 0))}</td>
+                                            <td><strong>${r.points}</strong></td>
+                                            <td>${destBadge}</td>
+                                        </tr>`;
+                                    })
+                                    .join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>`
                 : '';
 
             panel.innerHTML = `
@@ -914,7 +1008,7 @@
                                         <thead class="table-dark">
                                             <tr>
                                                 <th scope="col">#</th><th scope="col">${escapeHtml(t('standings.team'))}</th>
-                                                ${th('played')}${th('won')}${th('lost')}${th('sets')}${th('points')}
+                                                ${th('played')}${th('won')}${th('lost')}${th('sets')}${th('setRatio')}${th('pointRatio')}${th('points')}
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -936,6 +1030,8 @@
                                                     </td>
                                                     <td>${r.played}</td><td>${r.won}</td><td>${r.lost}</td>
                                                     <td>${r.setsFor}-${r.setsAgainst}</td>
+                                                    <td>${escapeHtml(formatRatio(r.setRatio, r.setsFor + r.setsAgainst > 0))}</td>
+                                                    <td>${escapeHtml(formatRatio(r.pointRatio, r.pointsFor + r.pointsAgainst > 0))}</td>
                                                     <td><strong>${r.points}</strong></td>
                                                 </tr>`
                                                 )
@@ -947,6 +1043,7 @@
                         })
                         .join('')}
                 </div>
+                ${overallHtml}
                 <p class="small text-body-secondary text-center mt-2 mb-0">
                     ${escapeHtml(t('groups.standingsLegend', { count: advance, win: STANDING_POINTS.win, loss: STANDING_POINTS.loss }))}
                 </p>`;
@@ -964,7 +1061,7 @@
                     <thead class="table-dark">
                         <tr>
                             <th scope="col">#</th><th scope="col">${escapeHtml(t('standings.team'))}</th>
-                            ${th('played')}${th('won')}${th('lost')}${th('sets')}${th('points')}
+                            ${th('played')}${th('won')}${th('lost')}${th('sets')}${th('setRatio')}${th('pointRatio')}${th('points')}
                         </tr>
                     </thead>
                     <tbody>
@@ -976,6 +1073,8 @@
                                 <td class="text-start text-nowrap">${pickTeamEmoji(r.team)} ${escapeHtml(r.team)}</td>
                                 <td>${r.played}</td><td>${r.won}</td><td>${r.lost}</td>
                                 <td>${r.setsFor}-${r.setsAgainst}</td>
+                                <td>${escapeHtml(formatRatio(r.setRatio, r.setsFor + r.setsAgainst > 0))}</td>
+                                <td>${escapeHtml(formatRatio(r.pointRatio, r.pointsFor + r.pointsAgainst > 0))}</td>
                                 <td><strong>${r.points}</strong></td>
                             </tr>`
                             )
@@ -1256,15 +1355,20 @@
                 <span></span>
                 <span class="manual-set__team">${escapeHtml(match.teamB)}</span>
             </div>`;
-        const rows = Array.from({ length: maxSets }, (_, i) => `
+        const rows = Array.from({ length: maxSets }, (_, i) => {
+            const saved = match.setScores?.[i];
+            const valA = saved && Number.isFinite(saved.a) ? saved.a : '';
+            const valB = saved && Number.isFinite(saved.b) ? saved.b : '';
+            return `
             <div class="manual-set manual-set--body">
                 <span class="small fw-bold">Set ${i + 1}</span>
                 <input type="number" class="form-control manual-set__input" data-set="${i}" data-team="a" min="0" max="99"
-                    inputmode="numeric" aria-label="${escapeHtml(t('manual.pointsLabel', { set: i + 1, team: match.teamA }))}">
+                    value="${valA}" inputmode="numeric" aria-label="${escapeHtml(t('manual.pointsLabel', { set: i + 1, team: match.teamA }))}">
                 <span class="text-center">-</span>
                 <input type="number" class="form-control manual-set__input" data-set="${i}" data-team="b" min="0" max="99"
-                    inputmode="numeric" aria-label="${escapeHtml(t('manual.pointsLabel', { set: i + 1, team: match.teamB }))}">
-            </div>`).join('');
+                    value="${valB}" inputmode="numeric" aria-label="${escapeHtml(t('manual.pointsLabel', { set: i + 1, team: match.teamB }))}">
+            </div>`;
+        }).join('');
         el.manualSets.innerHTML = header + rows;
 
         openModal(el.modalManual);
@@ -1289,8 +1393,9 @@
             return;
         }
 
+        const playedSets = setScores.filter((s) => s.a !== null && s.b !== null);
         const update = storage.updateTournament(tour.id, (tr) =>
-            engine.recordResult(tr, context.matchId, evaluation.setsA, evaluation.setsB)
+            engine.recordResult(tr, context.matchId, evaluation.setsA, evaluation.setsB, playedSets)
         );
         if (!update.result.ok) {
             toast(i18n.errorMessage(update.result), { type: 'error' });
@@ -1301,6 +1406,111 @@
         renderDetail();
         renderList();
         toast(t('manual.saved', { a: evaluation.setsA, b: evaluation.setsB }), { type: 'success' });
+    }
+
+    // =====================================================================
+    // AGREGAR DUPLA A UN TORNEO YA CREADO O EN CURSO
+    // =====================================================================
+
+    /** Abre el diálogo para incorporar una nueva dupla a cualquier torneo sin perder datos. */
+    function openAddTeamModal(tournamentId = context.tournamentId, onDone = null) {
+        const tour = storage.getTournament(tournamentId);
+        if (!tour) return;
+        const targets = engine.getAddTeamTargets(tour);
+        if (tour.format === TOURNAMENT_FORMAT.KNOCKOUT && !targets.length) {
+            toast(t('errors.cannotAddTeam'), { type: 'warning' });
+            return;
+        }
+        if (tour.kotc && VP.kotcEngine.isFinished(tour.kotc)) {
+            toast(t('errors.kotcFinished'), { type: 'warning' });
+            return;
+        }
+
+        context.addTeamTourId = tournamentId;
+        context.addTeamOnDone = onDone;
+
+        const targetBox = byId('add-team-target-box');
+        const targetSelect = byId('add-team-target');
+        if (targets.length) {
+            targetBox.hidden = false;
+            byId('add-team-target-label').textContent = t(
+                tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT ? 'addTeam.groupTarget' : 'addTeam.branchTarget'
+            );
+            targetSelect.innerHTML = targets
+                .map((target) => {
+                    if (target.kind === 'group') {
+                        return `<option value="group:${escapeHtml(target.groupId)}">${escapeHtml(t('addTeam.groupOption', { id: target.groupId, count: target.count }))}</option>`;
+                    }
+                    if (target.kind === 'bye') {
+                        return `<option value="ko:${escapeHtml(target.matchId)}:${target.slot}">${escapeHtml(t('addTeam.byeOption', { opponent: target.opponent }))}</option>`;
+                    }
+                    if (target.kind === 'tbd') {
+                        const label = target.opponent
+                            ? t('addTeam.tbdVsOption', { opponent: target.opponent })
+                            : t('addTeam.tbdOption');
+                        return `<option value="ko:${escapeHtml(target.matchId)}:${target.slot}">${escapeHtml(label)}</option>`;
+                    }
+                    return `<option value="ko:${escapeHtml(target.matchId)}:${target.slot}">${escapeHtml(t('addTeam.playinOption', { opponent: target.opponent }))}</option>`;
+                })
+                .join('');
+        } else {
+            targetBox.hidden = true;
+            targetSelect.innerHTML = '';
+        }
+
+        const modalityId = VP.modality.idOf(tour);
+        const pair = VP.modality.isPair(modalityId);
+        const nameInput = byId('add-team-name');
+        nameInput.value = '';
+        nameInput.required = !pair;
+        picker.refresh(nameInput);
+        buildTeamPlayers(el.addTeamPlayers, modalityId, { required: pair });
+        labelTeamPlayers(el.addTeamPlayers, (number) => t('config.playerLabel', { number }));
+        openModal(el.modalAddTeam);
+        (pair ? qs('[data-field="p1"]', el.addTeamPlayers) : nameInput)?.focus();
+    }
+
+    function handleAddTeamSubmit(event) {
+        event.preventDefault();
+        if (!byId('form-add-tournament-team').reportValidity()) return;
+        const tour = storage.getTournament(context.addTeamTourId);
+        if (!tour) return;
+
+        const modalityId = VP.modality.idOf(tour);
+        const pair = VP.modality.isPair(modalityId);
+        const keys = VP.modality.playerKeys(modalityId);
+        const jerseys = VP.modality.usesJerseys(modalityId);
+        const team = { name: byId('add-team-name').value.trim() };
+        keys.forEach((key, idx) => {
+            team[key] = qs(`[data-field="${key}"]`, el.addTeamPlayers)?.value.trim() || '';
+            const jersey = jerseys ? qs(`[data-field="n${idx + 1}"]`, el.addTeamPlayers)?.value.trim() || '' : '';
+            if (jersey) team[`n${idx + 1}`] = jersey;
+        });
+        const players = keys.map((k) => team[k]);
+        if (!team.name && pair) team.name = players.join(' / ');
+
+        const rawTarget = byId('add-team-target').value || '';
+        const options = {};
+        if (rawTarget.startsWith('group:')) options.groupId = rawTarget.slice(6);
+        else if (rawTarget.startsWith('ko:')) {
+            const [, matchId, slot] = rawTarget.split(':');
+            options.matchId = matchId;
+            options.slot = slot;
+        }
+
+        const update = storage.updateTournament(tour.id, (tr) => engine.addTeamToTournament(tr, team, options));
+        if (!update?.result?.ok) {
+            toast(i18n.errorMessage(update?.result || { code: 'cannotAddTeam' }), { type: 'error' });
+            return;
+        }
+
+        picker.commit(byId('add-team-name'), team.name);
+        qsa('.team-player__name', el.addTeamPlayers).forEach((input) => picker.commit(input, team[input.dataset.field]));
+        closeModal(el.modalAddTeam);
+        renderList();
+        if (el.modalDetail.open && context.tournamentId === tour.id) renderDetail();
+        context.addTeamOnDone?.();
+        toast(t('addTeam.added', { name: team.name, count: update.result.addedMatches }), { type: 'success' });
     }
 
     // =====================================================================
@@ -1398,12 +1608,16 @@
             modalManual: byId('modal-manual-score'),
             manualSets: byId('manual-sets'),
             modalEditTeam: byId('modal-edit-team'),
-            editTeamPlayers: byId('edit-team-players')
+            editTeamPlayers: byId('edit-team-players'),
+            modalAddTeam: byId('modal-add-tournament-team'),
+            addTeamPlayers: byId('add-team-players')
         };
 
         prizePanel.init();
         picker.attach(byId('edit-team-name'), PHOTO_KIND.TEAM);
         attachRandomName(byId('edit-team-name'), 'team');
+        picker.attach(byId('add-team-name'), PHOTO_KIND.TEAM);
+        attachRandomName(byId('add-team-name'), 'team');
 
         // Crear torneo
         byId('btn-create-tournament').addEventListener('click', openCreateModal);
@@ -1411,6 +1625,7 @@
         byId('t-format').addEventListener('change', syncFormatPanels);
         byId('t-group-size').addEventListener('change', renderGroupPreview);
         byId('t-group-advance').addEventListener('change', renderGroupPreview);
+        byId('t-group-repechage').addEventListener('change', renderGroupPreview);
         el.teamRows.addEventListener('input', renderGroupPreview);
         el.formTournament.addEventListener('submit', handleCreateSubmit);
         delegate(el.teamRows, 'click', '.team-row__remove', (_event, button) => {
@@ -1466,6 +1681,8 @@
         delegate(byId('panel-standings'), 'click', '[data-standings-action="reshuffle"]', handleReshuffle);
         initGroupDrag();
 
+        byId('btn-add-tournament-team').addEventListener('click', () => openAddTeamModal());
+        byId('form-add-tournament-team').addEventListener('submit', handleAddTeamSubmit);
         byId('btn-delete-tournament').addEventListener('click', handleDeleteTournament);
         // Estadísticas del torneo abierto (Stats en modo «Torneo»)
         byId('btn-tournament-stats').addEventListener('click', () => {
@@ -1501,5 +1718,5 @@
     }
 
     VP.views = VP.views || {};
-    VP.views.tournaments = Object.freeze({ init, renderList, openDetail });
+    VP.views.tournaments = Object.freeze({ init, renderList, openDetail, openAddTeamModal });
 })(window);

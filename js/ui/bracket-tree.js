@@ -100,23 +100,51 @@
     function computeGeometry(rounds) {
         const { cardW, cardH, champW, champH, colGap, rowGap, headH, pad } = LAYOUT;
         const positions = rounds.map(() => []);
-        const firstCount = rounds[0].length;
+        const hasAsymmetricPrelim = rounds.length > 1 && rounds[0].length < rounds[1].length;
+        const baseRound = hasAsymmetricPrelim ? 1 : 0;
 
-        // Ronda 0: apilada uniformemente
-        for (let i = 0; i < firstCount; i++) {
-            positions[0].push({
-                x: pad,
+        // Ronda base: apilada uniformemente
+        const baseCount = rounds[baseRound].length;
+        for (let i = 0; i < baseCount; i++) {
+            positions[baseRound].push({
+                x: pad + baseRound * (cardW + colGap),
                 y: pad + headH + i * (cardH + rowGap)
             });
         }
-        // Rondas siguientes: cada partido exactamente a mitad de altura de los dos que lo alimentan
-        for (let r = 1; r < rounds.length; r++) {
+
+        // Rondas posteriores: cada partido centrado entre los partidos previos que lo alimentan
+        for (let r = baseRound + 1; r < rounds.length; r++) {
             const x = pad + r * (cardW + colGap);
-            for (let i = 0; i < rounds[r].length; i++) {
-                const top = positions[r - 1][i * 2];
-                const bottom = positions[r - 1][i * 2 + 1] || top;
-                positions[r].push({ x, y: (top.y + bottom.y) / 2 });
-            }
+            rounds[r].forEach((match, i) => {
+                const feeders = [];
+                rounds[r - 1].forEach((prev, pIdx) => {
+                    if (prev.nextMatchId === match.id) feeders.push(positions[r - 1][pIdx]);
+                });
+                let y;
+                if (feeders.length) {
+                    y = (Math.min(...feeders.map((f) => f.y)) + Math.max(...feeders.map((f) => f.y))) / 2;
+                } else {
+                    const top = positions[r - 1][i * 2] || positions[r - 1][0];
+                    const bottom = positions[r - 1][i * 2 + 1] || top;
+                    y = (top.y + bottom.y) / 2;
+                }
+                positions[r].push({ x, y });
+            });
+        }
+
+        // Ronda previa asimétrica (play-in agregado en un torneo ya empezado): alinear con su padre
+        if (hasAsymmetricPrelim) {
+            const usedByParent = new Map();
+            rounds[0].forEach((match, i) => {
+                const parentIdx = rounds[1].findIndex((p) => p.id === match.nextMatchId);
+                const parentPos = parentIdx >= 0 ? positions[1][parentIdx] : { y: pad + headH + i * (cardH + rowGap) };
+                const count = usedByParent.get(parentIdx) || 0;
+                usedByParent.set(parentIdx, count + 1);
+                positions[0].push({
+                    x: pad,
+                    y: parentPos.y + count * (cardH + 8)
+                });
+            });
         }
 
         const finalPos = positions[rounds.length - 1][0];
@@ -125,8 +153,10 @@
             y: finalPos.y + (cardH - champH) / 2
         };
 
+        const allY = positions.flat().map((p) => p.y + cardH);
+        const maxBottom = Math.max(champ.y + champH, ...allY);
         const width = champ.x + champW + pad;
-        const height = pad * 2 + headH + firstCount * cardH + Math.max(0, firstCount - 1) * rowGap;
+        const height = Math.max(pad * 2 + headH + baseCount * cardH + Math.max(0, baseCount - 1) * rowGap, maxBottom + pad);
         return { positions, champ, width, height };
     }
 
@@ -144,7 +174,10 @@
         for (let r = 0; r < rounds.length - 1; r++) {
             rounds[r].forEach((match, i) => {
                 const from = geo.positions[r][i];
-                const to = geo.positions[r + 1][Math.floor(i / 2)];
+                const nextIdx = match.nextMatchId
+                    ? rounds[r + 1].findIndex((p) => p.id === match.nextMatchId)
+                    : Math.floor(i / 2);
+                const to = nextIdx >= 0 ? geo.positions[r + 1][nextIdx] : null;
                 if (!to) return;
                 const active = match.status === MATCH_STATUS.FINISHED && Boolean(engine.getWinnerSlot(match));
                 const d = elbowPath(from.x + cardW, from.y + cardH / 2, to.x, to.y + cardH / 2);
@@ -221,11 +254,11 @@
     }
 
     /** Tarjeta del campeón al final del árbol. */
-    function championNodeHtml(champion, pos) {
+    function championNodeHtml(champion, pos, label = t('groups.championLabel')) {
         return `
             <div class="tree-champion ${champion ? 'tree-champion--decided' : ''}"
                 style="left:${pos.x}px;top:${pos.y}px;width:${LAYOUT.champW}px;height:${LAYOUT.champH}px">
-                <span class="tree-champion__label">🏆 ${escapeHtml(t('groups.championLabel'))}</span>
+                <span class="tree-champion__label">🏆 ${escapeHtml(label)}</span>
                 ${champion
                     ? `<div class="tree-champion__winner">
                            <img class="avatar avatar--sm" src="${escapeHtml(VP.photos.teamSrc(champion))}" alt="">
@@ -235,32 +268,51 @@
             </div>`;
     }
 
+    /** Pinta un bloque de árbol SVG (Cuadro Principal o Cuadro de Repechaje). */
+    function bracketSectionHtml(tour, rounds, { heading, champion, championLabel, liveId, modifier = '' }) {
+        if (!rounds.length) return '';
+        const geo = computeGeometry(rounds);
+        const hasPrelim = rounds.length > 1 && rounds[0].length < rounds[1].length;
+        const roundTitles = rounds
+            .map((_, r) => {
+                const x = LAYOUT.pad + r * (LAYOUT.cardW + LAYOUT.colGap);
+                const label = hasPrelim && r === 0 ? t('groups.prelimRound') : i18n.roundLabel(r, rounds.length);
+                return `<h4 class="tree-canvas__title" style="left:${x}px;top:${LAYOUT.pad}px;width:${LAYOUT.cardW}px">${escapeHtml(label)}</h4>`;
+            })
+            .join('');
+        const nodes = rounds
+            .flatMap((round, r) => round.map((match, i) => matchNodeHtml(tour, match, geo.positions[r][i], liveId)))
+            .join('');
+
+        return `
+            <section class="tree-section ${modifier} vstack gap-2">
+                ${heading ? `<h3 class="tree-section__title mb-0">${escapeHtml(heading)}</h3>` : ''}
+                <div class="tree-scroll">
+                    <div class="tree-canvas" style="width:${geo.width}px;height:${geo.height}px">
+                        ${connectorsSvgHtml(rounds, geo, champion)}
+                        ${roundTitles}
+                        ${nodes}
+                        ${championNodeHtml(champion, geo.champ, championLabel)}
+                    </div>
+                </div>
+            </section>`;
+    }
+
     /**
-     * Pinta el árbol visual del torneo dentro de `host`.
+     * Pinta el árbol visual del torneo dentro de `host` (Cuadro Principal y, si existe, Repechaje).
      * @param {HTMLElement} host
      * @param {Object} tour
      * @param {{showFullscreenButton?:boolean, liveId?:string|null}} [options]
      */
     function render(host, tour, { showFullscreenButton = true, liveId = null } = {}) {
-        const rounds = engine.getKnockoutRounds(tour);
-        if (!rounds.length) {
+        const mainRounds = engine.getKnockoutRounds(tour, 'main');
+        const repRounds = engine.getKnockoutRounds(tour, 'repechage');
+        if (!mainRounds.length && !repRounds.length) {
             host.innerHTML = '';
             return;
         }
-        const geo = computeGeometry(rounds);
-        const champion = engine.getChampion(tour);
         const isGroupsKo = tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT;
-
-        const roundTitles = rounds
-            .map((_, r) => {
-                const x = LAYOUT.pad + r * (LAYOUT.cardW + LAYOUT.colGap);
-                return `<h4 class="tree-canvas__title" style="left:${x}px;top:${LAYOUT.pad}px;width:${LAYOUT.cardW}px">${escapeHtml(i18n.roundLabel(r, rounds.length))}</h4>`;
-            })
-            .join('');
-
-        const nodes = rounds
-            .flatMap((round, r) => round.map((match, i) => matchNodeHtml(tour, match, geo.positions[r][i], liveId)))
-            .join('');
+        const showHeadings = repRounds.length > 0;
 
         const toolbar = showFullscreenButton
             ? `
@@ -276,14 +328,19 @@
             <div class="tree-view vstack gap-3">
                 ${toolbar}
                 ${isGroupsKo ? groupsStripHtml(tour) : ''}
-                <div class="tree-scroll">
-                    <div class="tree-canvas" style="width:${geo.width}px;height:${geo.height}px">
-                        ${connectorsSvgHtml(rounds, geo, champion)}
-                        ${roundTitles}
-                        ${nodes}
-                        ${championNodeHtml(champion, geo.champ)}
-                    </div>
-                </div>
+                ${bracketSectionHtml(tour, mainRounds, {
+                    heading: showHeadings ? t('groups.mainBracketTitle') : '',
+                    champion: engine.getChampion(tour),
+                    championLabel: t('groups.championLabel'),
+                    liveId
+                })}
+                ${bracketSectionHtml(tour, repRounds, {
+                    heading: t('groups.repechageBracketTitle'),
+                    champion: engine.getRepechageChampion(tour),
+                    championLabel: t('groups.repechageChampionLabel'),
+                    liveId,
+                    modifier: 'tree-section--repechage'
+                })}
             </div>`;
     }
 

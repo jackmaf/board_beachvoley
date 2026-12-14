@@ -140,6 +140,12 @@
     min-width: 5.5rem;
 }
 
+.team-paid__method {
+    flex-shrink: 0;
+    padding-inline: var(--space-2);
+    line-height: 1.2;
+}
+
 /* Jugadores plegados (3 o más por equipo): el nombre del equipo es lo obligatorio */
 .team-row__roster {
     min-width: 0;
@@ -513,6 +519,22 @@
 .match-card__group-badge--c6 { background: var(--chart-series-6); }
 .match-card__group-badge--c7 { background: var(--chart-series-7); }
 .match-card__group-badge--c8 { background: var(--chart-series-8); }
+
+.match-card__repechage-badge {
+    background: var(--color-info);
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.tree-section__title {
+    color: var(--color-heading);
+    font-size: 0.92rem;
+    font-weight: 800;
+}
+
+.tree-section--repechage .tree-section__title {
+    color: var(--color-info);
+}
 
 /* -------------------------------------------------------------------------
    Bloque: group-cards / group-card (tarjetas visuales de fase de grupos)

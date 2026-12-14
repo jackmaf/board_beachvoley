@@ -180,7 +180,7 @@
     });
 
     /** Grupos + Eliminación directa: valores por defecto. */
-    const GROUPS_DEFAULTS = Object.freeze({ groupSize: 3, advancePerGroup: 2, minTeams: 6 });
+    const GROUPS_DEFAULTS = Object.freeze({ groupSize: 3, advancePerGroup: 2, minTeams: 6, repechage: true });
 
     /** Estados de un partido dentro de un torneo. */
     const MATCH_STATUS = Object.freeze({

@@ -274,3 +274,50 @@ test('Grupos + Eliminación directa: los premios se reparten según las llaves f
     assert.equal(s.awards[2].shared, true);
     assert.equal(s.awards[2].amount, 12000);
 });
+
+test('métodos de pago (efectivo vs transferencia), limpiar varios y deshacer con snapshot', () => {
+    const t = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 2);
+    prize.enablePrize(
+        t,
+        settings({ feePerPlayer: 15000, clubFeePerPlayer: 7000, poolPercent: 100, distribution: [100] }),
+        {
+            D1: { p1: { paid: true, club: true, method: 'transfer' }, p2: { amount: 20000, method: 'cash' } },
+            D2: { p1: { paid: true, method: 'transfer' }, p2: { paid: false } }
+        }
+    );
+
+    let s = prize.summarize(t);
+    assert.equal(s.collectedCash, 15000);
+    assert.equal(s.givenCash, 20000);
+    assert.equal(s.cashPlayers, 1);
+    assert.equal(s.collectedTransfer, 7000 + 15000);
+    assert.equal(s.transferPlayers, 2);
+    assert.equal(s.entries[0].players.p1.method, 'transfer');
+    assert.equal(s.entries[0].players.p2.method, 'cash');
+
+    // Cambiar método de D2.p1 a efectivo
+    prize.setPaymentMethod(t, 'D2', 'p1', 'cash');
+    s = prize.summarize(t);
+    assert.equal(s.collectedCash, 30000);
+    assert.equal(s.collectedTransfer, 7000);
+
+    // Guardar instantánea antes de limpiar varios pagos por error y restaurar (Deshacer)
+    const snap = prize.snapshotPayments(t);
+    const cleared = prize.clearPayments(t, [
+        { teamName: 'D1', playerKey: 'p2' },
+        { teamName: 'D2', playerKey: 'p1' }
+    ]);
+    assert.equal(cleared, 2);
+    s = prize.summarize(t);
+    assert.equal(s.collected, 7000);
+    assert.equal(s.entries[0].players.p1.club, true, 'conserva la marca de club');
+
+    prize.restorePayments(t, snap);
+    s = prize.summarize(t);
+    assert.equal(s.collected, 37000);
+    assert.equal(s.changeOwed, 5000);
+
+    // Limpiar todos los pagos
+    assert.equal(prize.clearPayments(t, null), 3);
+    assert.equal(prize.summarize(t).collected, 0);
+});

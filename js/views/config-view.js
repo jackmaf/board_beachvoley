@@ -114,6 +114,7 @@
         byId('input-max-sets').value = rules.maxSets;
         byId('input-pts-normal').value = rules.ptsNormal;
         byId('input-pts-tiebreak').value = rules.ptsTiebreak;
+        byId('input-side-change').checked = false;
     }
 
     /**
@@ -124,15 +125,16 @@
      */
     let pendingTournamentLink = null;
 
-    /** Botones 🎲 por clave de FIELD_MAP (los de las duplas se desactivan en partidos de torneo). */
+    /** Botones 🎲 y 🎤 por clave de FIELD_MAP (los de las duplas se desactivan en partidos de torneo). */
     const randomButtons = {};
+    const voiceButtons = {};
 
     /**
      * Campos que fija el torneo: el nombre de la dupla identifica sus resultados y
      * estadísticas del torneo, y las reglas son las mismas para todos sus partidos.
      */
     const TOURNAMENT_LOCKED_NAMES = ['input-team-a', 'input-team-b'];
-    const TOURNAMENT_LOCKED_RULES = ['input-max-sets', 'input-pts-normal', 'input-pts-tiebreak'];
+    const TOURNAMENT_LOCKED_RULES = ['input-max-sets', 'input-pts-normal', 'input-pts-tiebreak', 'input-side-change'];
 
     /** Lo que fija el torneo dentro de una config de partido. */
     const pickLocked = (config) => ({
@@ -162,6 +164,7 @@
         config.maxSets = toInt(byId('input-max-sets').value, defaults.maxSets);
         config.ptsNormal = toInt(byId('input-pts-normal').value, defaults.ptsNormal);
         config.ptsTiebreak = toInt(byId('input-pts-tiebreak').value, defaults.ptsTiebreak);
+        config.sideChangeEnabled = byId('input-side-change').checked;
         config.firstServer = byId('input-first-server').value === 'B' ? 'B' : 'A';
         return config;
     }
@@ -186,6 +189,7 @@
         byId('input-max-sets').value = config.maxSets || defaults.maxSets;
         byId('input-pts-normal').value = config.ptsNormal || defaults.ptsNormal;
         byId('input-pts-tiebreak').value = config.ptsTiebreak || defaults.ptsTiebreak;
+        byId('input-side-change').checked = Boolean(config.sideChangeEnabled);
         byId('input-first-server').value = config.firstServer === 'B' ? 'B' : 'A';
         syncFirstServerLabels();
         picker.refresh(...nameInputs());
@@ -231,6 +235,8 @@
         });
         randomButtons.teamA.disabled = locked;
         randomButtons.teamB.disabled = locked;
+        if (voiceButtons.teamA) voiceButtons.teamA.disabled = locked;
+        if (voiceButtons.teamB) voiceButtons.teamB.disabled = locked;
     }
 
     /** Ajusta textos y botones según haya (o no) partido en curso. */
@@ -556,7 +562,7 @@
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    /** Pone el botón 🎲 al final de la fila del input (dentro del .photo-field si lo hay). */
+    /** Pone los botones 🎤 y 🎲 al final de la fila del input (dentro del .photo-field si lo hay). */
     function attachRandomName(input, key) {
         const fragment = byId('tpl-random-name').content.cloneNode(true);
         VP.language.translate(fragment);
@@ -564,6 +570,7 @@
         button.addEventListener('click', () => fillRandomName(input, key));
         input.after(button);
         randomButtons[key] = button;
+        voiceButtons[key] = VP.voiceInput.attach(input);
     }
 
     // ---------------------------------------------------------------------

@@ -337,6 +337,9 @@
             render();
         });
         byId('btn-kotc-back').addEventListener('click', () => VP.router.go('vista-torneos'));
+        byId('btn-kotc-add-team').addEventListener('click', () => {
+            if (tournamentId) VP.views.tournaments.openAddTeamModal(tournamentId, render);
+        });
         byId('btn-kotc-delete').addEventListener('click', handleDelete);
         // Estadísticas del torneo: gráfica de evolución, destacados y rendimiento en el trono
         byId('btn-kotc-stats').addEventListener('click', () => {

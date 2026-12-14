@@ -121,3 +121,16 @@ test('integración: createTournament crea el estado y getChampion lo lee', () =>
     kotc.applyRally(t.kotc, 'throne');
     assert.equal(tournamentEngine.getChampion(t), 'D1');
 });
+
+test('agregar dupla a un torneo Queen & King en curso la suma a la cola sin perder puntos ni historial', () => {
+    const t = tournamentEngine.createTournament({
+        name: 'QK', category: 'A', gender: 'X', format: constants.TOURNAMENT_FORMAT.KING_OF_COURT,
+        rules: {}, teams: teams(3), kotc: { targetPoints: 5 }
+    });
+    kotc.applyRally(t.kotc, 'throne');
+    const res = tournamentEngine.addTeamToTournament(t, { name: 'D4', p1: 'J4a', p2: 'J4b' });
+    assert.equal(res.ok, true);
+    assert.equal(t.kotc.teams.length, 4);
+    assert.equal(t.kotc.points.k1, 1, 'conserva puntos previos');
+    assert.equal(t.kotc.queue[t.kotc.queue.length - 1], 'k4', 'entra al final de la cola');
+});

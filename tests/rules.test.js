@@ -45,10 +45,13 @@ test('el ganador del partido es quien llega a ceil(maxSets/2) sets', () => {
     assert.equal(rules.getMatchWinner([set(21, 15), set(18, 21), set(12, 15)], BEST_OF_3), 'B');
 });
 
-test('cambio de lado cada 7 puntos (5 en tie-break) salvo si se cierra el set', () => {
+test('cambio de lado cada 7 puntos (5 en tie-break) salvo si se cierra el set o está desactivado', () => {
     assert.equal(rules.isSideChange(set(4, 3), 0, BEST_OF_3), true);
+    assert.equal(rules.isSideChange(set(4, 3), 0, { ...BEST_OF_3, sideChangeEnabled: false }), false);
+    assert.equal(rules.isSideChange(set(4, 3), 0, { ...BEST_OF_3, sideChangeEnabled: true }), true);
     assert.equal(rules.isSideChange(set(4, 2), 0, BEST_OF_3), false);
     assert.equal(rules.isSideChange(set(3, 2), 2, BEST_OF_3), true);
+    assert.equal(rules.isSideChange(set(3, 2), 2, { ...BEST_OF_3, sideChangeEnabled: false }), false);
     assert.equal(rules.isSideChange(set(21, 14), 0, BEST_OF_3), false); // 35 pts pero set cerrado
 });
 

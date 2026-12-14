@@ -354,7 +354,18 @@
     // 2. PESTAÑA «PREMIOS» DEL DETALLE
     // =====================================================================
 
-    const panelState = { tournamentId: null, editing: false, filter: 'all', editor: null, onChange: null, host: null };
+    const MAX_UNDO = 30;
+    const panelState = {
+        tournamentId: null,
+        editing: false,
+        filter: 'all',
+        batchMode: false,
+        selected: new Set(),
+        undoStack: [],
+        editor: null,
+        onChange: null,
+        host: null
+    };
 
     /** Prefijo de `id` del contenedor actual: evita ids repetidos entre la pestaña y el diálogo. */
     const idPrefix = () => panelState.host.id;
@@ -362,7 +373,14 @@
     const getTournament = () => storage.getTournament(panelState.tournamentId);
 
     /** Guarda un cambio en el torneo, repinta la pestaña y avisa a la vista de torneos. */
-    function update(mutator) {
+    function update(mutator, { recordUndo = false } = {}) {
+        if (recordUndo) {
+            const before = getTournament();
+            if (before?.prize) {
+                panelState.undoStack.push(prize.snapshotPayments(before));
+                if (panelState.undoStack.length > MAX_UNDO) panelState.undoStack.shift();
+            }
+        }
         storage.updateTournament(panelState.tournamentId, mutator);
         renderPanel();
         panelState.onChange?.();
@@ -469,9 +487,35 @@
                 </button>`
                 : '';
 
+            const hasRecordedPayment = p.given > 0 || (p.paid && p.fee > 0);
+            const isTransfer = p.method === prize.PAYMENT_METHOD.TRANSFER;
+            const methodButton = `
+                <button type="button" class="btn btn-sm ${isTransfer ? 'btn-outline-primary' : 'btn-outline-secondary'} payment-player__method"
+                    id="${id}-method" data-method-toggle="${key}" data-entry="${index}"
+                    title="${escapeHtml(t('prize.toggleMethodTitle'))}">
+                    ${escapeHtml(isTransfer ? t('prize.methodTransfer') : t('prize.methodCash'))}
+                </button>`;
+
+            const clearButton = hasRecordedPayment
+                ? `
+                <button type="button" class="btn btn-sm btn-outline-danger payment-player__clear"
+                    data-clear-payment="${key}" data-entry="${index}"
+                    title="${escapeHtml(t('prize.clearPlayerTitle', { name }))}"
+                    aria-label="${escapeHtml(t('prize.clearPlayerTitle', { name }))}">✕</button>`
+                : '';
+
+            const batchKey = `${index}:${key}`;
+            const batchCheck = panelState.batchMode && hasRecordedPayment
+                ? `
+                <input type="checkbox" class="form-check-input payment-player__batch-check"
+                    data-batch-select="${batchKey}" ${panelState.selected.has(batchKey) ? 'checked' : ''}
+                    aria-label="${escapeHtml(t('prize.selectPlayerClear', { name }))}">`
+                : '';
+
             return `
                 <div class="payment-player payment-player--${state}">
                     <div class="payment-player__top">
+                        ${batchCheck}
                         <input type="checkbox" class="btn-check" id="${id}" data-pay="${key}" data-entry="${index}" autocomplete="off"
                             ${p.paid ? 'checked' : ''} ${p.fee === 0 && p.change === 0 ? 'disabled' : ''}>
                         <label class="btn btn-sm btn-outline-success payment-row__player" for="${id}"
@@ -480,6 +524,7 @@
                             <span class="text-truncate">${escapeHtml(name)}</span>
                         </label>
                         ${clubButton}
+                        ${clearButton}
                     </div>
                     <div class="payment-player__bottom">
                         <div class="input-group input-group-sm payment-player__input">
@@ -489,7 +534,10 @@
                                 value="${p.given > 0 ? p.given : ''}"
                                 placeholder="${p.fee}"
                                 aria-label="${escapeHtml(t('prize.amountLabel', { name }))}">
+                            <button type="button" class="btn btn-outline-primary" data-apply-amount="${key}" data-entry="${index}"
+                                title="${escapeHtml(t('prize.applyAmount'))}" aria-label="${escapeHtml(t('prize.applyAmount'))}">✓</button>
                         </div>
+                        ${methodButton}
                         <span class="payment-player__balance payment-player__balance--${state}">${escapeHtml(balanceText)}</span>
                         ${settleButton}
                     </div>
@@ -558,6 +606,34 @@
             ? `<p class="small text-warning-emphasis mb-0">⚠️ ${escapeHtml(t('prize.unassigned', { amount: i18n.money(summary.unassigned) }))}</p>`
             : '';
 
+        const methodsBar = summary.totalGiven > 0
+            ? `
+            <div class="prize-methods">
+                <span>${escapeHtml(t('prize.summaryCash', { amount: i18n.money(summary.collectedCash), count: summary.cashPlayers }))}</span>
+                <span>${escapeHtml(t('prize.summaryTransfer', { amount: i18n.money(summary.collectedTransfer), count: summary.transferPlayers }))}</span>
+            </div>`
+            : '';
+
+        const batchBar = panelState.batchMode
+            ? `
+            <div class="prize-batch-bar">
+                <span class="small fw-semibold">${escapeHtml(t('prize.batchHint'))}</span>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-danger btn-sm" data-prize-action="clear-selected"
+                        ${panelState.selected.size === 0 ? 'disabled' : ''}>
+                        ${escapeHtml(t('prize.clearSelected', { count: panelState.selected.size }))}
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-prize-action="clear-all"
+                        ${summary.totalGiven === 0 && summary.paidPlayers === 0 ? 'disabled' : ''}>
+                        ${escapeHtml(t('prize.clearAll'))}
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-prize-action="toggle-batch">
+                        ${escapeHtml(t('prize.batchDone'))}
+                    </button>
+                </div>
+            </div>`
+            : '';
+
         return `
             <div class="row g-2">
                 ${kpiHtml(t('prize.collected'), money(summary.collected), t('prize.playersPaid', { paid: summary.paidPlayers, total: summary.totalPlayers }), 'prize-kpi--accent')}
@@ -565,6 +641,7 @@
                 ${kpiHtml(t('prize.pending'), money(summary.pending), t('prize.teamsPending', { count: pendingTeamsCount }), summary.pending > 0 ? 'prize-kpi--warning' : '')}
             </div>
 
+            ${methodsBar}
             ${changeBanner}
 
             <div class="prize-pool">
@@ -592,6 +669,17 @@
                             : ''}
                     </div>
                 </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-prize-action="undo-payment"
+                        ${panelState.undoStack.length === 0 ? 'disabled' : ''}>
+                        ${escapeHtml(t('prize.undoPayment'))}
+                    </button>
+                    <button type="button" class="btn btn-sm ${panelState.batchMode ? 'btn-primary' : 'btn-outline-secondary'}"
+                        data-prize-action="toggle-batch" aria-pressed="${panelState.batchMode ? 'true' : 'false'}">
+                        ${escapeHtml(t('prize.batchClear'))}
+                    </button>
+                </div>
+                ${batchBar}
                 <p class="small text-body-secondary mb-0">${escapeHtml(hint)}</p>
                 <ul class="list-unstyled vstack gap-2 mb-0">${payments}</ul>
             </section>
@@ -672,6 +760,9 @@
         if (panelState.tournamentId !== tournamentId || panelState.host !== host) {
             panelState.editing = false;
             panelState.filter = 'all';
+            panelState.batchMode = false;
+            panelState.selected = new Set();
+            panelState.undoStack = [];
             panelState.editor = null;
         }
         // Vaciar el otro contenedor: así nunca hay dos copias del panel en la página
@@ -682,11 +773,16 @@
         renderPanel();
     }
 
-    /** Texto para pegar en WhatsApp con la bolsa, el reparto, pendientes y vueltos. */
+    /** Texto para pegar en WhatsApp con la bolsa, medios de pago, reparto, pendientes y vueltos. */
     function buildSummaryText(tour, summary) {
         const lines = [
             `🏆 ${tour.name} · ${t('prize.sectionTitle').replace(/^💰\s*/, '')}`,
             t('prize.textCollected', { collected: i18n.money(summary.collected), expected: i18n.money(summary.expected), paid: summary.paidPlayers, total: summary.totalPlayers }),
+            ...(summary.totalGiven > 0
+                ? [
+                    `${t('prize.summaryCash', { amount: i18n.money(summary.collectedCash), count: summary.cashPlayers })} · ${t('prize.summaryTransfer', { amount: i18n.money(summary.collectedTransfer), count: summary.transferPlayers })}`
+                ]
+                : []),
             t('prize.textPool', { percent: percent(summary.poolPercent), amount: i18n.money(summary.pool) }),
             ''
         ];
@@ -781,6 +877,49 @@
             toast(t('prize.toastDisabled'), { type: 'info' });
             return;
         }
+        if (action === 'undo-payment') {
+            const snapshot = panelState.undoStack.pop();
+            if (!snapshot) return;
+            panelState.selected.clear();
+            update((tr) => prize.restorePayments(tr, snapshot));
+            toast(t('prize.toastUndone'), { type: 'info' });
+            return;
+        }
+        if (action === 'toggle-batch') {
+            panelState.batchMode = !panelState.batchMode;
+            panelState.selected.clear();
+            renderPanel();
+            return;
+        }
+        if (action === 'clear-selected') {
+            if (!panelState.selected.size) return;
+            const targets = [...panelState.selected]
+                .map((token) => {
+                    const [idx, playerKey] = token.split(':');
+                    const entry = tour.prize?.entries?.[Number(idx)];
+                    return entry ? { teamName: entry.name, playerKey } : null;
+                })
+                .filter(Boolean);
+            panelState.selected.clear();
+            panelState.batchMode = false;
+            update((tr) => prize.clearPayments(tr, targets), { recordUndo: true });
+            toast(t('prize.toastClearedMany', { count: targets.length }), { type: 'info' });
+            return;
+        }
+        if (action === 'clear-all') {
+            const accepted = await confirm({
+                title: t('prize.clearAllTitle'),
+                message: t('prize.clearAllMessage'),
+                confirmLabel: t('prize.clearAll'),
+                danger: true
+            });
+            if (!accepted) return;
+            panelState.selected.clear();
+            panelState.batchMode = false;
+            update((tr) => prize.clearPayments(tr, null), { recordUndo: true });
+            toast(t('prize.toastClearedAll'), { type: 'info' });
+            return;
+        }
         if (action === 'copy') {
             const ok = await copyText(buildSummaryText(tour, prize.summarize(tour)));
             toast(t(ok ? 'prize.toastCopied' : 'prize.toastCopyFailed'), { type: ok ? 'success' : 'error' });
@@ -805,6 +944,13 @@
             }
             renderCreatePreview();
         });
+        delegate(teamRows, 'click', '[data-paid-method]', (_event, button) => {
+            const next = button.dataset.method === 'transfer' ? 'cash' : 'transfer';
+            button.dataset.method = next;
+            button.textContent = next === 'transfer' ? '📲' : '💵';
+            button.classList.toggle('btn-outline-primary', next === 'transfer');
+            button.classList.toggle('btn-outline-secondary', next !== 'transfer');
+        });
 
         // Pestaña del detalle y diálogo de premios (delegación: el contenido se repinta entero)
         [byId('panel-prizes'), byId('modal-prizes-panel')].forEach(bindHost);
@@ -823,14 +969,18 @@
     function bindHost(panel) {
         panel.addEventListener('change', (event) => {
             const input = event.target;
-            if (input.dataset.pay) {
+            if (input.dataset.batchSelect) {
+                if (input.checked) panelState.selected.add(input.dataset.batchSelect);
+                else panelState.selected.delete(input.dataset.batchSelect);
+                renderPanel();
+            } else if (input.dataset.pay) {
                 const index = Number(input.dataset.entry);
-                update((tr) => prize.setPayment(tr, tr.prize.entries[index].name, input.dataset.pay, input.checked));
+                update((tr) => prize.setPayment(tr, tr.prize.entries[index].name, input.dataset.pay, input.checked), { recordUndo: true });
                 // Repintar pierde el foco: se devuelve a la misma casilla para poder seguir con el teclado
                 byId(input.id)?.focus();
             } else if (input.dataset.payAmount) {
                 const index = Number(input.dataset.entry);
-                update((tr) => prize.setPaymentAmount(tr, tr.prize.entries[index].name, input.dataset.payAmount, input.value));
+                update((tr) => prize.setPaymentAmount(tr, tr.prize.entries[index].name, input.dataset.payAmount, input.value), { recordUndo: true });
             }
         });
         panel.addEventListener('keydown', (event) => {
@@ -840,6 +990,37 @@
             }
         });
         delegate(panel, 'click', 'button[data-prize-action]', (_event, button) => handlePanelAction(button.dataset.prizeAction));
+        delegate(panel, 'click', 'button[data-apply-amount]', (_event, button) => {
+            const index = Number(button.dataset.entry);
+            const key = button.dataset.applyAmount;
+            const input = qs(`[data-pay-amount="${key}"][data-entry="${index}"]`, panel);
+            if (!input) return;
+            update((tr) => prize.setPaymentAmount(tr, tr.prize.entries[index].name, key, input.value), { recordUndo: true });
+            toast(t('prize.toastAmountSaved'), { type: 'success' });
+        });
+        delegate(panel, 'click', 'button[data-clear-payment]', (_event, button) => {
+            const index = Number(button.dataset.entry);
+            const key = button.dataset.clearPayment;
+            const tour = getTournament();
+            const entry = tour?.prize?.entries?.[index];
+            if (!entry) return;
+            const name = entry[key] || t('config.playerLabel', { number: Number(key.slice(1)) });
+            update((tr) => prize.clearPayment(tr, tr.prize.entries[index].name, key), { recordUndo: true });
+            toast(t('prize.toastPaymentCleared', { name }), { type: 'info' });
+        });
+        delegate(panel, 'click', 'button[data-method-toggle]', (_event, button) => {
+            const index = Number(button.dataset.entry);
+            const key = button.dataset.methodToggle;
+            const id = button.id;
+            update((tr) => {
+                const entry = tr.prize.entries[index];
+                const next = entry.methods?.[key] === prize.PAYMENT_METHOD.TRANSFER
+                    ? prize.PAYMENT_METHOD.CASH
+                    : prize.PAYMENT_METHOD.TRANSFER;
+                prize.setPaymentMethod(tr, entry.name, key, next);
+            }, { recordUndo: true });
+            byId(id)?.focus();
+        });
         delegate(panel, 'click', 'button[data-prize-filter]', (_event, button) => {
             panelState.filter = button.dataset.prizeFilter;
             renderPanel();
@@ -854,7 +1035,7 @@
             update((tr) => {
                 const entry = tr.prize.entries[index];
                 prize.setClubMember(tr, entry.name, key, !entry.club?.[key]);
-            });
+            }, { recordUndo: true });
             byId(id)?.focus();
         });
         delegate(panel, 'click', 'button[data-settle-change]', (_event, button) => {
@@ -864,7 +1045,7 @@
             const entry = tour?.prize?.entries?.[index];
             if (!entry) return;
             const name = entry[key] || t('config.playerLabel', { number: Number(key.slice(1)) });
-            update((tr) => prize.settleChange(tr, tr.prize.entries[index].name, key));
+            update((tr) => prize.settleChange(tr, tr.prize.entries[index].name, key), { recordUndo: true });
             toast(t('prize.toastChangeReturned', { name }), { type: 'success' });
         });
     }
