@@ -1138,6 +1138,7 @@
 
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-outline-primary flex-fill" id="btn-kotc-add-team" data-i18n="addTeam.openButton">➕ Agregar dupla</button>
+                    <button type="button" class="btn btn-outline-danger flex-fill" id="btn-kotc-remove-team" data-i18n="removeTeam.openButton">➖ Quitar dupla</button>
                     <button type="button" class="btn btn-outline-primary flex-fill" id="btn-kotc-stats" data-i18n="tStats.openButton">📊 Ver estadísticas</button>
                     <button type="button" class="btn btn-danger flex-fill" id="btn-kotc-delete" data-i18n="detail.delete">Eliminar torneo</button>
                 </div>
@@ -1622,6 +1623,9 @@
                 <button type="button" id="btn-add-tournament-team" class="btn btn-outline-primary flex-fill" data-i18n="addTeam.openButton">
                     ➕ Agregar dupla
                 </button>
+                <button type="button" id="btn-remove-tournament-team" class="btn btn-outline-danger flex-fill" data-i18n="removeTeam.openButton">
+                    ➖ Quitar dupla
+                </button>
                 <button type="button" id="btn-tournament-stats" class="btn btn-outline-primary flex-fill" data-i18n="tStats.openButton">
                     📊 Ver estadísticas
                 </button>
@@ -1726,6 +1730,29 @@
                 <div class="d-flex gap-3">
                     <button type="button" class="btn btn-outline-primary flex-fill" data-close-modal data-i18n="common.cancel">Cancelar</button>
                     <button type="submit" class="btn btn-primary flex-fill" data-i18n="addTeam.submit">Agregar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <!-- Retirar / eliminar una dupla de un torneo ya creado o en curso -->
+    <dialog id="modal-remove-tournament-team" class="app-dialog app-dialog--compact" aria-labelledby="remove-team-title">
+        <div class="app-dialog__panel">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <h2 id="remove-team-title" class="h4 fw-bold pe-5" data-i18n="removeTeam.title">Quitar dupla del torneo</h2>
+            <p class="small text-body-secondary mb-0" data-i18n="removeTeam.hint">
+                Los demás partidos y estadísticas del torneo se conservan intactos.
+            </p>
+            <form id="form-remove-tournament-team" class="vstack gap-3">
+                <div>
+                    <label class="form-label" for="remove-team-select" data-i18n="removeTeam.selectLabel">Dupla a retirar</label>
+                    <select class="form-select" id="remove-team-select" required></select>
+                </div>
+                <div id="remove-team-impact" class="small text-body-secondary vstack gap-1" aria-live="polite"></div>
+                <div class="d-flex gap-3">
+                    <button type="button" class="btn btn-outline-primary flex-fill" data-close-modal data-i18n="common.cancel">Cancelar</button>
+                    <button type="submit" class="btn btn-danger flex-fill" data-i18n="removeTeam.submit">Quitar dupla</button>
                 </div>
             </form>
         </div>

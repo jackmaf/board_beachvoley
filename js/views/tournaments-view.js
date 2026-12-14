@@ -42,7 +42,9 @@
         activeTab: 'fixture',
         stageFilter: 'all',
         addTeamTourId: null,
-        addTeamOnDone: null
+        addTeamOnDone: null,
+        removeTeamTourId: null,
+        removeTeamOnDone: null
     };
 
     // Referencias al DOM (se rellenan en init)
@@ -1514,6 +1516,151 @@
     }
 
     // =====================================================================
+    // RETIRAR / QUITAR DUPLA DE UN TORNEO
+    // =====================================================================
+
+    /** ¿El partido en curso de `matchStore` pertenece a `tour` e involucra a `teamName`? */
+    function isLiveMatchOfTeam(tour, teamName) {
+        if (!VP.matchStore.hasMatch()) return false;
+        const live = VP.matchStore.getState();
+        if (live.tournamentId !== tour.id) return false;
+        if (live.config?.teamA === teamName || live.config?.teamB === teamName) return true;
+        const match = live.tournamentMatchId && engine.findMatch(tour, live.tournamentMatchId);
+        return Boolean(match && (match.teamA === teamName || match.teamB === teamName));
+    }
+
+    /** Devuelve las duplas que pueden retirarse del torneo respetando el mínimo del formato. */
+    function getRemovableTeams(tour) {
+        if (!tour) return { ok: false, code: 'cannotRemoveTeam' };
+        if (tour.kotc) {
+            if (VP.kotcEngine.isFinished(tour.kotc)) return { ok: false, code: 'kotcFinished' };
+            if (tour.kotc.teams.length <= KOTC_DEFAULTS.minTeams) return { ok: false, code: 'cannotRemoveTeam' };
+            return { ok: true, items: tour.kotc.teams.map((tm) => ({ name: tm.name, label: tm.name })) };
+        }
+        const teams = tour.teams || [];
+        if (teams.length <= MIN_TEAMS) return { ok: false, code: 'cannotRemoveTeam' };
+        if (tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            const items = [];
+            (tour.groups || []).forEach((g) => {
+                if (g.teams.length <= 1) return;
+                g.teams.forEach((name) => {
+                    items.push({ name, label: t('removeTeam.optionGroup', { name, id: g.id }) });
+                });
+            });
+            return items.length ? { ok: true, items } : { ok: false, code: 'cannotRemoveTeam' };
+        }
+        return { ok: true, items: teams.map((name) => ({ name, label: name })) };
+    }
+
+    /** Calcula las líneas de impacto y avisos (partidos, partido en curso, pagos) antes de retirar. */
+    function describeRemoveTeamImpact(tour, teamName) {
+        const lines = [];
+        const warnings = [];
+
+        if (tour.kotc) {
+            lines.push(t('removeTeam.impactKotc'));
+        } else if (tour.format === TOURNAMENT_FORMAT.KNOCKOUT) {
+            const pending = (tour.matches || []).filter((m) => {
+                if (m.status === MATCH_STATUS.FINISHED && !m.walkover) return false;
+                const next = m.nextMatchId ? engine.findMatch(tour, m.nextMatchId) : null;
+                if (m.walkover && next && next.status === MATCH_STATUS.FINISHED && !next.walkover) return false;
+                return m.teamA === teamName || m.teamB === teamName;
+            }).length;
+            lines.push(pending > 0 ? t('removeTeam.impactKnockout', { count: pending }) : t('removeTeam.impactKnockoutDone'));
+        } else {
+            const matches = (tour.matches || []).filter((m) => {
+                if (tour.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT && m.stage !== 'group') return false;
+                return m.teamA === teamName || m.teamB === teamName;
+            });
+            const played = matches.filter((m) => m.status === MATCH_STATUS.FINISHED && !m.walkover).length;
+            lines.push(
+                played > 0
+                    ? t('removeTeam.impactMatchesPlayed', { count: matches.length, played })
+                    : t('removeTeam.impactMatches', { count: matches.length })
+            );
+        }
+
+        if (isLiveMatchOfTeam(tour, teamName)) {
+            warnings.push(t('removeTeam.impactLive'));
+        }
+        const entry = prizeEngine.summarize(tour)?.entries?.find((e) => e.name === teamName);
+        if (entry && entry.given > 0) {
+            warnings.push(t('removeTeam.impactPaid', { amount: i18n.money(entry.given) }));
+        }
+
+        return { lines, warnings };
+    }
+
+    /** Actualiza el resumen de impacto del diálogo «Quitar dupla». */
+    function renderRemoveTeamImpact() {
+        const host = byId('remove-team-impact');
+        const tour = storage.getTournament(context.removeTeamTourId);
+        const teamName = byId('remove-team-select').value;
+        if (!tour || !teamName) {
+            host.innerHTML = '';
+            return;
+        }
+        const { lines, warnings } = describeRemoveTeamImpact(tour, teamName);
+        host.innerHTML = [
+            ...lines.map((text) => `<p class="mb-0">${escapeHtml(text)}</p>`),
+            ...warnings.map((text) => `<p class="mb-0 text-danger fw-semibold">${escapeHtml(text)}</p>`)
+        ].join('');
+    }
+
+    /** Abre el diálogo para retirar una dupla de un torneo. */
+    function openRemoveTeamModal(tournamentId = context.tournamentId, onDone = null) {
+        const tour = storage.getTournament(tournamentId);
+        if (!tour) return;
+        const removable = getRemovableTeams(tour);
+        if (!removable.ok) {
+            toast(i18n.errorMessage(removable), { type: 'warning' });
+            return;
+        }
+
+        context.removeTeamTourId = tournamentId;
+        context.removeTeamOnDone = onDone;
+
+        const select = byId('remove-team-select');
+        select.innerHTML = removable.items
+            .map((item) => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.label)}</option>`)
+            .join('');
+        renderRemoveTeamImpact();
+        openModal(el.modalRemoveTeam);
+        select.focus();
+    }
+
+    async function handleRemoveTeamSubmit(event) {
+        event.preventDefault();
+        const tour = storage.getTournament(context.removeTeamTourId);
+        const teamName = byId('remove-team-select').value;
+        if (!tour || !teamName) return;
+
+        const { warnings } = describeRemoveTeamImpact(tour, teamName);
+        const message = [t('removeTeam.confirmMessage', { name: teamName }), ...warnings].join(' ');
+        const accepted = await confirm({
+            title: t('removeTeam.confirmTitle'),
+            message,
+            confirmLabel: t('removeTeam.confirm'),
+            danger: true
+        });
+        if (!accepted) return;
+
+        if (isLiveMatchOfTeam(tour, teamName)) VP.matchStore.discard();
+
+        const update = storage.updateTournament(tour.id, (tr) => engine.removeTeamFromTournament(tr, teamName));
+        if (!update?.result?.ok) {
+            toast(i18n.errorMessage(update?.result || { code: 'cannotRemoveTeam' }), { type: 'error' });
+            return;
+        }
+
+        closeModal(el.modalRemoveTeam);
+        renderList();
+        if (el.modalDetail.open && context.tournamentId === tour.id) renderDetail();
+        context.removeTeamOnDone?.();
+        toast(t('removeTeam.removed', { name: teamName }), { type: 'success' });
+    }
+
+    // =====================================================================
     // EDITAR DUPLA DE UN PARTIDO
     // =====================================================================
 
@@ -1610,7 +1757,8 @@
             modalEditTeam: byId('modal-edit-team'),
             editTeamPlayers: byId('edit-team-players'),
             modalAddTeam: byId('modal-add-tournament-team'),
-            addTeamPlayers: byId('add-team-players')
+            addTeamPlayers: byId('add-team-players'),
+            modalRemoveTeam: byId('modal-remove-tournament-team')
         };
 
         prizePanel.init();
@@ -1683,6 +1831,9 @@
 
         byId('btn-add-tournament-team').addEventListener('click', () => openAddTeamModal());
         byId('form-add-tournament-team').addEventListener('submit', handleAddTeamSubmit);
+        byId('btn-remove-tournament-team').addEventListener('click', () => openRemoveTeamModal());
+        byId('remove-team-select').addEventListener('change', renderRemoveTeamImpact);
+        byId('form-remove-tournament-team').addEventListener('submit', handleRemoveTeamSubmit);
         byId('btn-delete-tournament').addEventListener('click', handleDeleteTournament);
         // Estadísticas del torneo abierto (Stats en modo «Torneo»)
         byId('btn-tournament-stats').addEventListener('click', () => {
@@ -1704,6 +1855,7 @@
             renumberTeamRows();
             if (el.modalCreate.open) renderModalityNote();
             if (el.modalEditTeam.open) labelTeamPlayers(el.editTeamPlayers, (number) => t('config.playerLabel', { number }));
+            if (el.modalRemoveTeam.open) renderRemoveTeamImpact();
             if (el.modalDetail.open) renderDetail();
             if (el.modalManual.open && context.matchId) {
                 // Conserva los puntos ya escritos
@@ -1718,5 +1870,5 @@
     }
 
     VP.views = VP.views || {};
-    VP.views.tournaments = Object.freeze({ init, renderList, openDetail, openAddTeamModal });
+    VP.views.tournaments = Object.freeze({ init, renderList, openDetail, openAddTeamModal, openRemoveTeamModal });
 })(window);

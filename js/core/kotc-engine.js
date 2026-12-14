@@ -300,10 +300,36 @@
         return { ok: true, team: entry };
     }
 
+    /**
+     * Retira una dupla de un torneo Queen & King en curso sin perder los puntos
+     * ni el historial del resto. Requiere al menos 3 duplas para poder seguir.
+     * Si estaba en el trono, sube la primera de la cola.
+     * @param {Object} state `tournament.kotc`
+     * @param {string} teamName
+     * @returns {{ok:true} | {ok:false, code:string}}
+     */
+    function removeTeam(state, teamName) {
+        if (isFinished(state)) return { ok: false, code: 'kotcFinished' };
+        if ((state.teams || []).length <= KOTC_DEFAULTS.minTeams) {
+            return { ok: false, code: 'cannotRemoveTeam' };
+        }
+        const idx = state.teams.findIndex((t) => t.name === teamName);
+        if (idx < 0) return { ok: false, code: 'kotcTeamNotFound' };
+        const [removed] = state.teams.splice(idx, 1);
+        state.queue = state.queue.filter((id) => id !== removed.id);
+        if (state.throne === removed.id) {
+            state.throne = state.queue.shift() || null;
+        }
+        delete state.points[removed.id];
+        delete state.stats[removed.id];
+        return { ok: true };
+    }
+
     VP.kotcEngine = Object.freeze({
         normalizeSettings,
         createState,
         addTeam,
+        removeTeam,
         getTeam,
         getChallengerId,
         isFinished,

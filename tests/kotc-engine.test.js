@@ -134,3 +134,22 @@ test('agregar dupla a un torneo Queen & King en curso la suma a la cola sin perd
     assert.equal(t.kotc.points.k1, 1, 'conserva puntos previos');
     assert.equal(t.kotc.queue[t.kotc.queue.length - 1], 'k4', 'entra al final de la cola');
 });
+
+test('retirar dupla en Queen & King promueve a la siguiente si estaba en el trono y exige mínimo 3', () => {
+    const t = tournamentEngine.createTournament({
+        name: 'QK', category: 'A', gender: 'X', format: constants.TOURNAMENT_FORMAT.KING_OF_COURT,
+        rules: {}, teams: teams(4), kotc: { targetPoints: 5 }
+    });
+    kotc.applyRally(t.kotc, 'throne');      // D1: 1, D2 a cola, D3 es retador
+    kotc.applyRally(t.kotc, 'challenger');  // D3 sube al trono
+    kotc.applyRally(t.kotc, 'throne');      // D3: 1
+
+    const nextInQueue = t.kotc.queue[0];
+    const res = tournamentEngine.removeTeamFromTournament(t, 'D3');
+    assert.equal(res.ok, true);
+    assert.equal(t.kotc.teams.length, 3);
+    assert.equal(t.teams.length, 3);
+    assert.equal(t.kotc.throne, nextInQueue, 'al salir quien estaba en el trono, sube el primero de la cola');
+    assert.equal(t.kotc.points.k1, 1, 'los puntos de las demás duplas se conservan');
+    assert.equal(tournamentEngine.removeTeamFromTournament(t, 'D1').code, 'cannotRemoveTeam', 'no baja de 3 duplas');
+});

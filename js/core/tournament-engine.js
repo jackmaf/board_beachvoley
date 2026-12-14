@@ -673,6 +673,125 @@
     }
 
     /**
+     * Retira/elimina una dupla de un torneo (antes o durante el torneo) por retiro
+     * o inasistencia, ajustando partidos, llaves, grupos y premios sin romper el resto.
+     *  - Round Robin: quita los partidos de esa dupla y recalcula la tabla.
+     *  - Grupos + Eliminación: la quita de su grupo, borra sus partidos de grupo,
+     *    recalcula clasificados/repechaje y convierte puestos vacíos en BYE.
+     *  - Eliminación directa: sustituye sus huecos pendientes por BYE para que su
+     *    rival avance por pase directo (W.O.) conservando los partidos ya jugados.
+     *  - Queen & King: la quita de la cola o del trono (mín. 3 duplas para seguir).
+     *
+     * @param {Object} tournament
+     * @param {string} teamName
+     * @returns {{ok:true, removedMatches:number} | {ok:false, code:string}}
+     */
+    function removeTeamFromTournament(tournament, teamName) {
+        if (!tournament || !teamName) return { ok: false, code: 'cannotRemoveTeam' };
+        const teams = tournament.teams || [];
+        const teamIdx = teams.indexOf(teamName);
+        if (teamIdx < 0) return { ok: false, code: 'cannotRemoveTeam' };
+
+        // Queen & King of the Court
+        if (tournament.kotc) {
+            const res = VP.kotcEngine.removeTeam(tournament.kotc, teamName);
+            if (!res.ok) return res;
+            tournament.teams = teams.filter((n) => n !== teamName);
+            VP.prizeEngine?.syncEntries(tournament);
+            return { ok: true, removedMatches: 0 };
+        }
+
+        if (teams.length <= 2) return { ok: false, code: 'cannotRemoveTeam' };
+
+        // Round Robin
+        if (tournament.format === TOURNAMENT_FORMAT.ROUND_ROBIN) {
+            const before = tournament.matches.length;
+            tournament.teams = teams.filter((n) => n !== teamName);
+            tournament.matches = tournament.matches.filter((m) => m.teamA !== teamName && m.teamB !== teamName);
+            VP.prizeEngine?.syncEntries(tournament);
+            return { ok: true, removedMatches: before - tournament.matches.length };
+        }
+
+        // Grupos + Eliminación directa
+        if (tournament.format === TOURNAMENT_FORMAT.GROUPS_KNOCKOUT) {
+            const groups = tournament.groups || [];
+            const group = groups.find((g) => g.teams.includes(teamName));
+            if (!group || group.teams.length <= 1) return { ok: false, code: 'cannotRemoveTeam' };
+
+            const before = tournament.matches.length;
+            tournament.teams = teams.filter((n) => n !== teamName);
+            group.teams = group.teams.filter((n) => n !== teamName);
+            tournament.matches = tournament.matches.filter(
+                (m) => !(m.stage === 'group' && (m.teamA === teamName || m.teamB === teamName))
+            );
+            const removedMatches = before - tournament.matches.length;
+
+            // Si la dupla ya estaba en algún partido de eliminación aún no jugado, sustituir por BYE/TBD
+            tournament.matches.forEach((m) => {
+                if (m.stage !== 'knockout') return;
+                if (m.status === MATCH_STATUS.FINISHED && !m.walkover) return;
+                const next = m.nextMatchId ? findMatch(tournament, m.nextMatchId) : null;
+                if (m.walkover && next && next.status === MATCH_STATUS.FINISHED && !next.walkover) return;
+                ['teamA', 'teamB'].forEach((slot) => {
+                    if (m[slot] !== teamName) return;
+                    if (m.walkover) {
+                        m.status = MATCH_STATUS.SCHEDULED;
+                        delete m.walkover;
+                        delete m.winner;
+                        m.score = '0 - 0';
+                    }
+                    const sourceKey = slot === 'teamA' ? 'sourceA' : 'sourceB';
+                    assignTeam(m, slot, { name: m[sourceKey] ? SLOT.TBD : SLOT.BYE });
+                });
+            });
+
+            // Si hay repechaje sin partidos jugados, reconstruirlo para reflejar el nuevo tamaño del grupo
+            const repEnabled = tournament.groupSettings?.repechage !== false;
+            const repMatches = tournament.matches.filter((m) => m.stage === 'knockout' && m.bracket === 'repechage');
+            const repPlayed = repMatches.some((m) => m.status === MATCH_STATUS.FINISHED && !m.walkover);
+            if (repEnabled && !repPlayed) {
+                const advance = tournament.groupSettings?.advancePerGroup ?? GROUPS_DEFAULTS.advancePerGroup;
+                const freshRep = buildKnockoutBracketFromSlots(buildRepechageBracketSlots(groups, advance), 'repechage');
+                tournament.matches = [
+                    ...tournament.matches.filter((m) => !(m.stage === 'knockout' && m.bracket === 'repechage')),
+                    ...freshRep
+                ];
+            }
+
+            syncGroupKnockout(tournament);
+            VP.prizeEngine?.syncEntries(tournament);
+            return { ok: true, removedMatches };
+        }
+
+        // Eliminación directa: reemplazar sus huecos aún no jugados por BYE (pase directo al rival)
+        if (tournament.format === TOURNAMENT_FORMAT.KNOCKOUT) {
+            tournament.teams = teams.filter((n) => n !== teamName);
+            let touched = 0;
+            tournament.matches.forEach((m) => {
+                if (m.status === MATCH_STATUS.FINISHED && !m.walkover) return;
+                const next = m.nextMatchId ? findMatch(tournament, m.nextMatchId) : null;
+                if (m.walkover && next && next.status === MATCH_STATUS.FINISHED && !next.walkover) return;
+                ['teamA', 'teamB'].forEach((slot) => {
+                    if (m[slot] !== teamName) return;
+                    if (m.walkover) {
+                        m.status = MATCH_STATUS.SCHEDULED;
+                        delete m.walkover;
+                        delete m.winner;
+                        m.score = '0 - 0';
+                    }
+                    assignTeam(m, slot, { name: SLOT.BYE });
+                    touched++;
+                });
+            });
+            resolveByes(tournament);
+            VP.prizeEngine?.syncEntries(tournament);
+            return { ok: true, removedMatches: touched };
+        }
+
+        return { ok: false, code: 'cannotRemoveTeam' };
+    }
+
+    /**
      * Crea un torneo nuevo con sus partidos ya generados.
      * @param {Object} input
      * @param {string} input.name
@@ -890,7 +1009,7 @@
             });
 
             const total = matches.length;
-            const complete = total > 0 && done === total;
+            const complete = (total > 0 && done === total) || (total === 0 && group.teams.length === 1);
             const rows = finalizeStandingsRows(table).map((row, idx) => ({
                 ...row,
                 rank: idx + 1,
@@ -966,8 +1085,11 @@
                 const source = match[sourceKey];
                 if (!source) return;
                 const group = byGroup.get(source.group);
-                const qualifier = group?.complete ? group.rows[source.rank - 1]?.team : null;
-                const nextTeam = qualifier ? findTeamWithPlayers(tournament, qualifier) : { name: SLOT.TBD };
+                let nextTeam = { name: SLOT.TBD };
+                if (group?.complete) {
+                    const qualifier = group.rows[source.rank - 1]?.team;
+                    nextTeam = qualifier ? findTeamWithPlayers(tournament, qualifier) : { name: SLOT.BYE };
+                }
 
                 if (match[slot] === nextTeam.name) return;
                 if (match.status === MATCH_STATUS.FINISHED && !match.walkover) return;
@@ -1365,6 +1487,7 @@
         moveTeamInGroups,
         getAddTeamTargets,
         addTeamToTournament,
+        removeTeamFromTournament,
         reorderMatch,
         hasRepechage,
         getKnockoutRounds,

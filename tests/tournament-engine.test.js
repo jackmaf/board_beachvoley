@@ -405,3 +405,58 @@ test('agregar nueva dupla a torneos ya empezados conserva resultados e IDs intac
     assert.equal(engine.findMatch(ko, semi1.id).status, MATCH_STATUS.FINISHED, 'semi1 jugada intacta');
     assert.equal(engine.getKnockoutRounds(ko).length, 3, 'Ronda previa + Semis + Final');
 });
+
+test('retirar dupla de torneos en curso actualiza partidos, llaves y grupos conservando los demás', () => {
+    // 1) Round Robin: elimina sus partidos, conserva los del resto y respeta el mínimo de 2 duplas
+    const rr = create(TOURNAMENT_FORMAT.ROUND_ROBIN, 4);
+    const keepMatch = rr.matches.find((m) => m.teamA !== 'D4' && m.teamB !== 'D4');
+    engine.recordResult(rr, keepMatch.id, 2, 0);
+    const resRR = engine.removeTeamFromTournament(rr, 'D4');
+    assert.equal(resRR.ok, true);
+    assert.equal(resRR.removedMatches, 3);
+    assert.equal(rr.teams.length, 3);
+    assert.equal(rr.matches.length, 3);
+    assert.equal(engine.findMatch(rr, keepMatch.id).status, MATCH_STATUS.FINISHED, 'partido de otras duplas intacto');
+    assert.equal(engine.removeTeamFromTournament(rr, 'D3').ok, true);
+    assert.equal(engine.removeTeamFromTournament(rr, 'D2').code, 'cannotRemoveTeam', 'no baja de 2 duplas');
+
+    // 2) Grupos + Eliminación: retirar de Grupo A conserva partidos de Grupo B y actualiza repechaje/llaves
+    const gk = engine.createTournament({
+        name: 'GK',
+        category: 'A',
+        gender: 'X',
+        format: TOURNAMENT_FORMAT.GROUPS_KNOCKOUT,
+        rules: { maxSets: 1 },
+        groupSettings: { groupSize: 3, advancePerGroup: 2, repechage: true },
+        teams: teams(6)
+    });
+    const playedB = gk.matches.find((m) => m.stage === 'group' && m.group === 'B');
+    engine.recordResult(gk, playedB.id, 1, 0, [{ a: 21, b: 14 }]);
+    const teamA3 = gk.groups[0].teams[2];
+    const resGK = engine.removeTeamFromTournament(gk, teamA3);
+    assert.equal(resGK.ok, true);
+    assert.equal(resGK.removedMatches, 2);
+    assert.equal(gk.groups[0].teams.length, 2);
+    assert.equal(engine.findMatch(gk, playedB.id).status, MATCH_STATUS.FINISHED, 'Grupo B intacto');
+    // Si retiramos otra del Grupo A (queda 1 dupla), el grupo se completa y su 2.º puesto en llaves pasa a BYE
+    const teamA2 = gk.groups[0].teams[1];
+    assert.equal(engine.removeTeamFromTournament(gk, teamA2).ok, true);
+    assert.equal(gk.groups[0].teams.length, 1);
+    const groupAStanding = engine.computeGroupStandings(gk).find((g) => g.id === 'A');
+    assert.equal(groupAStanding.complete, true, 'grupo con 1 sola dupla queda completo');
+    // No se puede vaciar un grupo (mínimo 1 dupla)
+    assert.equal(engine.removeTeamFromTournament(gk, gk.groups[0].teams[0]).code, 'cannotRemoveTeam');
+
+    // 3) Eliminación directa: hueco pendiente pasa a BYE (W.O. al rival) y partidos ya jugados no se pierden
+    const ko = create(TOURNAMENT_FORMAT.KNOCKOUT, 4);
+    const [semi1, semi2] = engine.getKnockoutRounds(ko)[0];
+    const [final] = engine.getKnockoutRounds(ko)[1];
+    engine.recordResult(ko, semi1.id, 2, 0);
+    const withdrawn = semi2.teamB;
+    const opponent = semi2.teamA;
+    const resKO = engine.removeTeamFromTournament(ko, withdrawn);
+    assert.equal(resKO.ok, true);
+    assert.equal(engine.findMatch(ko, semi1.id).status, MATCH_STATUS.FINISHED, 'semi1 jugada intacta');
+    assert.equal(semi2.walkover, true, 'semi2 se resuelve por pase directo (BYE)');
+    assert.equal(final.teamB, opponent, 'rival avanza automáticamente a la final');
+});
