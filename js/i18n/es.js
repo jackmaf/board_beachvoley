@@ -306,6 +306,7 @@
         },
         voice: {
             button: 'Dictar nombre por voz',
+            short: 'Dictar',
             unsupported: 'Tu navegador no admite dictado por voz. Prueba con Chrome o Edge.',
             listening: '🎤 Escuchando… di el nombre.',
             filled: '🎤 Nombre dictado: {{text}}',
@@ -537,6 +538,7 @@
         },
         config: {
             randomName: 'Nombre al azar',
+            randomShort: 'Azar',
             title: 'Configuración del partido',
             teamName: 'Nombre de la dupla (país / club)',
             teamName_team: 'Nombre del equipo (país / club)',

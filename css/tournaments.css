@@ -73,12 +73,18 @@
 
 /* -------------------------------------------------------------------------
    Bloque: team-row (fila de dupla del formulario de torneo)
+   En móvil el número y el botón quitar suben a una cabecera compacta para que
+   los inputs de nombre aprovechen el 100 % del ancho de la tarjeta.
    ------------------------------------------------------------------------- */
 .team-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "number remove"
+        "fields fields";
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2);
+    padding: var(--space-3);
     border-radius: var(--radius-sm);
     background: var(--color-surface);
     box-shadow: var(--shadow-sm);
@@ -86,16 +92,47 @@
 }
 
 .team-row__number {
-    flex-shrink: 0;
-    width: 24px;
+    grid-area: number;
     color: var(--color-primary);
+    font-size: 0.95rem;
     font-weight: 900;
-    text-align: center;
+}
+
+.team-row__number::before {
+    content: '#';
 }
 
 .team-row__fields {
-    flex: 1;
+    grid-area: fields;
     min-width: 0;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border-soft);
+}
+
+.team-row__remove {
+    grid-area: remove;
+}
+
+@media (min-width: 576px) {
+    .team-row {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "number fields remove";
+        padding: var(--space-2);
+    }
+
+    .team-row__number {
+        width: 24px;
+        text-align: center;
+    }
+
+    .team-row__number::before {
+        content: none;
+    }
+
+    .team-row__fields {
+        padding-top: 0;
+        border-top: none;
+    }
 }
 
 /* Inputs algo más compactos que un .form-control normal */
@@ -163,7 +200,7 @@
    ------------------------------------------------------------------------- */
 .team-player {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-2);
     min-width: 0;
 }

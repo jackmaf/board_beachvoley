@@ -275,6 +275,7 @@
         },
         voice: {
             button: 'Dictate name by voice',
+            short: 'Voice',
             unsupported: 'Your browser does not support voice dictation. Try Chrome or Edge.',
             listening: '🎤 Listening… say the name.',
             filled: '🎤 Dictated name: {{text}}',
@@ -490,6 +491,7 @@
         },
         config: {
             randomName: 'Random name',
+            randomShort: 'Random',
             title: 'Match setup',
             teamName: 'Team name (country / club)',
             teamPlaceholderA: 'e.g. Brazil / Team Beach',

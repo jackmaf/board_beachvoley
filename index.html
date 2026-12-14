@@ -1457,18 +1457,20 @@
     </template>
 
     <template id="tpl-random-name">
-        <button type="button" class="btn btn-outline-secondary random-name" title="Nombre al azar"
+        <button type="button" class="btn btn-outline-secondary btn-sm random-name" title="Nombre al azar"
             aria-label="Nombre al azar" data-i18n-attr="title:config.randomName;aria-label:config.randomName">
             <span aria-hidden="true">🎲</span>
+            <span class="name-action__label" data-i18n="config.randomShort">Azar</span>
         </button>
     </template>
 
     <!-- Botón 🎤 de dictado por voz junto a cada nombre (Config y Torneos) -->
     <template id="tpl-voice-name">
-        <button type="button" class="btn btn-outline-secondary voice-name" title="Dictar nombre por voz"
+        <button type="button" class="btn btn-outline-secondary btn-sm voice-name" title="Dictar nombre por voz"
             aria-label="Dictar nombre por voz" aria-pressed="false"
             data-i18n-attr="title:voice.button;aria-label:voice.button">
             <span aria-hidden="true">🎤</span>
+            <span class="name-action__label" data-i18n="voice.short">Dictar</span>
         </button>
     </template>
 

@@ -244,16 +244,23 @@
 }
 
 /* -------------------------------------------------------------------------
-   Bloque: photo-field (input de nombre + selector de foto, lo crea photo-picker.js)
+   Bloque: photo-field (avatar 📷 + input de nombre + botones 🎤 y 🎲)
+   En móvil/tablet usa 2 filas para que el input ocupe todo el ancho disponible
+   y los botones queden cómodos debajo; en pantallas amplias pasa a 1 sola fila.
    ------------------------------------------------------------------------- */
 .photo-field {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    grid-template-areas:
+        "photo input input input"
+        "photo voice random .";
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
 }
 
 .photo-field__input {
-    flex: 1;
+    grid-area: input;
+    width: 100%;
     min-width: 0;
 }
 
@@ -283,13 +290,26 @@
 }
 
 /* -------------------------------------------------------------------------
-   Bloque: random-name y voice-name (botones 🎲 y 🎤 al final del input)
+   Bloque: random-name y voice-name (botones 🎲 y 🎤 junto a cada nombre)
    ------------------------------------------------------------------------- */
 .random-name,
 .voice-name {
-    flex: 0 0 auto;
-    padding-inline: var(--space-2);
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.voice-name {
+    grid-area: voice;
+}
+
+.random-name {
+    grid-area: random;
 }
 
 .voice-name--listening {
@@ -306,6 +326,7 @@
                             --filled (foto o avatar elegido) --loading (procesando)
    ------------------------------------------------------------------------- */
 .photo-picker {
+    grid-area: photo;
     position: relative;
     flex-shrink: 0;
 }
