@@ -13,6 +13,8 @@
  *    quien toca con el emoji de su gesto y una ✕ si bota.
  *  - Debajo: ◀️ «Paso N de M» ▶️, ➕ Paso (copia las posiciones de este), 🗑️, ↩️ Deshacer, quién
  *    toca y con qué gesto, la explicación del paso y 💾 Guardar / Cancelar.
+ *  - «🎤 Dictar con IA» (js/views/board-voice.js): la jugada contada por voz vuelve de la IA como
+ *    JSON y sustituye a la del editor (↩️ la recupera).
  *
  * Los datos y las reglas (quién toca, gesto, tiempos) están en core/custom-plays.js; esta vista
  * sólo pinta y escucha. board-plays.js la abre y le presta el SVG de la pizarra.
@@ -212,13 +214,13 @@
     }
 
     /**
-     * En pantalla completa sólo quedan los pasos, quién toca, el gesto y guardar: título, nombre,
-     * ayuda, la línea de quién toca (ya se ve en la cancha) y la explicación se quitan, las
+     * En pantalla completa sólo quedan los pasos, quién toca, el gesto y guardar: título, «🎤 Dictar
+     * con IA», nombre, ayuda, la línea de quién toca (ya se ve en la cancha) y la explicación se quitan, las
      * etiquetas quedan para los lectores de pantalla y los botones se achican.
      */
     function applyCompact() {
         const { compact } = state;
-        [el.title, el.name, el.hint, el.info, el.text].forEach((node) => {
+        [el.title, el.voice, el.name, el.hint, el.info, el.text].forEach((node) => {
             node.hidden = compact;
         });
         el.labels.forEach((label) => label.classList.toggle('visually-hidden', compact));
@@ -256,6 +258,28 @@
         state.typing = null;
         ({ draft: state.draft, index: state.index } = JSON.parse(previous));
         render();
+    }
+
+    /**
+     * Jugada que llega de «🎤 Dictar con IA»: sustituye a la del editor conservando su id, su fecha
+     * de creación y el nombre escrito (si no hay, el que propone la IA). Se deshace con ↩️.
+     * @param {Object} play Jugada reparada (core/ai-plays.js).
+     * @param {string[]} warnings Avisos ya traducidos de lo que se tuvo que corregir.
+     */
+    function loadFromVoice(play, warnings) {
+        if (!state.open) return;
+        change(() => {
+            state.draft = { ...play, id: state.draft.id, createdAt: state.draft.createdAt, name: state.draft.name || play.name };
+            state.index = 0;
+        });
+        el.name.value = state.draft.name;
+        const message = [t('plays.voice.loaded', { count: state.draft.steps.length }), ...warnings].join(' ');
+        VP.feedback.toast(message, { type: warnings.length ? 'warning' : 'success' });
+    }
+
+    function openVoice() {
+        if (!state.open) return;
+        VP.views.boardVoice.open({ modalityId: state.modalityId, start: state.draft.steps[0], onLoad: loadFromVoice });
     }
 
     function goTo(index) {
@@ -423,6 +447,7 @@
 
     /** Cierra sin avisar a board-plays (lo usa él mismo al cambiar de modalidad). */
     function close() {
+        VP.views.boardVoice.reset();
         detach();
         state.open = false;
         state.draft = null;
@@ -477,6 +502,7 @@
     function init() {
         el = {
             title: byId('editor-title'),
+            voice: byId('editor-voice'),
             name: byId('editor-name'),
             hint: byId('editor-head').querySelector('.editor__hint'),
             count: byId('editor-count'),
@@ -522,6 +548,7 @@
         el.name.addEventListener('input', () => typed('name', () => {
             state.draft = { ...state.draft, name: el.name.value.slice(0, customPlays.MAX_NAME) };
         }));
+        el.voice.addEventListener('click', openVoice);
         el.save.addEventListener('click', save);
         el.cancel.addEventListener('click', cancel);
 

@@ -28,6 +28,7 @@
         VP.views.kotc.init();
         VP.views.scout.init();
         VP.views.swipe.init();
+        VP.views.boardVoice.init(); // «🎤 Dictar con IA» del editor de jugadas propias
         VP.views.boardEditor.init();
         VP.views.boardPlays.init(); // antes que la pizarra, que le presta su SVG
         VP.views.board.init();

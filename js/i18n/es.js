@@ -978,6 +978,88 @@ Datos del partido (JSON):
                 discardMessage: 'Se perderán los cambios de esta jugada.',
                 discardConfirm: 'Salir sin guardar'
             },
+            voice: {
+                open: 'Dictar con IA',
+                openHint: 'Contar la jugada por voz y convertirla con IA',
+                title: '🎤 Jugada por voz con IA',
+                intro: 'Cuenta la jugada con tus palabras. La app prepara las instrucciones para el asistente de IA que elijas; pegas aquí su respuesta y la jugada aparece en el editor para revisarla.',
+                step1: '1. Cuenta la jugada',
+                text: 'Jugada',
+                textPlaceholder: 'Ej.: B1 saca en diagonal a A1. A1 recibe, A2 coloca junto a la red y A1 remata a la línea. Cae en la esquina del fondo.',
+                mic: 'Dictar',
+                micStop: 'Parar',
+                micHint: 'Dictar la jugada por voz',
+                listening: 'Te escucho… pulsa «Parar» al terminar.',
+                players: 'Jugadores: {{list}}',
+                step2: '2. Pídesela a la IA',
+                assistant: 'Asistente de IA',
+                ask: '✨ Abrir {{name}}',
+                copy: '📋 Copiar instrucciones',
+                show: 'Ver las instrucciones',
+                step3: '3. Pega aquí su respuesta',
+                json: 'Respuesta de la IA (JSON)',
+                jsonPlaceholder: '{ "name": "…", "steps": [ … ] }',
+                load: '📥 Cargar en el editor',
+                needText: 'Primero cuenta la jugada, por voz o escribiéndola.',
+                copied: 'Instrucciones copiadas: pégalas en tu asistente de IA (Ctrl+V) y trae aquí su respuesta.',
+                copyFailed: 'No se pudieron copiar las instrucciones. Cópialas desde «Ver las instrucciones».',
+                opened: '{{name}} abierto con las instrucciones (si no aparecen, pégalas: ya están copiadas). Copia su respuesta y pégala abajo.',
+                openedPaste: 'Las instrucciones son largas para el enlace: ya están copiadas, pégalas en {{name}} (Ctrl+V) y trae aquí su respuesta.',
+                openedManual: '{{name}} abierto: pega las instrucciones (Ctrl+V), ya están copiadas, y trae aquí su respuesta.',
+                loaded_one: 'Jugada cargada: {{count}} paso. Revísala y guárdala con 💾.',
+                loaded_other: 'Jugada cargada: {{count}} pasos. Revísala y guárdala con 💾.',
+                errors: {
+                    empty: 'Pega la respuesta de la IA.',
+                    noJson: 'No encuentro un JSON en lo pegado. Copia la respuesta completa de la IA.',
+                    badJson: 'El JSON está incompleto o mal escrito. Pide a la IA que lo repita solo como JSON.',
+                    noSteps: 'El JSON no trae pasos («steps»). Pide a la IA que siga el formato del ejemplo.'
+                },
+                warnings: {
+                    unknownPlayers: 'Se ignoraron jugadores que no están en esta modalidad: {{list}}.',
+                    clamped: 'Algunas posiciones estaban fuera de la pizarra y se acercaron a la cancha.',
+                    truncated: 'Traía más de {{max}} pasos: se quedaron los primeros.',
+                    adjusted_one: 'Se acercó al balón a quien lo toca en {{count}} paso.',
+                    adjusted_other: 'Se acercó al balón a quien lo toca en {{count}} pasos.',
+                    oneStep: 'Solo trae un paso: añade otro para poder guardarla.'
+                },
+                example: {
+                    name: 'Side-out en diagonal',
+                    serve: 'B1 saca hacia A1',
+                    reception: 'A1 recibe',
+                    set: 'A2 coloca junto a la red',
+                    attack: 'A1 remata',
+                    landing: 'Cae en el fondo del campo B'
+                },
+                prompt: `Eres entrenador experto de {{modality}}. Convierte en JSON la jugada que te cuento, para cargarla en la pizarra de mi app.
+
+JUGADA:
+«{{transcript}}»
+
+CANCHA (en metros):
+- Mide {{width}} m de ancho (x de 0 a {{width}}) y {{length}} m de largo (y de 0 a {{length}}). La red está en y = {{net}}. Se puede estar hasta 2 m fuera de las líneas (por ejemplo, para sacar).
+- El equipo A juega arriba: y de 0 a {{net}}, con su línea de fondo en y = 0. El equipo B juega abajo: y de {{net}} a {{length}}, con su fondo en y = {{length}}.
+- x crece hacia la derecha de la pantalla. B mira hacia arriba, así que su derecha es x alta; A mira hacia abajo, así que su derecha es x baja.
+- «Línea» es paralelo a la banda más cercana; «diagonal» o «cruzado», hacia la esquina contraria.
+
+FORMATO:
+- Un objeto { "name": nombre corto de la jugada, "steps": [ … ] }. Cada paso es un toque del balón: dónde está cada jugador en ese momento y dónde está el balón al tocarlo.
+- "players": { "A1": [x, y], … }. En el primer paso, todos los jugadores; en los demás, solo los que se mueven (el resto se queda donde estaba).
+- "ball": [x, y], dónde está el balón en ese paso.
+- "by": id del jugador que toca el balón. Tiene que estar a menos de 1 m del balón.
+- "skill": uno de {{skills}}. Antebrazos = recepción o defensa; Dedos = colocación; Ataque = remate; Toque = finta o golpe colocado; Garrita = golpe con los dedos rígidos o los nudillos; Bloqueo = en la red.
+- El último paso es donde bota el balón: "by": "none" y sin "skill".
+- "text": qué pasa en ese paso, en español y en menos de 100 caracteres.
+- Máximo {{maxSteps}} pasos. Respeta el reglamento: se saca desde detrás de la línea de fondo, cada equipo toca como mucho 3 veces (el bloqueo no cuenta) y nadie toca dos veces seguidas.
+- Si nombro a un jugador por su nombre o su inicial, busca su id en "players" de los datos. Si falta algo (quién saca, dónde cae), elige lo más habitual.
+
+DATOS (cancha, jugadores, dónde empieza cada uno y gestos válidos):
+{{data}}
+
+EJEMPLO DEL FORMATO (no es la jugada que te pido):
+{{example}}
+
+Responde SOLO con el JSON, en un bloque de código, sin texto antes ni después.`
+            },
             play: 'Reproducir',
             pause: 'Pausar',
             playHint: 'Reproducir o pausar (Espacio)',

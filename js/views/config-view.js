@@ -505,8 +505,9 @@
         const select = byId('select-ai-assistant');
         if (!select.options.length) {
             select.innerHTML = VP.constants.AI_ASSISTANTS.map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('');
-            select.value = VP.aiCoach.getAssistant(VP.storage.getAiAssistant()).id;
         }
+        // Siempre el guardado: también se elige en «🎤 Dictar con IA» de la Pizarra
+        select.value = VP.aiCoach.getAssistant(VP.storage.getAiAssistant()).id;
         const assistant = VP.aiCoach.getAssistant(select.value);
         byId('btn-ai-open').textContent = t('ai.button', { name: assistant.name });
         byId('ai-assistant-note').textContent = t(assistant.param ? 'ai.notePrefilled' : 'ai.noteManual', { name: assistant.name });

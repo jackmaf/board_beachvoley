@@ -38,7 +38,8 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
   playa 2×2 animadas (side-out, señales de bloqueo, saque a la costura, contraataque…) con explicación paso a paso,
   reproductor (pausa, barra de tiempo, velocidad) y trazo del balón. Con **«➕ Nueva»** el entrenador arma **su propia
   jugada** paso a paso (mueve fichas y balón; la app deduce quién toca y con qué gesto), la guarda y la reproduce igual que
-  las básicas, en cualquier modalidad.
+  las básicas, en cualquier modalidad. Con **«🎤 Dictar con IA»** la cuenta por voz: la app arma las instrucciones para
+  el asistente de IA que elija (Gemini, Claude, ChatGPT…), él pega la respuesta JSON y la jugada entra en el editor.
 - **Nombres al azar y dictado por voz**: botones 🎲 (sin repetir y respetando la rama o el género del compañero) y 🎤 (Web Speech API en ES/EN) junto a cada nombre de dupla y jugador en Config, crear torneo, «Editar dupla» y «Agregar dupla».
 - **Cambio de cancha configurable**: interruptor «🔄 Avisar cambio de cancha» en Config y al crear torneos (desactivado por defecto).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
@@ -48,7 +49,7 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
   Grok**), y lo abre en otra pestaña con un
   prompt estructurado (resumen, 2 estrategias contra el rival, 2 debilidades con ejercicio, mapa 3×3 de ataque y plan de
   juego) y un resumen JSON del partido en la URL (`?q=`, como el botón de WhatsApp). El prompt también se copia; si la URL
-  pasa de 8.000 caracteres (o el asistente no admite `?q=`, como DeepSeek) se abre sin texto para pegarlo. Es la única función que envía datos fuera del dispositivo (ver 6.11).
+  pasa de 8.000 caracteres (o el asistente no admite `?q=`, como DeepSeek) se abre sin texto para pegarlo. Con «🎤 Dictar con IA» de la Pizarra, es lo único que envía datos fuera del dispositivo (ver 6.11 y 6.14).
 - **Datos**: `localStorage` con copia de seguridad (exportar/importar, incluye fotos y pizarra) y borrado total.
 
 | Aspecto | Detalle |
@@ -108,7 +109,8 @@ voley playa/
 │   │   ├── custom-plays.js    Jugadas propias de la Pizarra: pasos, quién toca y con qué gesto, a jugada animada
 │   │   ├── rally-replay.js    Un punto anotado → jugada animada (saque, recepción, acción final; lo estimado, marcado)
 │   │   ├── rally-patterns.js  Jugadas tipo: patrones por gesto y zona de caída, jugada promedio, torneo girado al campo A
-│   │   └── ai-coach.js        Resumen compacto de un partido + enlace al asistente de IA con el prompt (?q=)
+│   │   ├── ai-coach.js        Resumen compacto de un partido + enlace al asistente de IA con el prompt (?q=)
+│   │   └── ai-plays.js        Jugada dictada → prompt para la IA; su respuesta JSON → jugada propia (reparada)
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
 │   │   ├── storage.js         ÚNICO acceso a localStorage + backup (incluye fotos y pizarra)
@@ -145,6 +147,7 @@ voley playa/
 │   │   ├── board-view.js      Pizarra táctica: dibujar, flechas, goma, fichas, deshacer, PNG · modos Dibujar/Jugadas
 │   │   ├── board-plays.js     Modo «🎬 Jugadas» de la Pizarra: jugadas básicas y propias con el reproductor compartido
 │   │   ├── board-editor.js    Editor de jugadas propias (pasos, fichas, quién toca, gesto, explicación, guardar)
+│   │   ├── board-voice.js     «🎤 Dictar con IA» del editor: dictado, prompt al asistente y pegar su JSON
 │   │   ├── live-view.js
 │   │   ├── player-dashboard.js
 │   │   ├── stats-replay.js    «🎬 Jugadas del partido» de Stats: cada punto reconstruido y animado
@@ -155,14 +158,14 @@ voley playa/
 ```
 
 ```mermaid
-pie showData title Líneas por capa (≈34.800)
-    "Vistas JS" : 8766
-    "Núcleo puro JS" : 7112
-    "CSS (BEM)" : 6568
-    "Store + servicios + UI JS" : 4447
-    "Diccionarios i18n" : 2890
-    "Tests" : 2830
-    "index.html" : 2217
+pie showData title Líneas por capa (≈36.100)
+    "Vistas JS" : 9071
+    "Núcleo puro JS" : 7474
+    "CSS (BEM)" : 6649
+    "Store + servicios + UI JS" : 4543
+    "Diccionarios i18n" : 3054
+    "Tests" : 3004
+    "index.html" : 2277
 ```
 
 ---
@@ -183,6 +186,7 @@ flowchart TB
         BV[board-view]
         PLV[board-plays]
         BEV[board-editor]
+        BVV[board-voice]
         STV[stats-view]
         SRV[stats-replay]
         SPV[stats-patterns]
@@ -225,6 +229,7 @@ flowchart TB
         RPT[rally-patterns]
         RN[random-names]
         AI[ai-coach]
+        APL[ai-plays]
         AV[avatars]
         UT[utils]
         C[constants]
@@ -242,6 +247,8 @@ flowchart TB
     BV --> BD & PLV
     PLV --> PL & BD
     PLV & BEV --> CPL --> PL
+    BEV --> BVV --> APL --> CPL
+    BVV --> EXP
     PLV & SRV & SPV --> PPL --> PL
     SRV --> RR --> PL
     SPV --> RPT --> RR
@@ -333,7 +340,7 @@ corrigen. Volver a pulsar «Empezar» sin puntos conserva el enlace. En el detal
 | `voley-modality` | Modalidad activa: `beach-2` (por defecto) · `beach-3` · `beach-4` · `beach-5` · `indoor-6` (texto plano) |
 | `voley-board-size` | Tamaño de botones y fichas de la pizarra: `m` (por defecto) · `l` · `xl` (texto plano) |
 | `voley-ai-depth` | Tipo de análisis de IA: `full` (por defecto) · `quick` (texto plano) |
-| `voley-ai-assistant` | Asistente de IA elegido en Config: `gemini` · `claude` · `chatgpt` · `deepseek` · `grok` (texto plano; sin valor o desconocido → Gemini) |
+| `voley-ai-assistant` | Asistente de IA elegido en Config o en «🎤 Dictar con IA» de la Pizarra: `gemini` · `claude` · `chatgpt` · `deepseek` · `grok` (texto plano; sin valor o desconocido → Gemini) |
 | `voley-photos` | `{ players: {nombre→valor}, teams: {nombre→valor} }`; valor = data URL de la foto o `avatar:<id>` (ver 5.3) |
 | `voley-board` | Pizarra táctica por modalidad: `{ byModality: { 'beach-2': { strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }, … } }`. El formato antiguo `{ strokes, tokens }` se lee como playa 2×2 (ver 6.9) |
 | `voley-plays` | Jugadas propias de la Pizarra por modalidad: `{ byModality: { 'beach-2': [{ id, name, modality, createdAt, updatedAt, steps: [{ players: { A1: [x, y]… }, ball: [x, y], by, skill, text }] }] } }` en metros (ver 6.14). Máx. 40 por modalidad. Entra en la copia de seguridad y en el borrado total |
@@ -775,8 +782,9 @@ flowchart LR
 - **Copiar:** `exporters.copyText` usa `textarea` + `execCommand('copy')` de forma síncrona, porque justo después se abre
   otra pestaña (la API asíncrona falla si el documento pierde el foco y no existe en contextos no seguros). Debe
   llamarse dentro del clic para que el navegador no bloquee la pestaña.
-- **Privacidad:** es lo único que sale del dispositivo: nombres de duplas y jugadores y estadísticas del partido, dentro de
-  una URL del asistente que abre el propio usuario. No hay API, clave ni servidor propio.
+- **Privacidad:** es lo único que sale del dispositivo (junto con «🎤 Dictar con IA» de la Pizarra, ver 6.14): nombres de
+  duplas y jugadores y estadísticas del partido, dentro de una URL del asistente que abre el propio usuario. No hay API,
+  clave ni servidor propio.
 - **Tipo de análisis** (radios `aiDepth`, se recuerda en `voley-ai-depth`): mismo resumen JSON, distinto prompt.
 
   | | 📖 Completo (`ai.prompt`) | ⚡ Rápido (`ai.promptQuick`) |
@@ -898,6 +906,24 @@ las modalidades, con sus jugadores y su cancha.
 - **Pantalla completa:** el editor se compacta (sin título, nombre, ayuda, línea de quién toca ni explicación; las etiquetas
   quedan para lectores de pantalla y los botones pasan a `editor__btn--sm`). En 320 × 640 la cancha mide 206 × 343 px.
 - Pasar por «Dibujar» conserva el borrador; cambiar de modalidad lo descarta.
+- **«🎤 Dictar con IA»** (botón junto al título del editor; `views/board-voice.js` + `core/ai-plays.js`, puro,
+  `tests/ai-plays.test.js`). Sin clave ni API: la app no llama a ninguna IA. Diálogo `#voice-play-dialog` en 3 pasos:
+  1. **Contar la jugada** escribiéndola o con 🎤 (`voiceInput.dictate`: Web Speech API continua con texto provisional; en
+     Chrome para Android cada resultado final repite los anteriores y `mergeFinals` los funde). Debajo, «Jugadores: A1 Ana · …»
+     con los nombres del partido en curso si es de la misma modalidad.
+  2. **Pedírsela a la IA**: mismo selector y preferencia (`voley-ai-assistant`) que la IA de Config; «✨ Abrir» usa
+     `exporters.openAssistant` (`?q=` o pegar) y «📋 Copiar» `copyText`, con el textarea dentro del diálogo (lo de fuera de un
+     `<dialog>` modal es inerte). «Ver las instrucciones» muestra el prompt. Prompt: `plays.voice.prompt` con la cancha en
+     metros (A arriba, red en el medio, qué es derecha para cada equipo), el formato (`{ name, steps: [{ players, ball, by,
+     skill, text }] }`, en el primer paso todos y luego sólo los que se mueven, último paso `"by": "none"` = bote), los datos
+     (`buildContext`: jugadores con nombre, posiciones del primer paso del editor, gestos) y un ejemplo (`buildExample`, que
+     el test comprueba que se carga sin avisos en todas las modalidades). En 2×2 la URL mide ≈ 5.100 caracteres.
+  3. **Pegar la respuesta**: `extractJson` la encuentra aunque venga con texto o en un bloque ```json (arregla comillas
+     tipográficas y comas sobrantes) y `fromAssistant` la convierte en jugada: jugadores por id, nombre o «a 1», gestos con
+     sinónimos en ES/EN, `[x, y]` o `{ x, y }`, quien no aparece se queda donde estaba y quien toca se acerca al balón si la IA lo
+     dejó a más de 1 m. Errores (`plays.voice.errors.*`) dentro del diálogo; avisos de lo corregido (`plays.voice.warnings.*`)
+     en el toast. La jugada sustituye a la del editor (conserva id, fecha y nombre escrito) y ↩️ la recupera.
+  Lo escrito se conserva mientras dure el editor. En pantalla completa el botón se oculta.
 
 ### 6.15 Jugadas del partido y jugadas tipo (Stats)
 
@@ -998,9 +1024,9 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 173 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
-                  # Swipe, pizarra, jugadas animadas y propias, repetición de puntos, jugadas tipo, nombres al azar, resumen para la IA,
-                  # avatares)
+npm test          # 181 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+                  # Swipe, pizarra, jugadas animadas y propias, jugada por voz con IA, repetición de puntos, jugadas tipo, nombres al
+                  # azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
@@ -1009,7 +1035,9 @@ deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manu
 migración de datos v1, backup y descargas; Swipe (gesto, propuesta, etiquetas, carriles); pizarra (dibujar, flecha, goma,
 fichas, deshacer, guardado, PNG); jugadas animadas (las 8, reproductor, trazo, inglés, pantalla completa, aviso en otras
 modalidades); editor de jugadas propias (crear, dar el balón tocando al jugador, deshacer, guardar, editar, borrar, 3×3,
-pantalla completa); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
+pantalla completa); «🎤 Dictar con IA» (dictado con un reconocimiento de voz falso inyectado antes de cargar, prompt en la URL
+del asistente, respuestas malas, carga y ↩️, nombres del partido, 3×3 y 6×6, inglés; copiar exige un clic real: un `.click()`
+por CDP no cuenta como gesto del usuario); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
 torneo); mapas por zonas (celdas, niveles, filtros, tema oscuro); 🎲; y **cada vista a 320, 360,
 375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
 táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
@@ -1045,6 +1073,7 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Cambiar el arco del balón de un gesto | `SKILL_ARC` / `ARCS` en `js/core/plays.js` (o `arc` en un toque concreto); cuánto sube el balón en pantalla, `HEIGHT_LIFT` |
 | Cambiar cómo se reconstruye un punto en Stats | `buildRally` en `js/core/rally-replay.js` (+ `tests/rally-replay.test.js`, que valida cada rally con `plays.validate`); textos `replay.*` |
 | Cambiar cómo se agrupan las jugadas tipo | `computePatterns` / `MIN_SAMPLE` en `js/core/rally-patterns.js` (+ tests); textos `patterns.*` |
+| Cambiar el prompt o cómo se lee la respuesta de «🎤 Dictar con IA» | Texto en `plays.voice.prompt` de `es.js` y `en.js` (el test exige sus variables y claves); datos, ejemplo y lectura en `buildContext` / `buildExample` / `extractJson` / `fromAssistant` de `js/core/ai-plays.js` (+ `tests/ai-plays.test.js`); sinónimos de gestos en `SKILL_ALIASES` |
 | Cambiar las reglas del editor de jugadas propias | `resolveSteps` / `toPlay` en `js/core/custom-plays.js` (+ tests); la vista en `js/views/board-editor.js` |
 | Reproducir jugadas en otra pantalla | `VP.playPlayer.create({ controls, prefix, describe })`, luego `attach(svg, geometry)` y `setPlay(play)` (los controles salen de `#tpl-play-controls`) |
 | Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |

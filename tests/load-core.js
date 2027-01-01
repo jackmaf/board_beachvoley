@@ -19,5 +19,6 @@ require('../js/core/rally-replay.js');
 require('../js/core/custom-plays.js');
 require('../js/core/ai-coach.js');
 require('../js/core/rally-patterns.js');
+require('../js/core/ai-plays.js');
 
 module.exports = globalThis.VP;

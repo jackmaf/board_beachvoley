@@ -187,14 +187,16 @@
      * pestaña: la API asíncrona falla si el documento pierde el foco, y además no
      * existe en contextos no seguros.
      * @param {string} text
+     * @param {Element} [host=document.body] Dónde se pone el textarea: con un <dialog> modal abierto,
+     *   el propio diálogo (lo que queda fuera es inerte y no se puede seleccionar).
      * @returns {boolean} ¿Se copió?
      */
-    function copyText(text) {
+    function copyText(text, host = document.body) {
         const area = document.createElement('textarea');
         area.value = text;
         area.setAttribute('readonly', '');
         area.className = 'visually-hidden';
-        document.body.appendChild(area);
+        host.appendChild(area);
         area.select();
         let copied = false;
         try {
@@ -213,10 +215,11 @@
      * Debe llamarse dentro del clic del usuario para que no se bloquee la pestaña.
      * @param {string} prompt
      * @param {string} [assistantId] Id de AI_ASSISTANTS (Gemini por defecto).
+     * @param {Element} [host] Ver copyText (el diálogo desde el que se abre, si lo hay).
      * @returns {{prefilled:boolean, reason:(null|'unsupported'|'tooLong'), copied:boolean, name:string}}
      */
-    function openAssistant(prompt, assistantId) {
-        const copied = copyText(prompt);
+    function openAssistant(prompt, assistantId, host) {
+        const copied = copyText(prompt, host);
         const { url, prefilled, reason, assistant } = VP.aiCoach.buildAssistantUrl(prompt, assistantId);
         window.open(url, '_blank', 'noopener');
         return { prefilled, reason, copied, name: assistant.name };
@@ -265,6 +268,6 @@
     }
 
     VP.exporters = Object.freeze({
-        downloadFile, exportPlayerJson, exportPlayerCsv, exportPlayerPdf, exportBackup, exportCurrentMatch, readJsonFile, openAssistant
+        downloadFile, exportPlayerJson, exportPlayerCsv, exportPlayerPdf, exportBackup, exportCurrentMatch, readJsonFile, copyText, openAssistant
     });
 })(window);

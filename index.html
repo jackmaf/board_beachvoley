@@ -678,9 +678,14 @@
                         <p class="plays__summary mb-0" id="plays-summary"></p>
                         <div class="alert alert-info mb-0" id="plays-notice" role="status" data-i18n="plays.onlyBeach" hidden>Las jugadas básicas son de playa 2×2. En esta modalidad puedes crear las tuyas con «➕ Nueva».</div>
                     </div>
-                    <!-- Editor de jugadas propias: nombre y ayuda (el título lo pone board-editor.js) -->
+                    <!-- Editor de jugadas propias: nombre y ayuda (el título lo pone board-editor.js) y «🎤 Dictar
+                         con IA», que abre #voice-play-dialog (js/views/board-voice.js) -->
                     <div class="d-flex flex-column gap-2" id="editor-head" hidden>
-                        <h3 class="h6 fw-bold mb-0" id="editor-title"></h3>
+                        <div class="editor__top">
+                            <h3 class="h6 fw-bold mb-0 editor__title" id="editor-title"></h3>
+                            <button type="button" class="btn btn-outline-primary btn-sm editor__voice" id="editor-voice"
+                                title="Contar la jugada por voz y convertirla con IA" data-i18n-attr="title:plays.voice.openHint"><span aria-hidden="true">🎤</span> <span data-i18n="plays.voice.open">Dictar con IA</span></button>
+                        </div>
                         <label class="visually-hidden" for="editor-name" data-i18n="plays.editor.name">Nombre de la jugada</label>
                         <input type="text" class="form-control" id="editor-name" maxlength="60" autocomplete="off"
                             placeholder="Ej.: Side-out por la línea" data-i18n-attr="placeholder:plays.editor.namePlaceholder">
@@ -1885,6 +1890,59 @@
         </div>
     </dialog>
 
+    <!-- Jugada por voz con IA (js/views/board-voice.js): se abre desde el editor de jugadas propias.
+         La app arma las instrucciones; el entrenador las abre en su asistente y pega aquí la respuesta -->
+    <dialog id="voice-play-dialog" class="app-dialog app-dialog--compact" aria-labelledby="voice-play-title">
+        <div class="app-dialog__panel voice-play">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <h2 id="voice-play-title" class="h5 fw-bold mb-0 pe-5" data-i18n="plays.voice.title">🎤 Jugada por voz con IA</h2>
+            <p class="small text-body-secondary mb-0" data-i18n="plays.voice.intro">Cuenta la jugada con tus palabras. La app prepara las instrucciones para el asistente de IA que elijas; pegas aquí su respuesta y la jugada aparece en el editor para revisarla.</p>
+
+            <section class="voice-play__step" aria-labelledby="voice-play-step1">
+                <h3 class="h6 fw-bold mb-0" id="voice-play-step1" data-i18n="plays.voice.step1">1. Cuenta la jugada</h3>
+                <label class="visually-hidden" for="voice-play-text" data-i18n="plays.voice.text">Jugada</label>
+                <textarea class="form-control voice-play__text" id="voice-play-text" rows="4" maxlength="1500"
+                    placeholder="Ej.: B1 saca en diagonal a A1. A1 recibe, A2 coloca junto a la red y A1 remata a la línea. Cae en la esquina del fondo."
+                    data-i18n-attr="placeholder:plays.voice.textPlaceholder"></textarea>
+                <div class="voice-play__row">
+                    <button type="button" class="btn btn-outline-secondary voice-play__mic" id="voice-play-mic" aria-pressed="false"
+                        title="Dictar la jugada por voz" data-i18n-attr="title:plays.voice.micHint"><span aria-hidden="true">🎤</span> <span id="voice-play-mic-name">Dictar</span></button>
+                    <span class="small voice-play__listening" id="voice-play-listening" data-i18n="plays.voice.listening" hidden>Te escucho… pulsa «Parar» al terminar.</span>
+                </div>
+                <p class="small text-body-secondary mb-0" id="voice-play-players"></p>
+            </section>
+
+            <section class="voice-play__step" aria-labelledby="voice-play-step2">
+                <h3 class="h6 fw-bold mb-0" id="voice-play-step2" data-i18n="plays.voice.step2">2. Pídesela a la IA</h3>
+                <div>
+                    <label class="form-label small mb-1" for="voice-play-assistant" data-i18n="plays.voice.assistant">Asistente de IA</label>
+                    <select class="form-select" id="voice-play-assistant"></select>
+                </div>
+                <div class="voice-play__row">
+                    <button type="button" class="btn btn-primary voice-play__action" id="voice-play-ask"></button>
+                    <button type="button" class="btn btn-outline-secondary voice-play__action" id="voice-play-copy" data-i18n="plays.voice.copy">📋 Copiar instrucciones</button>
+                </div>
+                <p class="small text-body-secondary mb-0" id="voice-play-note"></p>
+                <p class="small mb-0 voice-play__status" id="voice-play-ask-status" role="status" hidden></p>
+                <details class="voice-play__details" id="voice-play-details">
+                    <summary class="small" data-i18n="plays.voice.show">Ver las instrucciones</summary>
+                    <label class="visually-hidden" for="voice-play-prompt" data-i18n="plays.voice.show">Ver las instrucciones</label>
+                    <textarea class="form-control form-control-sm mt-2 voice-play__code" id="voice-play-prompt" rows="6" readonly></textarea>
+                </details>
+            </section>
+
+            <section class="voice-play__step" aria-labelledby="voice-play-step3">
+                <h3 class="h6 fw-bold mb-0" id="voice-play-step3" data-i18n="plays.voice.step3">3. Pega aquí su respuesta</h3>
+                <label class="visually-hidden" for="voice-play-json" data-i18n="plays.voice.json">Respuesta de la IA (JSON)</label>
+                <textarea class="form-control voice-play__code" id="voice-play-json" rows="5" spellcheck="false" autocomplete="off"
+                    placeholder='{ "name": "…", "steps": [ … ] }' data-i18n-attr="placeholder:plays.voice.jsonPlaceholder"></textarea>
+                <button type="button" class="btn btn-success" id="voice-play-load" data-i18n="plays.voice.load">📥 Cargar en el editor</button>
+                <p class="small mb-0 voice-play__status" id="voice-play-load-status" role="status" hidden></p>
+            </section>
+        </div>
+    </dialog>
+
     <!-- Premios de un torneo sin detalle con pestañas (Queen & King of the Court) -->
     <dialog id="modal-prizes" class="app-dialog app-dialog--wide" aria-labelledby="modal-prizes-title">
         <div class="app-dialog__panel">
@@ -2165,6 +2223,7 @@
     <script src="js/core/tournament-stats.js" defer></script>
     <script src="js/core/ai-coach.js" defer></script>
     <script src="js/core/rally-patterns.js" defer></script>
+    <script src="js/core/ai-plays.js" defer></script>
 
     <!-- 2. Diccionarios, servicios y estado -->
     <script src="js/i18n/es.js" defer></script>
@@ -2201,6 +2260,7 @@
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
     <script src="js/views/swipe-view.js" defer></script>
+    <script src="js/views/board-voice.js" defer></script>
     <script src="js/views/board-editor.js" defer></script>
     <script src="js/views/board-plays.js" defer></script>
     <script src="js/views/board-view.js" defer></script>

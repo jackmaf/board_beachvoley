@@ -917,6 +917,88 @@ Match data (JSON):
                 discardMessage: 'The changes to this play will be lost.',
                 discardConfirm: 'Leave without saving'
             },
+            voice: {
+                open: 'Dictate with AI',
+                openHint: 'Describe the play by voice and convert it with AI',
+                title: '🎤 Voice play with AI',
+                intro: 'Describe the play in your own words. The app prepares the instructions for the AI assistant you choose; paste its answer here and the play appears in the editor for you to review.',
+                step1: '1. Describe the play',
+                text: 'Play',
+                textPlaceholder: 'E.g.: B1 serves cross-court to A1. A1 passes, A2 sets near the net and A1 hits down the line. It lands in the back corner.',
+                mic: 'Dictate',
+                micStop: 'Stop',
+                micHint: 'Dictate the play by voice',
+                listening: 'Listening… press “Stop” when you finish.',
+                players: 'Players: {{list}}',
+                step2: '2. Ask the AI',
+                assistant: 'AI assistant',
+                ask: '✨ Open {{name}}',
+                copy: '📋 Copy instructions',
+                show: 'Show the instructions',
+                step3: '3. Paste its answer here',
+                json: 'AI answer (JSON)',
+                jsonPlaceholder: '{ "name": "…", "steps": [ … ] }',
+                load: '📥 Load into the editor',
+                needText: 'First describe the play, by voice or by typing it.',
+                copied: 'Instructions copied: paste them into your AI assistant (Ctrl+V) and bring its answer back here.',
+                copyFailed: 'Could not copy the instructions. Copy them from “Show the instructions”.',
+                opened: '{{name}} opened with the instructions (if they do not appear, paste them: they are already copied). Copy its answer and paste it below.',
+                openedPaste: 'The instructions are too long for the link: they are copied, paste them into {{name}} (Ctrl+V) and bring its answer back here.',
+                openedManual: '{{name}} opened: paste the instructions (Ctrl+V), they are already copied, and bring its answer back here.',
+                loaded_one: 'Play loaded: {{count}} step. Review it and save it with 💾.',
+                loaded_other: 'Play loaded: {{count}} steps. Review it and save it with 💾.',
+                errors: {
+                    empty: 'Paste the AI answer.',
+                    noJson: 'I cannot find any JSON in what you pasted. Copy the full AI answer.',
+                    badJson: 'The JSON is incomplete or badly written. Ask the AI to repeat it as JSON only.',
+                    noSteps: 'The JSON has no steps ("steps"). Ask the AI to follow the format of the example.'
+                },
+                warnings: {
+                    unknownPlayers: 'Players that are not in this format were ignored: {{list}}.',
+                    clamped: 'Some positions were off the board and were moved closer to the court.',
+                    truncated: 'It had more than {{max}} steps: the first ones were kept.',
+                    adjusted_one: 'The player touching the ball was moved next to it in {{count}} step.',
+                    adjusted_other: 'The player touching the ball was moved next to it in {{count}} steps.',
+                    oneStep: 'It has only one step: add another one to be able to save it.'
+                },
+                example: {
+                    name: 'Cross-court side-out',
+                    serve: 'B1 serves toward A1',
+                    reception: 'A1 passes',
+                    set: 'A2 sets near the net',
+                    attack: 'A1 attacks',
+                    landing: 'It lands deep in court B'
+                },
+                prompt: `You are an expert {{modality}} coach. Turn the play I describe into JSON so I can load it on my app's board.
+
+PLAY:
+"{{transcript}}"
+
+COURT (in meters):
+- It is {{width}} m wide (x from 0 to {{width}}) and {{length}} m long (y from 0 to {{length}}). The net is at y = {{net}}. Players may stand up to 2 m outside the lines (for example, to serve).
+- Team A plays at the top: y from 0 to {{net}}, with its end line at y = 0. Team B plays at the bottom: y from {{net}} to {{length}}, with its end line at y = {{length}}.
+- x grows toward the right of the screen. B faces up, so its right is high x; A faces down, so its right is low x.
+- "Line" means parallel to the nearest sideline; "cross-court" or "angle" means toward the opposite corner.
+
+FORMAT:
+- One object { "name": short name of the play, "steps": [ … ] }. Each step is one touch of the ball: where every player is at that moment and where the ball is when it is touched.
+- "players": { "A1": [x, y], … }. In the first step, every player; in the others, only those who move (the rest stay where they were).
+- "ball": [x, y], where the ball is in that step.
+- "by": id of the player who touches the ball. They must be less than 1 m from the ball.
+- "skill": one of {{skills}}. Saque = serve; Antebrazos = pass or dig; Dedos = set; Ataque = attack; Toque = shot (cut, roll or tip); Garrita = cobra or knuckle shot; Bloqueo = block at the net.
+- The last step is where the ball lands: "by": "none" and no "skill".
+- "text": what happens in that step, in English and under 100 characters.
+- At most {{maxSteps}} steps. Follow the rules: serve from behind the end line, each team touches at most 3 times (the block does not count) and nobody touches twice in a row.
+- If I name a player by name or initial, find their id in "players" in the data. If something is missing (who serves, where it lands), choose the most usual option.
+
+DATA (court, players, where each one starts and valid skills):
+{{data}}
+
+FORMAT EXAMPLE (not the play I am asking for):
+{{example}}
+
+Reply ONLY with the JSON, in a code block, with no text before or after.`
+            },
             play: 'Play',
             pause: 'Pause',
             playHint: 'Play or pause (Space)',

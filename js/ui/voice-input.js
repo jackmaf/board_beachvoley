@@ -4,7 +4,9 @@
  * equipos, duplas y jugadores tanto en Config como en todos los torneos.
  *
  * Se acopla a cualquier `<input type="text">` clonando `#tpl-voice-name`
- * dentro de su `.photo-field` (junto al botón 🎲). Funciona en el idioma
+ * dentro de su `.photo-field` (junto al botón 🎲). `dictate()` es el dictado
+ * largo (frases seguidas hasta pulsar «Parar») de la jugada por voz de la
+ * Pizarra (js/views/board-voice.js). Funciona en el idioma
  * activo de la app (`es-CO` / `en-US`) y degrada con avisos claros si el
  * navegador no soporta reconocimiento de voz o se niega el micrófono.
  */
@@ -52,9 +54,9 @@
     /** Detiene cualquier dictado en curso y limpia el estado visual del botón. */
     function stop() {
         if (!active) return;
-        const { recognition, button } = active;
+        const { recognition, button, activeClass } = active;
         active = null;
-        button.classList.remove('voice-name--listening');
+        button.classList.remove(activeClass);
         button.setAttribute('aria-pressed', 'false');
         try {
             recognition.abort();
@@ -82,7 +84,7 @@
         recognition.maxAlternatives = 1;
         recognition.continuous = false;
 
-        active = { recognition, button, input };
+        active = { recognition, button, input, activeClass: 'voice-name--listening' };
         button.classList.add('voice-name--listening');
         button.setAttribute('aria-pressed', 'true');
         toast(t('voice.listening'), { type: 'info' });
@@ -96,18 +98,7 @@
             toast(t('voice.filled', { text: formatted }), { type: 'success' });
         };
 
-        recognition.onerror = (event) => {
-            if (!active || active.recognition !== recognition) return;
-            const err = event.error;
-            if (err === 'aborted') return;
-            if (err === 'not-allowed' || err === 'service-not-allowed') {
-                toast(t('voice.denied'), { type: 'error' });
-            } else if (err === 'no-speech') {
-                toast(t('voice.noSpeech'), { type: 'warning' });
-            } else {
-                toast(t('voice.error'), { type: 'error' });
-            }
-        };
+        recognition.onerror = (event) => reportError(recognition, event);
 
         recognition.onend = () => {
             if (active && active.recognition === recognition) {
@@ -123,6 +114,106 @@
             stop();
             toast(t('voice.error'), { type: 'error' });
         }
+    }
+
+    /** Avisa de un error del reconocimiento en curso (abortarlo no es un error). */
+    function reportError(recognition, event) {
+        if (!active || active.recognition !== recognition) return;
+        const err = event.error;
+        if (err === 'aborted') return;
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+            toast(t('voice.denied'), { type: 'error' });
+        } else if (err === 'no-speech') {
+            toast(t('voice.noSpeech'), { type: 'warning' });
+        } else {
+            toast(t('voice.error'), { type: 'error' });
+        }
+    }
+
+    /**
+     * Junta los trozos finales del dictado. En Chrome para Android, con `continuous`, cada
+     * resultado final puede repetir los anteriores («B1 saca», «B1 saca en diagonal»…): si un
+     * trozo empieza por el anterior, lo sustituye en vez de sumarse.
+     * @param {string[]} pieces
+     * @returns {string}
+     */
+    function mergeFinals(pieces) {
+        return pieces
+            .reduce((merged, piece) => {
+                const last = merged[merged.length - 1];
+                if (last && piece.toLowerCase().startsWith(last.toLowerCase())) merged[merged.length - 1] = piece;
+                else merged.push(piece);
+                return merged;
+            }, [])
+            .join(' ');
+    }
+
+    /**
+     * Dictado largo para un área de texto: escucha frases seguidas hasta que se pulsa otra vez
+     * el botón (o el navegador lo corta tras un silencio largo). Pulsarlo mientras escucha lo para
+     * sin perder lo último que se dijo.
+     * @param {HTMLButtonElement} button Botón que lo arranca y lo para (`aria-pressed`).
+     * @param {Object} options
+     * @param {string} options.activeClass Clase del botón mientras escucha.
+     * @param {(text:string, done:boolean) => void} options.onText Lo reconocido en esta escucha, a cada cambio
+     *   (con lo provisional); `done` al terminar (ya sin lo provisional).
+     * @returns {boolean} ¿Empezó a escuchar?
+     */
+    function dictate(button, { activeClass, onText }) {
+        if (active && active.button === button) {
+            try {
+                active.recognition.stop();
+            } catch {
+                stop();
+            }
+            return false;
+        }
+        if (!isSupported()) {
+            toast(t('voice.unsupported'), { type: 'warning' });
+            return false;
+        }
+
+        stop();
+        const recognition = new SpeechRecognition();
+        recognition.lang = VP.i18n.getLocale();
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.continuous = true;
+
+        active = { recognition, button, activeClass };
+        button.classList.add(activeClass);
+        button.setAttribute('aria-pressed', 'true');
+        let finalText = '';
+
+        recognition.onresult = (event) => {
+            const finals = [];
+            let interim = '';
+            for (let i = 0; i < event.results.length; i += 1) {
+                const result = event.results[i];
+                const piece = String(result[0]?.transcript || '').trim();
+                if (!piece) continue;
+                if (result.isFinal) finals.push(piece);
+                else interim = `${interim} ${piece}`.trim();
+            }
+            finalText = mergeFinals(finals);
+            onText([finalText, interim].filter(Boolean).join(' '), false);
+        };
+        recognition.onerror = (event) => reportError(recognition, event);
+        recognition.onend = () => {
+            if (active && active.recognition === recognition) active = null;
+            button.classList.remove(activeClass);
+            button.setAttribute('aria-pressed', 'false');
+            onText(finalText, true);
+        };
+
+        try {
+            recognition.start();
+        } catch {
+            stop();
+            toast(t('voice.error'), { type: 'error' });
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -143,6 +234,7 @@
         isSupported,
         formatTranscript,
         attach,
+        dictate,
         stop
     });
 })(window);
