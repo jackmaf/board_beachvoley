@@ -745,7 +745,128 @@ Match data (JSON):
             clearConfirm: 'Clear',
             fileName: 'board',
             notSaved: 'The board could not be saved (storage full).',
-            downloadError: 'The image could not be created.'
+            downloadError: 'The image could not be created.',
+            modeLabel: 'Board mode',
+            modeDraw: 'Draw',
+            modePlays: 'Plays'
+        },
+
+        // ----------------------------------------------------------------- Animated plays (Board)
+        plays: {
+            pick: 'Play',
+            option: '{{number}}. {{name}}',
+            onlyBeach: 'For now the animated plays are for beach 2×2. Choose that mode in the header selector to see them.',
+            play: 'Play',
+            pause: 'Pause',
+            playHint: 'Play or pause (Space)',
+            restart: 'Back to the start',
+            timeline: 'Moment of the play',
+            time: '{{current}} / {{total}} s',
+            speed: 'Speed',
+            speedValue: 'Speed {{value}}×',
+            text: 'Text',
+            textHint: 'Show or hide the explanation',
+            trail: {
+                line: 'Line',
+                trail: 'Trail',
+                off: 'No path'
+            },
+            trailHint: 'Ball path: {{mode}}. Tap to change it.',
+            step: 'Step {{current}} of {{total}}',
+            legend: 'Who is who',
+            roles: {
+                receiver: 'Passes and attacks',
+                passer: 'Passes',
+                setter: 'Sets',
+                server: 'Serves and defends',
+                blocker: 'Blocks',
+                blockerSetter: 'Blocks and sets',
+                defenderAttacker: 'Digs and attacks',
+                attacker: 'Attacks',
+                pull: 'Fakes the block, defends short'
+            },
+            items: {
+                k1Cross: {
+                    name: 'Side-out: cross-court attack',
+                    summary: 'The basic play in reception (K1): pass, set and attack away from the block.',
+                    phase1: 'Serve and pass',
+                    caption1: 'B1 float-serves at A1. A1 passes with the forearms and sends the ball high to the centre, about 1.5 m from the net.',
+                    phase2: 'Set',
+                    caption2: 'A2 moves to the net and hand-sets the ball high and close to the net. Meanwhile A1 opens up to start the approach.',
+                    phase3: 'Cross-court attack',
+                    caption3: 'A1 jumps and spikes cross-court to the back, away from the block of B2 and from the defender B1. Point for A: side-out won.'
+                },
+                lineShot: {
+                    name: 'Line shot',
+                    summary: 'If the block takes away the angle, the attacker shoots the ball over it, along the sideline.',
+                    phase1: 'Serve and pass',
+                    caption1: 'B1 serves at A1, who passes high to the centre.',
+                    phase2: 'Set toward the sideline',
+                    caption2: 'A2 sets close to the sideline so that A1 attacks on that side. B2 gets ready to block.',
+                    phase3: 'Line shot',
+                    caption3: 'B2 blocks the angle and B1 defends it. A1 sees it and, instead of spiking, shoots the ball over the block, along the sideline, to the deep corner.'
+                },
+                cutShot: {
+                    name: 'Cut shot',
+                    summary: 'A sharp, short cross-court shot close to the net when the defender waits deep.',
+                    phase1: 'Serve and pass',
+                    caption1: 'B1 serves at A1, who passes high to the centre.',
+                    phase2: 'Set',
+                    caption2: 'A2 sets close to the net. B1, the defender, drops deep expecting a hard spike.',
+                    phase3: 'Cut shot',
+                    caption3: 'With the block taking the line and the defender deep, A1 cuts the ball cross-court very close to the net: it lands where nobody covers.'
+                },
+                seamServe: {
+                    name: 'Serve to the seam',
+                    summary: 'Serve right between the two passers so that they hesitate.',
+                    phase1: 'Serve',
+                    caption1: 'B1 float-serves to the middle of the court, right between A1 and A2.',
+                    phase2: 'The seam',
+                    caption2: 'Both passers hesitate: neither knows whose ball it is and both stop at the same time.',
+                    phase3: 'Ace',
+                    caption3: 'The ball lands between them: a direct serve point (ace) for B. To avoid it, the team agrees before the serve who takes the balls in the middle.'
+                },
+                blockSignal: {
+                    name: 'Block signal and defense',
+                    summary: 'The blocker signals what they will take away and the defender covers the other zone.',
+                    phase1: 'The signal',
+                    caption1: 'Before the serve, B2 signals to B1 with a hand behind the back: B2 will block the line. So B1 knows the angle is theirs to defend.',
+                    phase2: 'Pass and set',
+                    caption2: 'A1 passes and A2 sets. B2 stands in front of the attacker taking away the line and B1 moves to the angle.',
+                    phase3: 'Block and defense together',
+                    caption3: 'A1 spikes cross-court, right where B1 is waiting and digs it. B2 comes down from the block and sets: B can counterattack.'
+                },
+                blockPoint: {
+                    name: 'Stuff block',
+                    summary: 'Serve at one player to know who will attack, then block that player.',
+                    phase1: 'Targeted serve',
+                    caption1: 'B1 serves at A1 to force A1 to pass and then attack. B2 already knows whom to block.',
+                    phase2: 'Set',
+                    caption2: 'A2 sets and B2 moves in front of the attacker, following the approach.',
+                    phase3: 'Block',
+                    caption3: 'A1 spikes hard, but B2 jumps in time: the ball bounces off the hands and lands in the court of A. Point for B.'
+                },
+                pullBlock: {
+                    name: 'Pull block',
+                    summary: 'The blocker fakes and pulls off the net to defend; the attacker has to read it.',
+                    phase1: 'Serve and pass',
+                    caption1: 'B1 serves at A1, who passes high to the centre.',
+                    phase2: 'The blocker fakes',
+                    caption2: 'While A2 sets, B2 stays at the net as if to block.',
+                    phase3: 'Pull and spike',
+                    caption3: 'B2 pulls off the net to defend short shots and B1 covers the line. A1 reads it and spikes hard to the back, into the gap between them.'
+                },
+                k2Counter: {
+                    name: 'Break point: dig and counterattack',
+                    summary: 'The basic play after serving (K2): block, dig and counterattack.',
+                    phase1: 'Opponent attack and dig',
+                    caption1: 'A served and B attacks: B2 sets and B1 spikes. A1 blocks the line and A2 defends the angle, right where the ball goes.',
+                    phase2: 'The blocker sets',
+                    caption2: 'After the block, A1 turns and sets. A2 starts the approach to counterattack.',
+                    phase3: 'Counterattack',
+                    caption3: 'A2 spikes down the line, away from the defender. Point for A, who had served: break point (K2).'
+                }
+            }
         },
         live: {
             viewLabel: 'Live scoreboard',

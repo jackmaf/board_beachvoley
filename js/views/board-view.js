@@ -16,6 +16,9 @@
  *    que conecta config-view.js).
  *  - Se guarda sola en `voley-board` (no depende de ningún partido) y, si hay
  *    un partido en curso, las fichas llevan la inicial de sus jugadores.
+ *  - Dos modos: ✏️ Dibujar (todo lo anterior) y 🎬 Jugadas (jugadas básicas animadas,
+ *    js/views/board-plays.js). Cada elemento del HTML que es de un solo modo lleva
+ *    `data-board-mode`; en «Jugadas» el dibujo y las fichas se ocultan (no se borran).
  *
  * La geometría (simplificar, borrar, validar) está en core/board.js.
  * El SVG usa unidades de pizarra: viewBox 0 0 120 200 (10 unidades = 1 m).
@@ -57,6 +60,9 @@
 
     /** Gesto en curso: dibujo, goma o arrastre de ficha. */
     let gesture = null;
+
+    /** Modo de la pizarra: 'draw' (dibujar) o 'plays' (jugadas animadas). */
+    let mode = 'draw';
 
     let el = {};
 
@@ -250,7 +256,7 @@
     }
 
     function handlePointerDown(event) {
-        if (gesture || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        if (mode !== 'draw' || gesture || (event.pointerType === 'mouse' && event.button !== 0)) return;
         const point = toBoardPoint(event);
         const tokenNode = event.target.closest('[data-token]');
         el.svg.setPointerCapture(event.pointerId);
@@ -416,7 +422,42 @@
         qsa('.scroll-rail', el.stage).forEach((rail) => {
             rail.hidden = expanded;
         });
+        VP.views.boardPlays.setCompact(expanded);
         renderExpandButton();
+    }
+
+    // ---------------------------------------------------------------------
+    // Modo: dibujar o jugadas animadas
+    // ---------------------------------------------------------------------
+
+    /**
+     * Muestra lo del modo activo. Se llama al cambiar de modo y cada vez que se rehace la
+     * superficie (cambio de modalidad), porque la capa de las jugadas vive dentro del SVG.
+     */
+    function applyMode() {
+        const plays = mode === 'plays';
+        qsa('[data-board-mode]', el.view).forEach((node) => {
+            node.hidden = node.dataset.boardMode !== mode;
+        });
+        qsa('input[name="boardMode"]', el.view).forEach((input) => {
+            input.checked = input.value === mode;
+        });
+        el.strokes.toggleAttribute('hidden', plays);
+        el.tokens.toggleAttribute('hidden', plays);
+        el.svg.classList.toggle('board__surface--plays', plays);
+        if (plays) {
+            gesture = null;
+            el.live.toggleAttribute('hidden', true);
+            VP.views.boardPlays.activate({ svg: el.svg, modalityId, size });
+        } else {
+            VP.views.boardPlays.deactivate();
+        }
+    }
+
+    /** @param {'draw'|'plays'} next */
+    function setMode(next) {
+        mode = next === 'plays' ? 'plays' : 'draw';
+        applyMode();
     }
 
     // ---------------------------------------------------------------------
@@ -437,6 +478,7 @@
         });
         el.tools.classList.toggle('btn-group-sm', isExpanded() && size === 'm');
         renderTokens();
+        VP.views.boardPlays.setSize(size);
     }
 
     /** Botón ⛶: además de la capa fija pide la pantalla completa del navegador (oculta sus barras). */
@@ -487,6 +529,9 @@
                 VP.storage.saveBoardSize(size);
             });
         });
+        qsa('input[name="boardMode"]', el.view).forEach((input) => {
+            input.addEventListener('change', () => setMode(input.value));
+        });
         // Esc del navegador (o girar el móvil, según el sistema) sale de su pantalla completa: quitar también la capa
         document.addEventListener('fullscreenchange', () => {
             if (!document.fullscreenElement && isExpanded()) setExpanded(false);
@@ -501,14 +546,15 @@
                 setExpanded(false);
                 return;
             }
-            if (event.key === 'z' || event.key === 'Z') {
+            if (mode === 'draw' && (event.key === 'z' || event.key === 'Z')) {
                 event.preventDefault();
                 undo();
             }
         });
 
-        // Las iniciales de las fichas dependen del partido en curso
-        VP.router.register('vista-pizarra', { onEnter: render });
+        // Las iniciales de las fichas dependen del partido en curso; una jugada animada no
+        // sigue corriendo con la pizarra fuera de la vista
+        VP.router.register('vista-pizarra', { onEnter: render, onLeave: VP.views.boardPlays.pause });
         VP.matchStore.subscribe((event) => {
             if (event === 'change' && VP.router.getCurrent() === 'vista-pizarra') renderTokens();
         });
@@ -519,9 +565,11 @@
         VP.activeModality.onChange((id) => {
             gesture = null;
             loadModality(id);
+            applyMode();
             render();
         });
         applySize(VP.storage.getBoardSize());
+        applyMode();
         render();
         renderExpandButton();
     }

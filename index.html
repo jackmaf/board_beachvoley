@@ -591,12 +591,19 @@
              ============================================================= -->
         <section id="vista-pizarra" class="view px-3 py-4" aria-labelledby="board-title">
             <div class="board vstack gap-3" id="board-panel">
-                <div class="board__intro">
-                    <h2 id="board-title" class="h4 fw-bold mb-1" data-i18n="board.heading">🖍️ Pizarra táctica</h2>
-                    <p class="board__hint mb-0" data-i18n="board.hint">Dibuja jugadas, traza flechas y arrastra las fichas para explicar.</p>
+                <div class="board__intro d-flex flex-column gap-2">
+                    <h2 id="board-title" class="h4 fw-bold mb-0" data-i18n="board.heading">🖍️ Pizarra táctica</h2>
+                    <!-- Modo: dibujar o ver jugadas animadas. board-view.js muestra lo de cada modo ([data-board-mode]) -->
+                    <div class="btn-group w-100" role="radiogroup" aria-label="Modo de la pizarra" data-i18n-attr="aria-label:board.modeLabel">
+                        <input class="btn-check" type="radio" name="boardMode" id="boardMode-draw" value="draw" autocomplete="off" checked>
+                        <label class="btn btn-outline-primary board__tool" for="boardMode-draw"><span aria-hidden="true">✏️</span> <span data-i18n="board.modeDraw">Dibujar</span></label>
+                        <input class="btn-check" type="radio" name="boardMode" id="boardMode-plays" value="plays" autocomplete="off">
+                        <label class="btn btn-outline-primary board__tool" for="boardMode-plays"><span aria-hidden="true">🎬</span> <span data-i18n="board.modePlays">Jugadas</span></label>
+                    </div>
+                    <p class="board__hint mb-0" data-i18n="board.hint" data-board-mode="draw">Dibuja jugadas, traza flechas y arrastra las fichas para explicar.</p>
                 </div>
 
-                <div class="board__toolbar">
+                <div class="board__toolbar" data-board-mode="draw">
                     <div class="btn-group" role="radiogroup" aria-label="Herramienta" data-i18n-attr="aria-label:board.tool">
                         <input class="btn-check" type="radio" name="boardTool" id="boardTool-pen" value="pen" autocomplete="off" checked>
                         <label class="btn btn-outline-primary board__tool" for="boardTool-pen" title="" data-i18n-attr="title:board.pen"><span aria-hidden="true">✏️</span> <span class="board__tool-name" data-i18n="board.pen">Lápiz</span></label>
@@ -651,6 +658,15 @@
                     </button>
                 </div>
 
+                <!-- Modo «Jugadas» (js/views/board-plays.js): elegir la jugada. Sus opciones, el resumen y
+                     todo lo de debajo de la cancha lo pinta la vista -->
+                <div class="d-flex flex-column gap-1" id="plays-head" data-board-mode="plays" hidden>
+                    <label class="visually-hidden" for="plays-select" data-i18n="plays.pick">Jugada</label>
+                    <select class="form-select" id="plays-select"></select>
+                    <p class="plays__summary mb-0" id="plays-summary"></p>
+                    <div class="alert alert-info mb-0" id="plays-notice" role="status" data-i18n="plays.onlyBeach" hidden>Por ahora las jugadas animadas son de playa 2×2. Elige esa modalidad en el selector de la cabecera para verlas.</div>
+                </div>
+
                 <div class="court-stage">
                         <div class="scroll-rail">
                             <div class="scroll-rail__nav">
@@ -677,7 +693,41 @@
                         </div>
                 </div>
 
-                <div class="board__actions">
+                <!-- Modo «Jugadas»: paso en curso con su explicación, reproductor y quién es quién -->
+                <div class="d-flex flex-column gap-2" id="plays-foot" data-board-mode="plays" hidden>
+                    <div class="plays__caption" id="plays-caption" aria-live="polite">
+                        <p class="plays__phase mb-1"><span class="plays__step" id="plays-step"></span> <strong id="plays-phase"></strong></p>
+                        <p class="plays__text mb-0" id="plays-text"></p>
+                    </div>
+                    <div class="plays__controls">
+                        <button type="button" class="btn btn-outline-secondary plays__btn" id="plays-restart" title="Volver al inicio" aria-label="Volver al inicio"
+                            data-i18n-attr="title:plays.restart;aria-label:plays.restart"><span aria-hidden="true">⏮️</span></button>
+                        <!-- Icono, texto y aria-label los pone board-plays.js (Reproducir ↔ Pausar) -->
+                        <button type="button" class="btn btn-primary plays__btn" id="plays-toggle" title="Reproducir o pausar (Espacio)"
+                            data-i18n-attr="title:plays.playHint"><span aria-hidden="true" id="plays-toggle-icon">▶️</span> <span class="plays__btn-name" id="plays-toggle-label">Reproducir</span></button>
+                        <input type="range" class="form-range plays__scrubber" id="plays-scrubber" min="0" max="7" step="0.02" value="0"
+                            aria-label="Momento de la jugada" data-i18n-attr="aria-label:plays.timeline">
+                        <span class="plays__time" id="plays-time" aria-hidden="true"></span>
+                    </div>
+                    <div class="plays__options">
+                        <!-- Los textos «0,5×»… y sus aria-label dependen del idioma: los pone board-plays.js -->
+                        <div class="btn-group btn-group-sm" role="radiogroup" aria-label="Velocidad" data-i18n-attr="aria-label:plays.speed">
+                            <input class="btn-check" type="radio" name="playsSpeed" id="playsSpeed-slow" value="0.5" autocomplete="off">
+                            <label class="btn btn-outline-primary plays__speed" for="playsSpeed-slow">0,5×</label>
+                            <input class="btn-check" type="radio" name="playsSpeed" id="playsSpeed-normal" value="1" autocomplete="off" checked>
+                            <label class="btn btn-outline-primary plays__speed" for="playsSpeed-normal">1×</label>
+                            <input class="btn-check" type="radio" name="playsSpeed" id="playsSpeed-fast" value="1.5" autocomplete="off">
+                            <label class="btn btn-outline-primary plays__speed" for="playsSpeed-fast">1,5×</label>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-primary plays__toggle" id="plays-text-toggle" aria-pressed="true"
+                            title="Mostrar u ocultar la explicación" data-i18n-attr="title:plays.textHint"><span aria-hidden="true">💬</span> <span class="plays__toggle-name" data-i18n="plays.text">Texto</span></button>
+                        <!-- Cambia entre línea, estela y sin trazo: icono, texto y title los pone board-plays.js -->
+                        <button type="button" class="btn btn-sm btn-outline-primary plays__toggle" id="plays-trail"><span aria-hidden="true" id="plays-trail-icon">〰️</span> <span class="plays__toggle-name" id="plays-trail-label">Línea</span></button>
+                    </div>
+                    <div class="plays__legend" id="plays-legend" role="list" aria-label="Quién es quién" data-i18n-attr="aria-label:plays.legend"></div>
+                </div>
+
+                <div class="board__actions" data-board-mode="draw">
                     <button type="button" class="btn btn-warning board__action" id="board-undo" title="Deshacer" aria-label="Deshacer"
                         data-i18n-attr="title:board.undo;aria-label:board.undo">
                         <span aria-hidden="true">↩️</span> <span class="board__action-label" data-i18n="board.undo">Deshacer</span></button>
@@ -1947,6 +1997,7 @@
     <script src="js/core/swipe-scout.js" defer></script>
     <script src="js/core/random-names.js" defer></script>
     <script src="js/core/board.js" defer></script>
+    <script src="js/core/plays.js" defer></script>
     <script src="js/core/tournament-stats.js" defer></script>
     <script src="js/core/ai-coach.js" defer></script>
 
@@ -1984,6 +2035,7 @@
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
     <script src="js/views/swipe-view.js" defer></script>
+    <script src="js/views/board-plays.js" defer></script>
     <script src="js/views/board-view.js" defer></script>
     <script src="js/views/live-view.js" defer></script>
     <script src="js/views/player-dashboard.js" defer></script>

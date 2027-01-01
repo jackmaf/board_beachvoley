@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { constants } = require('./load-core');
+const { constants, plays } = require('./load-core');
 const es = require('../js/i18n/es.js');
 const en = require('../js/i18n/en.js');
 
@@ -120,7 +120,15 @@ test('las claves dinámicas del dominio están traducidas', () => {
         'stats.unit_pts',
         'stats.unit_errs',
         ...['throneWin', 'dethrone', 'adjust', 'timeUp'].map((code) => `kotc.log.${code}`),
-        ...['F', 'M', 'X'].map((g) => `kotc.throne.${g}`)
+        ...['F', 'M', 'X'].map((g) => `kotc.throne.${g}`),
+        // Jugadas animadas: nombre, resumen y el título y la explicación de cada paso
+        ...plays.PLAYS.flatMap((play) => [
+            `plays.items.${play.id}.name`,
+            `plays.items.${play.id}.summary`,
+            ...play.phases.flatMap((_, i) => [`plays.items.${play.id}.phase${i + 1}`, `plays.items.${play.id}.caption${i + 1}`])
+        ]),
+        ...plays.ROLES.map((role) => `plays.roles.${role}`),
+        ...['line', 'trail', 'off'].map((mode) => `plays.trail.${mode}`)
     ];
     // Formatos con espacios ("Round Robin") son claves de un nivel: se buscan dentro de su grupo
     const missing = expected.filter((key) => {

@@ -806,7 +806,128 @@ Datos del partido (JSON):
             clearConfirm: 'Limpiar',
             fileName: 'pizarra',
             notSaved: 'No se pudo guardar la pizarra (almacenamiento lleno).',
-            downloadError: 'No se pudo generar la imagen.'
+            downloadError: 'No se pudo generar la imagen.',
+            modeLabel: 'Modo de la pizarra',
+            modeDraw: 'Dibujar',
+            modePlays: 'Jugadas'
+        },
+
+        // ----------------------------------------------------------------- Jugadas animadas (Pizarra)
+        plays: {
+            pick: 'Jugada',
+            option: '{{number}}. {{name}}',
+            onlyBeach: 'Por ahora las jugadas animadas son de playa 2×2. Elige esa modalidad en el selector de la cabecera para verlas.',
+            play: 'Reproducir',
+            pause: 'Pausar',
+            playHint: 'Reproducir o pausar (Espacio)',
+            restart: 'Volver al inicio',
+            timeline: 'Momento de la jugada',
+            time: '{{current}} / {{total}} s',
+            speed: 'Velocidad',
+            speedValue: 'Velocidad {{value}}×',
+            text: 'Texto',
+            textHint: 'Mostrar u ocultar la explicación',
+            trail: {
+                line: 'Línea',
+                trail: 'Estela',
+                off: 'Sin trazo'
+            },
+            trailHint: 'Trayectoria del balón: {{mode}}. Toca para cambiarla.',
+            step: 'Paso {{current}} de {{total}}',
+            legend: 'Quién es quién',
+            roles: {
+                receiver: 'Recibe y ataca',
+                passer: 'Recibe',
+                setter: 'Coloca',
+                server: 'Saca y defiende',
+                blocker: 'Bloquea',
+                blockerSetter: 'Bloquea y coloca',
+                defenderAttacker: 'Defiende y ataca',
+                attacker: 'Ataca',
+                pull: 'Amaga y defiende corto'
+            },
+            items: {
+                k1Cross: {
+                    name: 'Side-out: ataque en diagonal',
+                    summary: 'La jugada base en recepción (K1): recibir, colocar y atacar lejos del bloqueo.',
+                    phase1: 'Saque y recepción',
+                    caption1: 'B1 saca flotante hacia A1. A1 recibe con antebrazos y manda el balón alto hacia el centro, a metro y medio de la red.',
+                    phase2: 'Colocación',
+                    caption2: 'A2 se acerca a la red y coloca con los dedos, alto y cerca de la red. Mientras, A1 se abre para tomar carrera.',
+                    phase3: 'Ataque en diagonal',
+                    caption3: 'A1 salta y remata en diagonal al fondo, lejos del bloqueo de B2 y del defensor B1. Punto para A: side-out ganado.'
+                },
+                lineShot: {
+                    name: 'Shot a la línea',
+                    summary: 'Si el bloqueo cierra la diagonal, el atacante toca el balón por encima, paralelo a la banda.',
+                    phase1: 'Saque y recepción',
+                    caption1: 'B1 saca hacia A1, que recibe alto hacia el centro.',
+                    phase2: 'Colocación hacia la banda',
+                    caption2: 'A2 coloca cerca de la banda para que A1 ataque por ese lado. B2 se prepara para bloquear.',
+                    phase3: 'Shot a la línea',
+                    caption3: 'B2 bloquea la diagonal y B1 la defiende. A1 lo ve y, en vez de rematar, toca el balón por encima del bloqueo, paralelo a la banda, hasta la esquina del fondo.'
+                },
+                cutShot: {
+                    name: 'Diagonal corta (cut shot)',
+                    summary: 'Un toque cruzado y corto, pegado a la red, cuando el defensor espera atrás.',
+                    phase1: 'Saque y recepción',
+                    caption1: 'B1 saca hacia A1, que recibe alto hacia el centro.',
+                    phase2: 'Colocación',
+                    caption2: 'A2 coloca cerca de la red. B1, el defensor, se va al fondo esperando un remate fuerte.',
+                    phase3: 'Diagonal corta',
+                    caption3: 'Con el bloqueo cerrando la línea y el defensor atrás, A1 corta el balón en diagonal muy cerca de la red: cae donde nadie cubre.'
+                },
+                seamServe: {
+                    name: 'Saque a la zona de conflicto',
+                    summary: 'Sacar justo entre los dos receptores para que duden.',
+                    phase1: 'Saque',
+                    caption1: 'B1 saca flotante hacia el centro del campo, justo entre A1 y A2.',
+                    phase2: 'Zona de conflicto',
+                    caption2: 'Los dos receptores dudan: ninguno sabe si le toca a él y los dos frenan a la vez.',
+                    phase3: 'Ace',
+                    caption3: 'El balón cae entre los dos: punto directo de saque (ace) para B. Para evitarlo, el equipo decide antes del saque quién recibe los balones del centro.'
+                },
+                blockSignal: {
+                    name: 'Señal de bloqueo y defensa',
+                    summary: 'El bloqueador avisa qué va a cerrar y el defensor cubre la otra zona.',
+                    phase1: 'La señal',
+                    caption1: 'Antes del saque, B2 le indica a B1 con la mano a la espalda que bloqueará la línea. B1 sabe entonces que le toca defender la diagonal.',
+                    phase2: 'Recepción y colocación',
+                    caption2: 'A1 recibe y A2 coloca. B2 se pone frente al atacante cerrando la línea y B1 se coloca en la diagonal.',
+                    phase3: 'Bloqueo y defensa coordinados',
+                    caption3: 'A1 remata en diagonal, justo donde espera B1, que defiende. B2 baja del bloqueo y coloca: B puede contraatacar.'
+                },
+                blockPoint: {
+                    name: 'Bloqueo directo',
+                    summary: 'Sacar a un jugador para saber quién atacará y bloquearle.',
+                    phase1: 'Saque dirigido',
+                    caption1: 'B1 saca a A1 para obligarle a recibir y después atacar. B2 ya sabe a quién tiene que bloquear.',
+                    phase2: 'Colocación',
+                    caption2: 'A2 coloca y B2 se desplaza frente al atacante, siguiendo su carrera.',
+                    phase3: 'Bloqueo',
+                    caption3: 'A1 remata fuerte, pero B2 salta a tiempo: el balón rebota en sus manos y cae en el campo de A. Punto para B.'
+                },
+                pullBlock: {
+                    name: 'Salida de bloqueo (pull)',
+                    summary: 'El bloqueador amaga y se retira de la red para defender; el atacante debe leerlo.',
+                    phase1: 'Saque y recepción',
+                    caption1: 'B1 saca hacia A1, que recibe alto hacia el centro.',
+                    phase2: 'El bloqueador amaga',
+                    caption2: 'Mientras A2 coloca, B2 se queda en la red como si fuera a bloquear.',
+                    phase3: 'Salida de bloqueo y remate',
+                    caption3: 'B2 se retira de la red para defender los toques cortos y B1 cubre la línea. A1 lo lee y remata fuerte al fondo, al hueco entre los dos.'
+                },
+                k2Counter: {
+                    name: 'Break point: defensa y contraataque',
+                    summary: 'La jugada base tras el saque (K2): bloquear, defender y contraatacar.',
+                    phase1: 'Ataque rival y defensa',
+                    caption1: 'A sacó y B ataca: B2 coloca y B1 remata. A1 bloquea la línea y A2 defiende la diagonal, justo por donde va el balón.',
+                    phase2: 'Colocación del bloqueador',
+                    caption2: 'Tras el bloqueo, A1 se gira y coloca. A2 toma carrera para contraatacar.',
+                    phase3: 'Contraataque',
+                    caption3: 'A2 remata por la línea, lejos del defensor. Punto para A, que había sacado: break point (K2).'
+                }
+            }
         },
         live: {
             viewLabel: 'Marcador en vivo',

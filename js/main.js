@@ -28,6 +28,7 @@
         VP.views.kotc.init();
         VP.views.scout.init();
         VP.views.swipe.init();
+        VP.views.boardPlays.init(); // antes que la pizarra, que le presta su SVG
         VP.views.board.init();
         VP.views.live.init();
         VP.views.playerDashboard.init();
