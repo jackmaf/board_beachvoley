@@ -281,6 +281,7 @@
 
     VP.board = Object.freeze({
         BOARD,
+        UNITS_PER_METER,
         getGeometry,
         TOOLS,
         COLORS,

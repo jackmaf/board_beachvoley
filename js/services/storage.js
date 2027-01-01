@@ -195,6 +195,26 @@
     /** Lo guardado de la pizarra tal cual (copia de seguridad). */
     const getBoardRaw = () => read(STORAGE_KEYS.BOARD, null);
 
+    /*
+     * Jugadas propias de la Pizarra (las crea el entrenador paso a paso), por modalidad:
+     * `{ byModality: { 'beach-2': [jugada…], … } }`. Las valida `VP.customPlays.sanitizeList`.
+     */
+
+    function getAllCustomPlays() {
+        const raw = read(STORAGE_KEYS.PLAYS, null);
+        return raw && raw.byModality && typeof raw.byModality === 'object' ? { ...raw.byModality } : {};
+    }
+
+    /** @returns {Array} Lo guardado de esa modalidad, tal cual (puede venir dañado). */
+    const getCustomPlays = (modalityId = DEFAULT_MODALITY) => {
+        const list = getAllCustomPlays()[modalityId];
+        return Array.isArray(list) ? list : [];
+    };
+
+    /** @returns {boolean} `false` si no cupo. */
+    const saveCustomPlays = (list, modalityId = DEFAULT_MODALITY) =>
+        write(STORAGE_KEYS.PLAYS, { byModality: { ...getAllCustomPlays(), [modalityId]: list } });
+
     /** Tamaño de botones y fichas de la pizarra (texto plano; lo valida `VP.board.normalizeSize`). */
     function getBoardSize() {
         try {
@@ -309,7 +329,7 @@
     // ---------------------------------------------------------------------
 
     /**
-     * Borra TODOS los datos de juego (partidos, historial, torneos, fotos y pizarra).
+     * Borra TODOS los datos de juego (partidos, historial, torneos, fotos, pizarra y jugadas propias).
      * El tema visual y el idioma se conservan porque son preferencias, no datos.
      */
     function clearAllData() {
@@ -319,7 +339,8 @@
             STORAGE_KEYS.HISTORY,
             STORAGE_KEYS.TOURNAMENTS,
             STORAGE_KEYS.PHOTOS,
-            STORAGE_KEYS.BOARD
+            STORAGE_KEYS.BOARD,
+            STORAGE_KEYS.PLAYS
         ].forEach(remove);
     }
 
@@ -335,7 +356,8 @@
                 history: getHistory(),
                 tournaments: getTournaments(),
                 photos: getPhotos(),
-                board: getBoardRaw()
+                board: getBoardRaw(),
+                plays: read(STORAGE_KEYS.PLAYS, null)
             }
         };
     }
@@ -348,7 +370,7 @@
         if (!backup || backup.app !== 'voley-playa-scout' || !backup.data) {
             return { ok: false, code: 'notBackup', error: 'El archivo no es una copia de seguridad de Voley Playa Scout.' };
         }
-        const { currentMatch, lastMatch, history, tournaments, photos, board } = backup.data;
+        const { currentMatch, lastMatch, history, tournaments, photos, board, plays } = backup.data;
         if (!Array.isArray(history) || !Array.isArray(tournaments)) {
             return { ok: false, code: 'backupDamaged', error: 'La copia de seguridad está incompleta o dañada.' };
         }
@@ -358,6 +380,7 @@
         write(STORAGE_KEYS.HISTORY, history);
         saveTournaments(tournaments);
         if (board) write(STORAGE_KEYS.BOARD, board); // copias anteriores a la pizarra no la traen (getBoards entiende los dos formatos)
+        if (plays) write(STORAGE_KEYS.PLAYS, plays); // ni las jugadas propias
         // Las fotos van al final: si no caben, al menos los partidos ya están restaurados
         if (photos && !savePhotos(photos)) {
             return { ok: true, warningCode: 'photosNotSaved', warning: 'Los datos se importaron, pero las fotos no cupieron en el almacenamiento.' };
@@ -417,6 +440,8 @@
         saveBoard,
         getModality,
         saveModality,
+        getCustomPlays,
+        saveCustomPlays,
         getBoardSize,
         saveBoardSize,
         getTheme,

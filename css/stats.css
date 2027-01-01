@@ -544,3 +544,218 @@
 .points-chart__tooltip-value {
     font-variant-numeric: tabular-nums;
 }
+
+/* =========================================================================
+   JUGADAS DEL PARTIDO (BEM)
+   Bloque: replay — tarjeta «🎬 Jugadas del partido» (js/views/stats-replay.js).
+   La capa SVG de la jugada y el reproductor son los de la Pizarra (plays__*,
+   en board.css); aquí sólo la navegación, la cancha y la leyenda de trazos.
+   ========================================================================= */
+
+/* ◀️  Punto 3 de 24 · Set 1 · 5-3 · Ana: Ataque (Punto)  ▶️ */
+.replay__nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.replay__btn {
+    flex: 0 0 auto;
+}
+
+.replay__meta {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    text-align: center;
+}
+
+.replay__counter {
+    color: var(--color-heading);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.replay__summary {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.replay__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+/* Calidad de la reconstrucción: parcial (por defecto) o completa (anotada en Swipe) */
+.replay__quality {
+    padding: 0.15rem var(--space-2);
+    border: 1px solid var(--color-warning);
+    border-radius: var(--radius-sm);
+    color: var(--color-heading);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.replay__quality--full {
+    border-color: var(--color-success);
+}
+
+.replay__stage {
+    display: flex;
+    justify-content: center;
+}
+
+/* Cabe con el reproductor debajo: 20rem ≈ barra inferior, navegación, explicación y controles */
+.replay__surface {
+    display: block;
+    width: 100%;
+    max-width: min(320px, calc((100dvh - 20rem) * var(--board-ratio, 0.6)));
+    min-width: 150px;
+    height: auto;
+    aspect-ratio: var(--board-ratio, 0.6);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+}
+
+/* Leyenda de trazos: ── anotado · - - estimado */
+.replay__key {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-3);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.replay__key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.replay__line {
+    display: inline-block;
+    width: 1.6rem;
+    border-top: 3px solid var(--color-heading);
+}
+
+.replay__line--estimated {
+    border-top-style: dashed;
+    opacity: 0.55;
+}
+
+/* En #replay-dialog: el cuerpo ocupa el panel y la cancha el mayor tamaño que quepa */
+.replay--full {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.replay__stage--full {
+    flex: 1 1 auto;
+    align-items: center;
+    min-height: 0;
+    container-type: size;
+}
+
+.replay__surface--full {
+    width: min(100cqw, calc(100cqh * var(--board-ratio, 0.6)));
+    max-width: none;
+}
+
+/* =========================================================================
+   JUGADAS TIPO (BEM)
+   Bloque: patterns — tarjeta «🧩 Jugadas tipo» (js/views/stats-patterns.js),
+   en modo partido y en modo torneo. La cancha y el reproductor son los de
+   replay / plays.
+   ========================================================================= */
+
+/* [Equipo ▾] [✔ Así gana sus puntos | ✖ Así falla] (baja a dos filas si no cabe) */
+.patterns__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.patterns__team {
+    flex: 1 1 9rem;
+    width: auto;
+    min-width: 0;
+}
+
+.patterns__kinds {
+    flex: 0 0 auto;
+}
+
+.patterns__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* Cada patrón: n.º · «🏐 Ataque → fondo · izquierda» · veces y quién · barra de su peso */
+.patterns__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.1rem var(--space-2);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-glass);
+    color: var(--color-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.patterns__item--active {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.patterns__rank {
+    grid-row: span 3;
+    align-self: center;
+    min-width: 1.4rem;
+    color: var(--color-primary);
+    font-size: 1.1rem;
+    font-weight: 800;
+    text-align: center;
+}
+
+.patterns__label {
+    color: var(--color-heading);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.patterns__meta {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.patterns__bar {
+    height: 4px;
+    margin-top: var(--space-1);
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--color-border-soft);
+}
+
+/* El ancho (el % del patrón) lo pone stats-patterns.js */
+.patterns__fill {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+}

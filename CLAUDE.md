@@ -27,12 +27,18 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
   indicadores pro (side-out, break point, recepción), Salón de la Fama, bitácora y dashboard por jugador (radar + PDF/CSV/JSON;
   los archivos se llaman `VoleyScout_<EquipoA>_vs_<EquipoB>_<AAAA-MM-DD_HHhMM>_<Jugador>_<Set>`, con la hora de inicio del partido).
   Modo **Torneo**: clasificación, rendimiento por dupla/jugador y trayectorias de Swipe de todo el torneo y, en Queen & King, gráfica de evolución de puntos y destacados. Las trayectorias se pueden ver en grande (⛶).
+- **Jugadas del partido** (Stats, playa 2×2): cada punto anotado en Scout o Swipe se reconstruye y se anima (saque,
+  recepción, acción final; lo no anotado, discontinuo), con punto anterior/siguiente, «Encadenar», ⛶ y un 🎬 en cada fila de
+  la bitácora. **Jugadas tipo**: los patrones con los que cada equipo gana o falla sus puntos (gesto + zona de caída), con
+  su jugada promedio animada, en el partido y en todo el torneo.
 - **Pizarra táctica** (botón 🖍️ de la cabecera): cancha limpia para que el entrenador dibuje jugadas a mano alzada,
   trace flechas, mueva fichas (A1, A2, B1, B2 y balón), deshaga, limpie y la descargue en PNG. Se guarda sola. Botón ⛶ de
   **pantalla completa** para dibujar con más espacio, selector del **tema de la app** sin salir de la pizarra y control
   **«A A A»** para agrandar botones y fichas (normal, grande, muy grande). Modo **«🎬 Jugadas»**: 8 jugadas básicas de
   playa 2×2 animadas (side-out, señales de bloqueo, saque a la costura, contraataque…) con explicación paso a paso,
-  reproductor (pausa, barra de tiempo, velocidad) y trazo del balón.
+  reproductor (pausa, barra de tiempo, velocidad) y trazo del balón. Con **«➕ Nueva»** el entrenador arma **su propia
+  jugada** paso a paso (mueve fichas y balón; la app deduce quién toca y con qué gesto), la guarda y la reproduce igual que
+  las básicas, en cualquier modalidad.
 - **Nombres al azar y dictado por voz**: botones 🎲 (sin repetir y respetando la rama o el género del compañero) y 🎤 (Web Speech API en ES/EN) junto a cada nombre de dupla y jugador en Config, crear torneo, «Editar dupla» y «Agregar dupla».
 - **Cambio de cancha configurable**: interruptor «🔄 Avisar cambio de cancha» en Config y al crear torneos (desactivado por defecto).
 - **Móvil primero**: sin scroll horizontal desde 320 px (barra inferior de 6 accesos, cabecera y botoneras compactas).
@@ -99,6 +105,9 @@ voley playa/
 │   │   ├── random-names.js    Nombres al azar de jugadores (mismo género que el compañero) y duplas (ES/EN)
 │   │   ├── board.js           Pizarra: medidas (10 u = 1 m), simplificar trazos, goma, validar lo guardado
 │   │   ├── plays.js           Jugadas animadas: biblioteca en metros, muestreo de jugadores y balón, validación
+│   │   ├── custom-plays.js    Jugadas propias de la Pizarra: pasos, quién toca y con qué gesto, a jugada animada
+│   │   ├── rally-replay.js    Un punto anotado → jugada animada (saque, recepción, acción final; lo estimado, marcado)
+│   │   ├── rally-patterns.js  Jugadas tipo: patrones por gesto y zona de caída, jugada promedio, torneo girado al campo A
 │   │   └── ai-coach.js        Resumen compacto de un partido + enlace al asistente de IA con el prompt (?q=)
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
@@ -122,6 +131,7 @@ voley playa/
 │   │   ├── court-focus.js     Modo «cancha grande» de Scout y Swipe (pantalla completa + marcador mínimo)
 │   │   ├── roster.js          Botones de jugador y filas de recepción para N jugadores (Scout y Swipe)
 │   │   ├── bracket-tree.js    Árbol visual SVG de eliminación directa y flujo de grupos (también a pantalla completa)
+│   │   ├── play-player.js     Reproductor de jugadas animadas (capa SVG + controles), compartido por Pizarra y Stats
 │   │   ├── modality-switch.js Selector de modalidad de la cabecera y diálogo de bloqueo con partido en curso
 │   │   └── language.js        Traduce el HTML (data-i18n*) y conecta el selector ES/EN
 │   ├── views/                 Una por pantalla: sólo pintan y escuchan eventos
@@ -133,23 +143,26 @@ voley playa/
 │   │   ├── scout-view.js
 │   │   ├── swipe-view.js      Scout por gesto («Swipe»): deslizar golpe → caída + un toque
 │   │   ├── board-view.js      Pizarra táctica: dibujar, flechas, goma, fichas, deshacer, PNG · modos Dibujar/Jugadas
-│   │   ├── board-plays.js     Modo «🎬 Jugadas» de la Pizarra: capa SVG animada, reproductor y explicación
+│   │   ├── board-plays.js     Modo «🎬 Jugadas» de la Pizarra: jugadas básicas y propias con el reproductor compartido
+│   │   ├── board-editor.js    Editor de jugadas propias (pasos, fichas, quién toca, gesto, explicación, guardar)
 │   │   ├── live-view.js
 │   │   ├── player-dashboard.js
+│   │   ├── stats-replay.js    «🎬 Jugadas del partido» de Stats: cada punto reconstruido y animado
+│   │   ├── stats-patterns.js  «🧩 Jugadas tipo» de Stats (partido y torneo)
 │   │   └── stats-view.js
 │   └── main.js                Arranque
 └── tests/                     node:test sobre js/core/* + paridad de diccionarios i18n (load-core.js carga el núcleo)
 ```
 
 ```mermaid
-pie showData title Líneas por capa (≈20.100)
-    "Vistas JS" : 4936
-    "CSS (BEM)" : 4501
-    "Núcleo puro JS" : 3382
-    "Store + servicios + UI JS" : 2702
-    "index.html" : 1685
-    "Diccionarios i18n" : 1683
-    "Tests" : 1228
+pie showData title Líneas por capa (≈34.800)
+    "Vistas JS" : 8766
+    "Núcleo puro JS" : 7112
+    "CSS (BEM)" : 6568
+    "Store + servicios + UI JS" : 4447
+    "Diccionarios i18n" : 2890
+    "Tests" : 2830
+    "index.html" : 2217
 ```
 
 ---
@@ -169,7 +182,10 @@ flowchart TB
         KV[kotc-view]
         BV[board-view]
         PLV[board-plays]
+        BEV[board-editor]
         STV[stats-view]
+        SRV[stats-replay]
+        SPV[stats-patterns]
         PD[player-dashboard]
         PP[prize-panel]
         MA[match-actions]
@@ -181,6 +197,7 @@ flowchart TB
         DOM["dom<br/>delegate · modales · carriles"]
         SVG["trajectory · court-svg<br/>heat-grid · line-chart"]
         PICK[photo-picker]
+        PPL[play-player]
     end
 
     subgraph ST["📦 Estado (js/state)"]
@@ -203,6 +220,9 @@ flowchart TB
         SW[swipe-scout]
         BD[board]
         PL[plays]
+        CPL[custom-plays]
+        RR[rally-replay]
+        RPT[rally-patterns]
         RN[random-names]
         AI[ai-coach]
         AV[avatars]
@@ -221,6 +241,10 @@ flowchart TB
     SWV --> SW
     BV --> BD & PLV
     PLV --> PL & BD
+    PLV & BEV --> CPL --> PL
+    PLV & SRV & SPV --> PPL --> PL
+    SRV --> RR --> PL
+    SPV --> RPT --> RR
     CV --> RN & AI
     EXP --> AI
     AI --> SE & RULES
@@ -282,9 +306,9 @@ stateDiagram-v2
 | Marcador | `vista-marcador-vivo` | Habilitada sólo con partido en curso |
 | Scout | `vista-registro` | Habilitada sólo con partido en curso |
 | Swipe | `vista-swipe` | Scout por gesto (prueba, convive con el clásico). Habilitada sólo con partido en curso |
-| Stats | `vista-estadisticas` | Siempre disponible (historial) |
+| Stats | `vista-estadisticas` | Siempre disponible (historial). También repite los puntos y muestra las jugadas tipo (ver 6.15) |
 | Pista Q&K | `vista-kotc` | Fuera de la barra: se abre desde la tarjeta del torneo |
-| Pizarra | `vista-pizarra` | Fuera de la barra (ya tiene 6 accesos): botón 🖍️ de la cabecera, siempre disponible. Dos modos: ✏️ Dibujar y 🎬 Jugadas (ver 6.13) |
+| Pizarra | `vista-pizarra` | Fuera de la barra (ya tiene 6 accesos): botón 🖍️ de la cabecera, siempre disponible. Dos modos: ✏️ Dibujar y 🎬 Jugadas, básicas y propias (ver 6.13 y 6.14) |
 
 **Partido de torneo en Config:** «Pitar» deja un enlace pendiente (`pendingTournamentLink`) que se olvida al salir de Config
 sin empezar (hook `onLeave` del router). Mientras el partido es de torneo (por empezar o en curso), los nombres de las duplas y
@@ -312,6 +336,7 @@ corrigen. Volver a pulsar «Empezar» sin puntos conserva el enlace. En el detal
 | `voley-ai-assistant` | Asistente de IA elegido en Config: `gemini` · `claude` · `chatgpt` · `deepseek` · `grok` (texto plano; sin valor o desconocido → Gemini) |
 | `voley-photos` | `{ players: {nombre→valor}, teams: {nombre→valor} }`; valor = data URL de la foto o `avatar:<id>` (ver 5.3) |
 | `voley-board` | Pizarra táctica por modalidad: `{ byModality: { 'beach-2': { strokes: [{ tool, color, points: [[x,y]…] }], tokens: [{ id, team, x, y }] }, … } }`. El formato antiguo `{ strokes, tokens }` se lee como playa 2×2 (ver 6.9) |
+| `voley-plays` | Jugadas propias de la Pizarra por modalidad: `{ byModality: { 'beach-2': [{ id, name, modality, createdAt, updatedAt, steps: [{ players: { A1: [x, y]… }, ball: [x, y], by, skill, text }] }] } }` en metros (ver 6.14). Máx. 40 por modalidad. Entra en la copia de seguridad y en el borrado total |
 
 Los datos antiguos se **migran solos**: `match-store.load()` completa campos nuevos y `tournament-engine` deduce rondas y ganadores de torneos sin `round`/`winner`, y repara BYE atascados.
 
@@ -799,8 +824,8 @@ torneo (`VP.modality.get(source)`): **sin `modality` es `'beach-2'`**, así que 
 ### 6.13 Jugadas animadas (Pizarra → «🎬 Jugadas»)
 
 Segundo modo de la Pizarra para **explicar jugadas básicas de playa 2×2**: se elige una del selector y se ve animada con su
-explicación por pasos. Plan completo (y fases 4 a 6 pendientes: editor propio, conexión con Stats, vista 3D) en
-`docs/plan-jugadas-animadas.md`.
+explicación por pasos. Plan completo en `docs/plan-jugadas-animadas.md` (pendientes: interacción a mitad de jugada,
+glosario/IA/vídeo y vista 3D). El mismo selector lista las jugadas propias del entrenador (ver 6.14).
 
 ```mermaid
 flowchart LR
@@ -826,7 +851,8 @@ flowchart LR
   ordenados y dentro de la superficie, toques a ≤ 1 m del jugador, saque detrás de la línea de fondo y primero, bloqueo a
   ≤ 0,5 m de la red, nadie toca en campo rival ni dos veces seguidas (salvo tras su bloqueo), ≤ 3 toques por lado, fases
   contiguas de 0 a `duration` y `winner` igual a `rallyWinner`.
-- **Dibujo 2D** (`views/board-plays.js`, capa `g.plays__layer` encima de la cancha, sin eventos): la altura se ve subiendo
+- **Dibujo 2D** (`ui/play-player.js`, el reproductor que comparten la Pizarra y Stats; capa `g.plays__layer` encima de la
+  cancha, sin eventos): la altura se ve subiendo
   el balón `HEIGHT_LIFT` (0,32 m de pantalla por metro) con su sombra en el suelo, una línea de caída y un tamaño algo mayor.
   Cada jugador lleva una muesca hacia el balón y, mientras toca, un destello y una insignia con el emoji y el color de su gesto
   (`plays__skill--c1…c7`, los mismos de `skill-chip`). El botón de trazo alterna «〰️ recorrido» (un tramo por toque con el
@@ -839,10 +865,73 @@ flowchart LR
 - **Tamaño:** en este modo la cancha reserva 16rem de alto para los controles (`board__surface--plays`) y, al reproducir,
   `reveal()` desplaza la página para que cancha y controles queden sobre la barra inferior. En 375 × 740 la cancha mide
   247 × 412 px; en pantalla completa (⛶) 250 × 417 con los controles debajo.
-- **Sólo playa 2×2:** en otra modalidad se ve el aviso `plays.onlyBeach` y se ocultan el selector y el reproductor.
+- **Selector:** dos grupos, «Jugadas básicas» y «Mis jugadas» (valores `basic:<id>` / `mine:<id>`); ✏️ Editar y 🗑️ Borrar
+  sólo aparecen con una propia elegida. Los controles del reproductor salen de `#tpl-play-controls` (los monta
+  `play-player`, cambiando «__» por su prefijo en id, for y name).
+- **Básicas sólo en playa 2×2:** en otra modalidad, mientras no haya jugadas propias, se ve el aviso `plays.onlyBeach`, que
+  invita a crear una con «➕ Nueva».
 - **Textos:** `plays.items.<id>.name / summary / phase1-3 / caption1-3` y `plays.roles.<papel>` en `es.js` y `en.js`;
   `tests/i18n.test.js` exige todas las claves de cada jugada de `PLAYS`. Texto y datos son propios (no se copió el de
   ningún simulador externo).
+
+### 6.14 Jugadas propias (Pizarra → «🎬 Jugadas» → «➕ Nueva»)
+
+El entrenador arma una jugada paso a paso y luego la reproduce con el mismo reproductor que las básicas. Funciona en todas
+las modalidades, con sus jugadores y su cancha.
+
+- **Datos** (`core/custom-plays.js`, puro, `tests/custom-plays.test.js`): `{ id, name, modality, createdAt, updatedAt,
+  steps: [{ players: { A1: [x, y]… }, ball: [x, y], by: 'auto'|'none'|'A1'…, skill: 'auto'|'Saque'…, text }] }` en metros,
+  como `core/plays.js`. Se guardan en `voley-plays` por modalidad (máx. 40 jugadas y 24 pasos); `sanitizeList` repara lo
+  guardado.
+- **Quién toca y con qué gesto** (`resolveSteps`): sin elegir, el jugador más cercano al balón (≤ 1,5 m). El gesto sale del
+  orden de toques: el primero desde detrás del fondo es saque; junto a la red (≤ 0,8 m) tras un toque rival, bloqueo; si no,
+  el 1.º, 2.º y 3.º de cada lado son antebrazos, dedos y ataque. Si en el último paso nadie toca el balón, ahí bota.
+- **A jugada animada** (`toPlay`): cada paso dura el vuelo del balón con su gesto (`plays.flightTime`) o lo que tarde en
+  colocarse el jugador que más corre (4,5 m/s), como mínimo 0,7 s. El título de cada paso es «🏐 A1 · Ataque» y su texto, la
+  explicación que escribió el entrenador.
+- **Editor** (`views/board-editor.js`): capa `g.editor__layer` sobre la cancha con las fichas del paso (se arrastran),
+  dónde estaban en el paso anterior (tenues, con una línea hasta donde van), el recorrido del balón, un aro con el emoji del
+  gesto en quien toca y ✕ si bota. **Tocar la cancha** lleva el balón ahí; **tocar a un jugador** sin arrastrarlo le da el
+  balón, medio metro hacia la red. Debajo: ◀️ «Paso N de M» ▶️, ➕ Paso (copia las posiciones), 🗑️, ↩️ (también Z), «Toca el
+  balón» y «Gesto» (automático, diciendo qué sale, o a mano), la explicación y 💾 Guardar / Cancelar (pide confirmar si hay
+  cambios). Una jugada nueva empieza con las fichas donde están en «Dibujar»; hacen falta 2 pasos para guardarla.
+- **Pantalla completa:** el editor se compacta (sin título, nombre, ayuda, línea de quién toca ni explicación; las etiquetas
+  quedan para lectores de pantalla y los botones pasan a `editor__btn--sm`). En 320 × 640 la cancha mide 206 × 343 px.
+- Pasar por «Dibujar» conserva el borrador; cambiar de modalidad lo descarta.
+
+### 6.15 Jugadas del partido y jugadas tipo (Stats)
+
+Dos tarjetas de Stats que animan lo anotado con el reproductor de la Pizarra (`ui/play-player.js`). Plan y pendientes en
+`docs/plan-simular-jugadas-stats.md`. Por ahora sólo playa 2×2 (`replay.onlyBeach` / `patterns.onlyBeach`).
+
+```mermaid
+flowchart LR
+    P["points[] + withServingTeam"] --> S["inferServers<br/>(orden de saque de playa)"]
+    P --> F["filtros de Stats"] --> L["puntos que se pueden repetir<br/>(jugador real, gesto, caída)"]
+    L & S --> B["rallyReplay.buildRally<br/>(sólo el que se ve)"] --> PP[play-player]
+    F --> G["rallyPatterns.computePatterns<br/>gesto + zona 3×3"] --> R["representative<br/>(mediana)"] --> B
+```
+
+- **Reconstrucción** (`core/rally-replay.js`, puro; `tests/rally-replay.test.js` la prueba también con 3.000 puntos al
+  azar): lo anotado (jugador, gesto, caída y, en Swipe, origen) se dibuja exacto; el resto es lo típico del vóley playa y se
+  marca `estimated` (tramos discontinuos y translúcidos, `plays__path--estimated`). Tipos: ace, error de saque, side-out
+  (con recepción anotada o sin ella), recepción que acaba el punto, segundo toque, bloqueo y transición (en un break point,
+  el rally intermedio se resume en un intercambio estimado). Sin recepción anotada, recibe el que ataca. El sacador sale de
+  `inferServers` (cada equipo empieza el set con su jugador 1 y alterna al recuperar el saque): es una estimación.
+  `replay = { kind, result, server, steps: [{ code, params }], quality: 'full'|'partial', consistent }`. `result` dice cómo
+  acaba según dónde cayó (punto, fuera, a la red, falta…); `consistent: false` avisa de que lo anotado no cuadra.
+- **«🎬 Jugadas del partido»** (`views/stats-replay.js`): ◀️ «Punto N de M» ▶️ con set, marcador y acción; 🟢 completa
+  (Swipe) o 🟡 parcial; «Encadenar» pasa solo al siguiente al acabar; ⛶ mueve el cuerpo de la tarjeta a `#replay-dialog` y lo
+  devuelve al cerrar (ahí funcionan Espacio y ← →). Respeta set, línea de tiempo y filtros, y se queda en el mismo punto
+  mientras siga a la vista (la línea de tiempo repinta sin parar). Cada fila de la bitácora que se puede repetir lleva un 🎬
+  (`statsReplay.indexOf`). Los textos de cada paso son `replay.phase.*` y `replay.caption.*` con los nombres del partido.
+- **«🧩 Jugadas tipo»** (`core/rally-patterns.js` + `views/stats-patterns.js`, de `#tpl-patterns`, montada dos veces): por
+  equipo, «✔ Así gana sus puntos» (sus `punto`) o «✖ Así falla» (sus `error`), agrupados por gesto y zona de caída vista
+  desde quien golpea (`aiCoach.landingZone`: red / medio / fondo × izquierda / centro / derecha, fuera, no pasa la red). Un
+  patrón necesita 3 jugadas (`MIN_SAMPLE`); las demás se cuentan aparte. Con jugadas de Swipe dice desde qué lado golpea (si
+  coinciden dos tercios). Tocar un patrón anima su jugada promedio (mediana de caídas y orígenes, jugador y recepción
+  habituales). En modo torneo (`#patterns-tournament-card`, no en Queen & King) junta todos los partidos del torneo y gira al
+  campo A las jugadas en las que el equipo era B, como las trayectorias del torneo.
 
 ## 7. Convenciones de código
 
@@ -909,8 +998,9 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 149 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
-                  # Swipe, pizarra, jugadas animadas, nombres al azar, resumen para la IA, avatares)
+npm test          # 173 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+                  # Swipe, pizarra, jugadas animadas y propias, repetición de puntos, jugadas tipo, nombres al azar, resumen para la IA,
+                  # avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
 
@@ -918,7 +1008,9 @@ Además, durante el desarrollo se usan pruebas end-to-end con Chrome headless (p
 deshacer entre sets, filtros, dashboard y radar, torneos con BYE, resultado manual, Marcador Vivo con teclado, tema oscuro,
 migración de datos v1, backup y descargas; Swipe (gesto, propuesta, etiquetas, carriles); pizarra (dibujar, flecha, goma,
 fichas, deshacer, guardado, PNG); jugadas animadas (las 8, reproductor, trazo, inglés, pantalla completa, aviso en otras
-modalidades); mapas por zonas (celdas, niveles, filtros, tema oscuro); 🎲; y **cada vista a 320, 360,
+modalidades); editor de jugadas propias (crear, dar el balón tocando al jugador, deshacer, guardar, editar, borrar, 3×3,
+pantalla completa); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
+torneo); mapas por zonas (celdas, niveles, filtros, tema oscuro); 🎲; y **cada vista a 320, 360,
 375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
 táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 
@@ -951,6 +1043,10 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Añadir herramienta o color a la Pizarra | `TOOLS` / `COLORS` en `js/core/board.js`, radio en `#vista-pizarra`, estilo `board__stroke--*` / `board__head--*` en `board.css` y textos `board.*` |
 | Añadir o cambiar una jugada animada | Entrada en `PLAYS` de `js/core/plays.js` (metros; `tests/plays.test.js` la valida con `validate` y comprueba el paso de la red) + textos `plays.items.<id>.*` en `es.js` y `en.js` (y `plays.roles.<papel>` si el papel es nuevo). El selector, la leyenda y los pasos se generan solos |
 | Cambiar el arco del balón de un gesto | `SKILL_ARC` / `ARCS` en `js/core/plays.js` (o `arc` en un toque concreto); cuánto sube el balón en pantalla, `HEIGHT_LIFT` |
+| Cambiar cómo se reconstruye un punto en Stats | `buildRally` en `js/core/rally-replay.js` (+ `tests/rally-replay.test.js`, que valida cada rally con `plays.validate`); textos `replay.*` |
+| Cambiar cómo se agrupan las jugadas tipo | `computePatterns` / `MIN_SAMPLE` en `js/core/rally-patterns.js` (+ tests); textos `patterns.*` |
+| Cambiar las reglas del editor de jugadas propias | `resolveSteps` / `toPlay` en `js/core/custom-plays.js` (+ tests); la vista en `js/views/board-editor.js` |
+| Reproducir jugadas en otra pantalla | `VP.playPlayer.create({ controls, prefix, describe })`, luego `attach(svg, geometry)` y `setPlay(play)` (los controles salen de `#tpl-play-controls`) |
 | Cambiar las listas de nombres al azar | `FEMALE` / `MALE` / `SURNAMES` / `TEAM_WORDS` en `js/core/random-names.js` (+ tests) |
 | Cambiar el prompt o los datos que se envían a la IA | Texto en `ai.prompt` (completo) y `ai.promptQuick` (rápido) de `js/i18n/es.js` y `en.js`; datos en `buildMatchDigest` de `js/core/ai-coach.js` (+ `tests/ai-coach.test.js`); asistentes (URL y parámetro) en `AI_ASSISTANTS` y límite en `AI_MAX_URL_LENGTH` de `constants.js` |
 | Añadir o cambiar una modalidad | `MODALITIES` en `constants.js` (+ `modality.names/long.<id>` en `es.js`/`en.js`, posiciones de fichas en `LAYOUTS` de `core/board.js` y `tests/modality.test.js`); el selector de la cabecera se genera solo |

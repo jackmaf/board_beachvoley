@@ -15,6 +15,9 @@ require('../js/core/swipe-scout.js');
 require('../js/core/random-names.js');
 require('../js/core/board.js');
 require('../js/core/plays.js');
+require('../js/core/rally-replay.js');
+require('../js/core/custom-plays.js');
 require('../js/core/ai-coach.js');
+require('../js/core/rally-patterns.js');
 
 module.exports = globalThis.VP;

@@ -658,13 +658,34 @@
                     </button>
                 </div>
 
-                <!-- Modo «Jugadas» (js/views/board-plays.js): elegir la jugada. Sus opciones, el resumen y
-                     todo lo de debajo de la cancha lo pinta la vista -->
+                <!-- Modo «Jugadas» (js/views/board-plays.js): elegir la jugada (básicas y propias) o crear una.
+                     Sus opciones, el resumen y todo lo de debajo de la cancha lo pinta la vista. Mientras se crea o
+                     edita una jugada propia se ve el editor (js/views/board-editor.js) en su lugar -->
                 <div class="d-flex flex-column gap-1" id="plays-head" data-board-mode="plays" hidden>
-                    <label class="visually-hidden" for="plays-select" data-i18n="plays.pick">Jugada</label>
-                    <select class="form-select" id="plays-select"></select>
-                    <p class="plays__summary mb-0" id="plays-summary"></p>
-                    <div class="alert alert-info mb-0" id="plays-notice" role="status" data-i18n="plays.onlyBeach" hidden>Por ahora las jugadas animadas son de playa 2×2. Elige esa modalidad en el selector de la cabecera para verlas.</div>
+                    <div class="d-flex flex-column gap-1" id="plays-pick">
+                        <div class="plays__pick">
+                            <label class="visually-hidden" for="plays-select" data-i18n="plays.pick">Jugada</label>
+                            <select class="form-select plays__select" id="plays-select"></select>
+                            <div class="d-flex gap-1 plays__actions" role="group" aria-label="Acciones de la jugada" data-i18n-attr="aria-label:plays.actions">
+                                <button type="button" class="btn btn-outline-primary plays__action" id="plays-new" title="Crear una jugada propia paso a paso"
+                                    aria-label="Crear una jugada propia paso a paso" data-i18n-attr="title:plays.newHint;aria-label:plays.newHint"><span aria-hidden="true">➕</span> <span class="plays__action-name" data-i18n="plays.new">Nueva</span></button>
+                                <button type="button" class="btn btn-outline-primary plays__action" id="plays-edit" title="Editar esta jugada"
+                                    aria-label="Editar esta jugada" data-i18n-attr="title:plays.editHint;aria-label:plays.editHint" hidden><span aria-hidden="true">✏️</span> <span class="plays__action-name" data-i18n="plays.edit">Editar</span></button>
+                                <button type="button" class="btn btn-outline-danger plays__action" id="plays-delete" title="Borrar esta jugada"
+                                    aria-label="Borrar esta jugada" data-i18n-attr="title:plays.deleteHint;aria-label:plays.deleteHint" hidden><span aria-hidden="true">🗑️</span></button>
+                            </div>
+                        </div>
+                        <p class="plays__summary mb-0" id="plays-summary"></p>
+                        <div class="alert alert-info mb-0" id="plays-notice" role="status" data-i18n="plays.onlyBeach" hidden>Las jugadas básicas son de playa 2×2. En esta modalidad puedes crear las tuyas con «➕ Nueva».</div>
+                    </div>
+                    <!-- Editor de jugadas propias: nombre y ayuda (el título lo pone board-editor.js) -->
+                    <div class="d-flex flex-column gap-2" id="editor-head" hidden>
+                        <h3 class="h6 fw-bold mb-0" id="editor-title"></h3>
+                        <label class="visually-hidden" for="editor-name" data-i18n="plays.editor.name">Nombre de la jugada</label>
+                        <input type="text" class="form-control" id="editor-name" maxlength="60" autocomplete="off"
+                            placeholder="Ej.: Side-out por la línea" data-i18n-attr="placeholder:plays.editor.namePlaceholder">
+                        <p class="editor__hint mb-0" data-i18n="plays.editor.hint">Arrastra jugadores y balón a donde estarán en este paso. Toca a un jugador para darle el balón, o la cancha para llevarlo ahí. Añade un paso por cada toque.</p>
+                    </div>
                 </div>
 
                 <div class="court-stage">
@@ -693,38 +714,51 @@
                         </div>
                 </div>
 
-                <!-- Modo «Jugadas»: paso en curso con su explicación, reproductor y quién es quién -->
+                <!-- Modo «Jugadas»: paso en curso con su explicación, reproductor (de #tpl-play-controls, lo
+                     monta js/ui/play-player.js) y quién es quién -->
                 <div class="d-flex flex-column gap-2" id="plays-foot" data-board-mode="plays" hidden>
-                    <div class="plays__caption" id="plays-caption" aria-live="polite">
-                        <p class="plays__phase mb-1"><span class="plays__step" id="plays-step"></span> <strong id="plays-phase"></strong></p>
-                        <p class="plays__text mb-0" id="plays-text"></p>
+                    <div class="d-flex flex-column gap-2" id="plays-view">
+                        <div class="d-flex flex-column gap-2" id="plays-player"></div>
+                        <div class="plays__legend" id="plays-legend" role="list" aria-label="Quién es quién" data-i18n-attr="aria-label:plays.legend"></div>
                     </div>
-                    <div class="plays__controls">
-                        <button type="button" class="btn btn-outline-secondary plays__btn" id="plays-restart" title="Volver al inicio" aria-label="Volver al inicio"
-                            data-i18n-attr="title:plays.restart;aria-label:plays.restart"><span aria-hidden="true">⏮️</span></button>
-                        <!-- Icono, texto y aria-label los pone board-plays.js (Reproducir ↔ Pausar) -->
-                        <button type="button" class="btn btn-primary plays__btn" id="plays-toggle" title="Reproducir o pausar (Espacio)"
-                            data-i18n-attr="title:plays.playHint"><span aria-hidden="true" id="plays-toggle-icon">▶️</span> <span class="plays__btn-name" id="plays-toggle-label">Reproducir</span></button>
-                        <input type="range" class="form-range plays__scrubber" id="plays-scrubber" min="0" max="7" step="0.02" value="0"
-                            aria-label="Momento de la jugada" data-i18n-attr="aria-label:plays.timeline">
-                        <span class="plays__time" id="plays-time" aria-hidden="true"></span>
-                    </div>
-                    <div class="plays__options">
-                        <!-- Los textos «0,5×»… y sus aria-label dependen del idioma: los pone board-plays.js -->
-                        <div class="btn-group btn-group-sm" role="radiogroup" aria-label="Velocidad" data-i18n-attr="aria-label:plays.speed">
-                            <input class="btn-check" type="radio" name="playsSpeed" id="playsSpeed-slow" value="0.5" autocomplete="off">
-                            <label class="btn btn-outline-primary plays__speed" for="playsSpeed-slow">0,5×</label>
-                            <input class="btn-check" type="radio" name="playsSpeed" id="playsSpeed-normal" value="1" autocomplete="off" checked>
-                            <label class="btn btn-outline-primary plays__speed" for="playsSpeed-normal">1×</label>
-                            <input class="btn-check" type="radio" name="playsSpeed" id="playsSpeed-fast" value="1.5" autocomplete="off">
-                            <label class="btn btn-outline-primary plays__speed" for="playsSpeed-fast">1,5×</label>
+                    <!-- Editor de jugadas propias: pasos, quién toca y con qué gesto, explicación y guardar -->
+                    <div class="d-flex flex-column gap-2" id="editor-foot" hidden>
+                        <div class="editor__steps">
+                            <div class="editor__nav">
+                                <button type="button" class="btn btn-outline-secondary editor__btn" id="editor-prev" title="Paso anterior" aria-label="Paso anterior"
+                                    data-i18n-attr="title:plays.editor.prev;aria-label:plays.editor.prev"><span aria-hidden="true">◀️</span></button>
+                                <strong class="editor__count" id="editor-count" aria-live="polite"></strong>
+                                <button type="button" class="btn btn-outline-secondary editor__btn" id="editor-next" title="Paso siguiente" aria-label="Paso siguiente"
+                                    data-i18n-attr="title:plays.editor.next;aria-label:plays.editor.next"><span aria-hidden="true">▶️</span></button>
+                            </div>
+                            <div class="editor__tools">
+                                <button type="button" class="btn btn-primary editor__btn" id="editor-add" title="Añadir un paso después de este" aria-label="Añadir un paso después de este"
+                                    data-i18n-attr="title:plays.editor.addStepHint;aria-label:plays.editor.addStepHint"><span aria-hidden="true">➕</span> <span class="editor__btn-name" data-i18n="plays.editor.addStep">Paso</span></button>
+                                <button type="button" class="btn btn-outline-danger editor__btn" id="editor-remove" title="Quitar este paso" aria-label="Quitar este paso"
+                                    data-i18n-attr="title:plays.editor.removeStep;aria-label:plays.editor.removeStep"><span aria-hidden="true">🗑️</span></button>
+                                <button type="button" class="btn btn-warning editor__btn" id="editor-undo" title="Deshacer" aria-label="Deshacer"
+                                    data-i18n-attr="title:plays.editor.undo;aria-label:plays.editor.undo"><span aria-hidden="true">↩️</span></button>
+                            </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-primary plays__toggle" id="plays-text-toggle" aria-pressed="true"
-                            title="Mostrar u ocultar la explicación" data-i18n-attr="title:plays.textHint"><span aria-hidden="true">💬</span> <span class="plays__toggle-name" data-i18n="plays.text">Texto</span></button>
-                        <!-- Cambia entre línea, estela y sin trazo: icono, texto y title los pone board-plays.js -->
-                        <button type="button" class="btn btn-sm btn-outline-primary plays__toggle" id="plays-trail"><span aria-hidden="true" id="plays-trail-icon">〰️</span> <span class="plays__toggle-name" id="plays-trail-label">Línea</span></button>
+                        <p class="editor__info mb-0" id="editor-info" aria-live="polite"></p>
+                        <div class="editor__fields">
+                            <div class="editor__field">
+                                <label class="form-label small mb-1 editor__label" for="editor-touch" data-i18n="plays.editor.touch">Toca el balón</label>
+                                <select class="form-select form-select-sm" id="editor-touch"></select>
+                            </div>
+                            <div class="editor__field">
+                                <label class="form-label small mb-1 editor__label" for="editor-skill" data-i18n="plays.editor.skill">Gesto</label>
+                                <select class="form-select form-select-sm" id="editor-skill"></select>
+                            </div>
+                        </div>
+                        <label class="visually-hidden" for="editor-text" data-i18n="plays.editor.text">Explicación de este paso</label>
+                        <input type="text" class="form-control form-control-sm" id="editor-text" maxlength="200" autocomplete="off"
+                            placeholder="Opcional: qué pasa en este paso" data-i18n-attr="placeholder:plays.editor.textPlaceholder">
+                        <div class="editor__actions">
+                            <button type="button" class="btn btn-outline-secondary editor__action" id="editor-cancel" data-i18n="plays.editor.cancel">Cancelar</button>
+                            <button type="button" class="btn btn-success editor__action" id="editor-save"><span aria-hidden="true">💾</span> <span data-i18n="plays.editor.save">Guardar</span></button>
+                        </div>
                     </div>
-                    <div class="plays__legend" id="plays-legend" role="list" aria-label="Quién es quién" data-i18n-attr="aria-label:plays.legend"></div>
                 </div>
 
                 <div class="board__actions" data-board-mode="draw">
@@ -833,6 +867,10 @@
                     <!-- Estadísticas de TORNEO: generadas por stats-view.js → renderTournamentStats() -->
                     <div class="col-12" id="stats-tournament-sections" hidden>
                         <div class="row g-4" id="stats-tournament-body"></div>
+                        <!-- Jugadas tipo de cada equipo en todo el torneo (js/views/stats-patterns.js) -->
+                        <div class="card card--glass mt-4" id="patterns-tournament-card" hidden>
+                            <div class="card-body" id="patterns-tournament"></div>
+                        </div>
                     </div>
 
                     <div class="col-12 col-md-6 stats__match-only">
@@ -1051,6 +1089,62 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Jugadas del partido: cada punto anotado, reconstruido y animado (js/views/stats-replay.js).
+                         El cuerpo (#replay-body) pasa a #replay-dialog para verlo en grande y vuelve al cerrarlo -->
+                    <div class="col-12 stats__match-only">
+                        <div class="card card--glass">
+                            <div class="card-body vstack gap-3" id="replay-card">
+                                <div class="d-flex align-items-start justify-content-between gap-2">
+                                    <h2 class="section-title flex-grow-1" data-i18n="replay.title">🎬 Jugadas del partido</h2>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="replay-expand"
+                                        title="Ver la jugada en grande" aria-label="Ver la jugada en grande"
+                                        data-i18n-attr="title:replay.expand;aria-label:replay.expand" hidden>⛶</button>
+                                </div>
+                                <p class="small text-body-secondary text-center mb-0" data-i18n="replay.hint">
+                                    Cada punto anotado, reconstruido y animado. Lo anotado (quién, gesto, dónde cayó y, en Swipe, desde dónde se golpeó) se dibuja tal cual; los toques intermedios y las posiciones son lo típico del vóley playa y van marcados como estimados. Respeta los filtros de arriba.
+                                </p>
+                                <p class="text-center text-body-secondary py-3 mb-0" id="replay-empty" hidden></p>
+                                <div class="replay vstack gap-2" id="replay-body" hidden>
+                                    <div class="replay__nav">
+                                        <button type="button" class="btn btn-outline-secondary replay__btn" id="replay-prev" title="Punto anterior" aria-label="Punto anterior"
+                                            data-i18n-attr="title:replay.prev;aria-label:replay.prev"><span aria-hidden="true">◀️</span></button>
+                                        <div class="replay__meta">
+                                            <strong class="replay__counter" id="replay-counter"></strong>
+                                            <span class="replay__summary" id="replay-summary"></span>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-secondary replay__btn" id="replay-next" title="Punto siguiente" aria-label="Punto siguiente"
+                                            data-i18n-attr="title:replay.next;aria-label:replay.next"><span aria-hidden="true">▶️</span></button>
+                                    </div>
+                                    <div class="replay__badges">
+                                        <span class="replay__quality" id="replay-quality"></span>
+                                        <div class="form-check form-switch mb-0" title="Al acabar un punto, pasar solo al siguiente" data-i18n-attr="title:replay.chainHint">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="replay-chain">
+                                            <label class="form-check-label small" for="replay-chain" data-i18n="replay.chain">Encadenar</label>
+                                        </div>
+                                    </div>
+                                    <div class="alert alert-warning small py-2 mb-0" id="replay-inconsistent" role="status" data-i18n="replay.inconsistent" hidden>⚠️ Lo anotado no cuadra con dónde cayó el balón: se dibuja tal cual.</div>
+                                    <div class="replay__stage" id="replay-stage">
+                                        <svg class="replay__surface" id="replay-surface" role="img" aria-label="Jugada reconstruida del punto"
+                                            data-i18n-attr="aria-label:replay.surface"></svg>
+                                    </div>
+                                    <div class="d-flex flex-column gap-2" id="replay-player"></div>
+                                    <div class="replay__key">
+                                        <span class="replay__key-item"><span class="replay__line" aria-hidden="true"></span> <span data-i18n="replay.keyRecorded">Anotado</span></span>
+                                        <span class="replay__key-item"><span class="replay__line replay__line--estimated" aria-hidden="true"></span> <span data-i18n="replay.keyEstimated">Estimado</span></span>
+                                    </div>
+                                    <div class="plays__legend" id="replay-legend" role="list" aria-label="Quién es quién" data-i18n-attr="aria-label:plays.legend"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Jugadas tipo del partido: patrones de cada equipo (js/views/stats-patterns.js, de #tpl-patterns) -->
+                    <div class="col-12 stats__match-only">
+                        <div class="card card--glass">
+                            <div class="card-body" id="patterns-match"></div>
                         </div>
                     </div>
 
@@ -1492,6 +1586,65 @@
         </div>
     </template>
 
+    <!-- Reproductor de jugadas animadas (Pizarra y Stats): lo clona js/ui/play-player.js, que cambia
+         «__» de id, for y name por un prefijo propio. Iconos, textos de velocidad y aria-label los pone él -->
+    <!-- Jugadas tipo (Stats: partido y torneo). La clona js/views/stats-patterns.js; «__» se cambia por su prefijo -->
+    <template id="tpl-patterns">
+        <div class="vstack gap-3">
+            <h2 class="section-title" data-i18n="patterns.title">🧩 Jugadas tipo</h2>
+            <p class="small text-body-secondary text-center mb-0" data-pattern="hint"></p>
+            <div class="patterns__filters">
+                <label class="visually-hidden" for="__-team" data-i18n="patterns.team">Equipo</label>
+                <select class="form-select form-select-sm patterns__team" id="__-team" data-pattern="team"></select>
+                <div class="btn-group btn-group-sm patterns__kinds" role="radiogroup" aria-label="Qué jugadas" data-i18n-attr="aria-label:patterns.kinds">
+                    <input type="radio" class="btn-check" name="__-kind" id="__-kind-won" value="won" data-pattern="kind" checked>
+                    <label class="btn btn-outline-success" for="__-kind-won" data-i18n="patterns.won">✔ Así gana sus puntos</label>
+                    <input type="radio" class="btn-check" name="__-kind" id="__-kind-lost" value="lost" data-pattern="kind">
+                    <label class="btn btn-outline-danger" for="__-kind-lost" data-i18n="patterns.lost">✖ Así falla</label>
+                </div>
+            </div>
+            <p class="text-center text-body-secondary py-2 mb-0" data-pattern="empty" hidden></p>
+            <div class="patterns__list" data-pattern="list" role="list"></div>
+            <p class="small text-body-secondary text-center mb-0" data-pattern="note" hidden></p>
+            <div class="d-flex flex-column gap-2" data-pattern="view" hidden>
+                <div class="replay__stage">
+                    <svg class="replay__surface" data-pattern="surface" role="img" aria-label="Jugada promedio del patrón"
+                        data-i18n-attr="aria-label:patterns.surface"></svg>
+                </div>
+                <div class="d-flex flex-column gap-2" data-pattern="player"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="tpl-play-controls">
+        <div class="plays__caption" data-play="caption" aria-live="polite">
+            <p class="plays__phase mb-1"><span class="plays__step" data-play="step"></span> <strong data-play="phase"></strong></p>
+            <p class="plays__text mb-0" data-play="text"></p>
+        </div>
+        <div class="plays__controls" data-play="controls">
+            <button type="button" class="btn btn-outline-secondary plays__btn" data-play="restart" title="Volver al inicio" aria-label="Volver al inicio"
+                data-i18n-attr="title:plays.restart;aria-label:plays.restart"><span aria-hidden="true">⏮️</span></button>
+            <button type="button" class="btn btn-primary plays__btn" data-play="toggle" title="Reproducir o pausar (Espacio)"
+                data-i18n-attr="title:plays.playHint"><span aria-hidden="true" data-play="toggle-icon">▶️</span> <span class="plays__btn-name" data-play="toggle-label">Reproducir</span></button>
+            <input type="range" class="form-range plays__scrubber" data-play="scrubber" min="0" max="7" step="0.02" value="0"
+                aria-label="Momento de la jugada" data-i18n-attr="aria-label:plays.timeline">
+            <span class="plays__time" data-play="time" aria-hidden="true"></span>
+        </div>
+        <div class="plays__options">
+            <div class="btn-group btn-group-sm" role="radiogroup" aria-label="Velocidad" data-i18n-attr="aria-label:plays.speed">
+                <input class="btn-check" type="radio" name="__-speed" id="__-speed-slow" value="0.5" autocomplete="off" data-play="speed">
+                <label class="btn btn-outline-primary plays__speed" for="__-speed-slow">0,5×</label>
+                <input class="btn-check" type="radio" name="__-speed" id="__-speed-normal" value="1" autocomplete="off" data-play="speed" checked>
+                <label class="btn btn-outline-primary plays__speed" for="__-speed-normal">1×</label>
+                <input class="btn-check" type="radio" name="__-speed" id="__-speed-fast" value="1.5" autocomplete="off" data-play="speed">
+                <label class="btn btn-outline-primary plays__speed" for="__-speed-fast">1,5×</label>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-primary plays__toggle" data-play="text-toggle" aria-pressed="true"
+                title="Mostrar u ocultar la explicación" data-i18n-attr="title:plays.textHint"><span aria-hidden="true">💬</span> <span class="plays__toggle-name" data-i18n="plays.text">Texto</span></button>
+            <button type="button" class="btn btn-sm btn-outline-primary plays__toggle" data-play="trail"><span aria-hidden="true" data-play="trail-icon">〰️</span> <span class="plays__toggle-name" data-play="trail-label">Línea</span></button>
+        </div>
+    </template>
+
     <!-- Botón 🎲 que config-view pone detrás de cada input de nombre (nombre al azar) -->
     <!-- Un jugador del formulario de Config (config-view.js pone id, etiqueta y textos) -->
     <template id="tpl-config-player">
@@ -1720,6 +1873,15 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </dialog>
+
+    <!-- Jugada del partido en grande (Stats). stats-replay.js mueve aquí #replay-body y lo devuelve al cerrar -->
+    <dialog id="replay-dialog" class="app-dialog app-dialog--full" aria-labelledby="replay-dialog-title">
+        <div class="app-dialog__panel app-dialog__panel--full" id="replay-dialog-panel">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <h2 id="replay-dialog-title" class="h5 fw-bold mb-0 pe-5" data-i18n="replay.title">🎬 Jugadas del partido</h2>
         </div>
     </dialog>
 
@@ -1998,8 +2160,11 @@
     <script src="js/core/random-names.js" defer></script>
     <script src="js/core/board.js" defer></script>
     <script src="js/core/plays.js" defer></script>
+    <script src="js/core/rally-replay.js" defer></script>
+    <script src="js/core/custom-plays.js" defer></script>
     <script src="js/core/tournament-stats.js" defer></script>
     <script src="js/core/ai-coach.js" defer></script>
+    <script src="js/core/rally-patterns.js" defer></script>
 
     <!-- 2. Diccionarios, servicios y estado -->
     <script src="js/i18n/es.js" defer></script>
@@ -2026,6 +2191,7 @@
     <script src="js/ui/court-focus.js" defer></script>
     <script src="js/ui/roster.js" defer></script>
     <script src="js/ui/bracket-tree.js" defer></script>
+    <script src="js/ui/play-player.js" defer></script>
 
     <!-- 4. Vistas (una por pantalla) -->
     <script src="js/views/match-actions.js" defer></script>
@@ -2035,10 +2201,13 @@
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
     <script src="js/views/swipe-view.js" defer></script>
+    <script src="js/views/board-editor.js" defer></script>
     <script src="js/views/board-plays.js" defer></script>
     <script src="js/views/board-view.js" defer></script>
     <script src="js/views/live-view.js" defer></script>
     <script src="js/views/player-dashboard.js" defer></script>
+    <script src="js/views/stats-replay.js" defer></script>
+    <script src="js/views/stats-patterns.js" defer></script>
     <script src="js/views/stats-view.js" defer></script>
 
     <!-- 5. Arranque -->

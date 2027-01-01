@@ -1,402 +1,229 @@
 /**
  * @file board-plays.js
- * @description Modo «Jugadas» de la Pizarra: jugadas básicas animadas y explicadas paso a paso.
+ * @description Modo «Jugadas» de la Pizarra: jugadas básicas animadas y explicadas paso a paso,
+ * y las jugadas propias que arma el entrenador.
  *
- *  - Selector de jugada (las de la modalidad activa; por ahora sólo hay de playa 2×2).
- *  - Sobre la cancha de la pizarra: los jugadores se mueven mirando al balón y muestran su
- *    gesto (con el emoji y el color de SKILLS) cuando lo hacen; el balón vuela con su sombra en
- *    el suelo (cuanto más alto va, más se separa de ella); la trayectoria se pinta con el color
- *    del equipo que tocó cada tramo (o como estela, o nada); cada toque destella y una ✕
- *    marca dónde bota.
- *  - Debajo: el paso en curso con su explicación (se puede ocultar), el reproductor (volver al
- *    inicio, reproducir/pausar con Espacio, barra de tiempo, ← → para moverse, velocidad
- *    0,5× / 1× / 1,5×) y quién es quién. Al acabar se queda un momento quieta y vuelve a empezar.
+ *  - Selector con dos grupos: «Jugadas básicas» (core/plays.js, por ahora de playa 2×2) y «Mis
+ *    jugadas» (core/custom-plays.js, guardadas por modalidad en `voley-plays`).
+ *  - ➕ Nueva abre el editor (board-editor.js) con las fichas de la pizarra en su sitio; ✏️ Editar
+ *    y 🗑️ Borrar sólo aparecen con una jugada propia elegida.
+ *  - La jugada se ve con el reproductor compartido (ui/play-player.js): jugadores que miran al
+ *    balón, gesto con su emoji y color, balón con sombra, trayectoria, paso en curso con su
+ *    explicación, barra de tiempo y velocidad. Debajo, quién es quién (sólo en las básicas).
  *
- * board-view.js decide cuándo se ve (activate / deactivate) y le presta su SVG: esta vista le
- * añade su propia capa y la quita al salir. Los datos y los cálculos están en core/plays.js.
+ * board-view.js decide cuándo se ve (activate / deactivate) y le presta su SVG: el reproductor
+ * y el editor le añaden su propia capa y la quitan al salir.
  */
 (function (root) {
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { byId, qsa } = VP.dom;
+    const { byId } = VP.dom;
     const { escapeHtml } = VP.utils;
     const { t } = VP.i18n;
     const playsCore = VP.plays;
+    const customPlays = VP.customPlays;
     const boardCore = VP.board;
-    const { svgEl } = VP.courtSvg;
-    const { SKILLS, SKILL_COLOR_COUNT } = VP.constants;
+    const { SKILLS } = VP.constants;
 
-    /** Modos de la trayectoria, en el orden en que los recorre su botón. */
-    const TRAIL_MODES = Object.freeze(['line', 'trail', 'off']);
-    const TRAIL_ICONS = Object.freeze({ line: '〰️', trail: '✨', off: '🚫' });
-
-    /** Segundos que se queda en el final antes de volver a empezar. */
-    const END_HOLD = 1.5;
-
-    /** Segundos de vuelo que dibuja la estela y trozos en que se parte para difuminarla. */
-    const TRAIL_SECONDS = 0.7;
-    const TRAIL_PIECES = 6;
-
-    /** Salto de ← / →, en segundos. */
-    const SEEK_STEP = 0.5;
-
-    /** Tiempo máximo por fotograma: al volver a la pestaña la jugada no da un salto. */
-    const MAX_FRAME = 0.1;
+    /** Valor de cada opción del selector: «basic:k1Cross» o «mine:play_…». */
+    const BASIC = 'basic:';
+    const MINE = 'mine:';
 
     const state = {
         active: false,
         svg: null,
+        modalityId: null,
         geometry: null,
-        list: [],
-        play: null,
-        time: 0,
-        playing: false,
-        hold: 0,
-        speed: 1,
-        trail: 'line',
-        showText: true,
         size: 'm',
         compact: false,
-        phase: null
+        /** Jugadas básicas de la modalidad. */
+        basics: [],
+        /** Jugadas propias guardadas (formato de custom-plays) y ya convertidas al del reproductor. */
+        mine: [],
+        minePlays: [],
+        /** Valor del selector de la jugada en pantalla. */
+        selected: null,
+        /** Fichas de la pizarra (para empezar una jugada nueva donde están). */
+        getTokens: null,
+        editing: false
     };
 
-    /** Nodos de la capa SVG de la jugada en pantalla. */
-    let layer = null;
-    let frame = 0;
-    let lastTick = 0;
     let el = {};
+    let player = null;
 
-    const r2 = (n) => Math.round(n * 100) / 100;
-    const reducedMotion = () => root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    /** Atributo `d` de una polilínea (en unidades de pizarra). */
-    const polyline = (points) => points.map((p, i) => `${i ? 'L' : 'M'}${r2(p.x)} ${r2(p.y)}`).join('');
-
-    /** Número con un decimal en el idioma activo («2,5» / «2.5»). */
-    const oneDecimal = (value) => VP.i18n.number(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-    /** Clase de color de un gesto: la de su posición en SKILLS (como skill-chip--cN). */
-    const skillColor = (key) => (SKILLS.findIndex((s) => s.key === key) % SKILL_COLOR_COUNT) + 1;
     const skillEmoji = (key) => SKILLS.find((s) => s.key === key)?.emoji || '';
 
     // ---------------------------------------------------------------------
-    // Capa SVG
+    // Jugadas disponibles
     // ---------------------------------------------------------------------
 
-    /**
-     * Crea la capa de la jugada encima de la cancha: trayectoria, bote, sombra, jugadores,
-     * destello y balón (en ese orden de abajo arriba, para que el balón en el aire quede encima).
-     */
-    function buildLayer() {
-        layer?.root.remove();
-        layer = null;
-        const { play } = state;
-        if (!state.active || !play || !state.svg) return;
-
-        const team = (id) => playsCore.teamOf(play, id).toLowerCase();
-        const segments = play.ball.slice(0, -1).map((touch) => svgEl('path', {}, `plays__path plays__path--${team(touch.by)}`));
-        const ground = svgEl('path', {}, 'plays__ground');
-        const trail = Array.from({ length: TRAIL_PIECES }, () => svgEl('path', {}, 'plays__trail'));
-        const landing = svgEl('path', { d: 'M-2.6 -2.6L2.6 2.6M-2.6 2.6L2.6 -2.6' }, 'plays__landing');
-        const shadow = svgEl('ellipse', { rx: 3.2, ry: 2 }, 'plays__shadow');
-
-        const players = play.players.map((player) => {
-            const side = player.team.toLowerCase();
-            const group = svgEl('g', {}, 'plays__player');
-            const title = svgEl('title');
-            title.textContent = `${player.id} · ${t(`plays.roles.${player.role}`)}`;
-            const facing = svgEl('path', { d: 'M5 -2.7L8.8 0L5 2.7Z' }, `plays__facing plays__facing--${side}`);
-            const label = svgEl('text', { y: 0.4, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, 'board__token-label');
-            label.textContent = player.id;
-            const badge = svgEl('g', { transform: 'translate(5.8 -5.8)' }, 'plays__skill');
-            const emoji = svgEl('text', { y: 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, 'plays__skill-emoji');
-            badge.append(svgEl('circle', { r: 4.2 }, 'plays__skill-dot'), emoji);
-            badge.toggleAttribute('hidden', true);
-            group.append(title, facing, svgEl('circle', { r: 6 }, `board__token-body board__token-body--${side}`), label, badge);
-            return { id: player.id, group, facing, badge, emoji, skill: null };
-        });
-
-        const drop = svgEl('line', {}, 'plays__drop');
-        const ring = svgEl('circle', { r: 3 }, 'plays__ring');
-        const ball = svgEl('g', {}, 'plays__ball');
-        ball.append(svgEl('circle', { r: 3.6 }, 'board__ball'), svgEl('path', { d: 'M-3.6 0Q0 -2 3.6 0M0 -3.6Q-1.6 0 0 3.6' }, 'board__ball-seam'));
-
-        const rootNode = svgEl('g', { 'aria-hidden': 'true' }, 'plays__layer');
-        rootNode.append(ground, ...segments, ...trail, landing, shadow, ...players.map((p) => p.group), drop, ring, ball);
-        state.svg.append(rootNode);
-        layer = { root: rootNode, segments, ground, trail, landing, shadow, players, drop, ring, ball };
+    /** Relee las jugadas de la modalidad (las propias, reparadas por si el guardado es antiguo o está dañado). */
+    function loadLists() {
+        state.basics = playsCore.list(state.modalityId);
+        state.mine = customPlays.sanitizeList(VP.storage.getCustomPlays(state.modalityId), state.modalityId);
+        state.minePlays = state.mine.map((play) => customPlays.toPlay(play));
     }
 
-    /** Dibuja la jugada en el instante `state.time` (sólo cambia atributos: nada se recrea). */
-    function draw() {
-        if (!layer) return;
-        const { play, time, geometry } = state;
-        const scale = boardCore.SIZES[state.size];
-        const toBoard = (point) => playsCore.toBoard(point, geometry);
-        const inAir = (point) => playsCore.projectBall(point, geometry);
-
-        const ballAt = playsCore.sampleBall(play, time);
-        const ballGround = toBoard(ballAt);
-        const ballAir = inAir(ballAt);
-
-        // Jugadores: posición, hacia dónde miran (al balón) y su gesto si lo están haciendo
-        layer.players.forEach((player) => {
-            const at = toBoard(playsCore.samplePlayer(play, player.id, time));
-            player.group.setAttribute('transform', `translate(${r2(at.x)} ${r2(at.y)})${scale === 1 ? '' : ` scale(${scale})`}`);
-            const angle = (Math.atan2(ballGround.y - at.y, ballGround.x - at.x) * 180) / Math.PI;
-            player.facing.setAttribute('transform', `rotate(${Math.round(angle)})`);
-            const skill = playsCore.skillAt(play, player.id, time);
-            if (skill !== player.skill) {
-                player.skill = skill;
-                player.badge.toggleAttribute('hidden', !skill);
-                if (skill) {
-                    player.badge.setAttribute('class', `plays__skill plays__skill--c${skillColor(skill)}`);
-                    player.emoji.textContent = skillEmoji(skill);
-                }
-            }
-        });
-
-        // Balón: en el aire, con su sombra en el suelo y una línea que las une
-        const high = ballAt.z * 0.08;
-        layer.ball.setAttribute('transform', `translate(${r2(ballAir.x)} ${r2(ballAir.y)}) scale(${r2((1 + high) * scale)})`);
-        layer.shadow.setAttribute('transform', `translate(${r2(ballGround.x)} ${r2(ballGround.y)}) scale(${r2(Math.max(0.55, 1 - high) * scale)})`);
-        layer.drop.toggleAttribute('hidden', ballAt.z < 0.2);
-        layer.drop.setAttribute('x1', r2(ballGround.x));
-        layer.drop.setAttribute('y1', r2(ballGround.y));
-        layer.drop.setAttribute('x2', r2(ballAir.x));
-        layer.drop.setAttribute('y2', r2(ballAir.y));
-
-        drawTrajectory();
-
-        // Destello del último toque
-        const contact = playsCore.contactAt(play, time);
-        layer.ring.toggleAttribute('hidden', !contact);
-        if (contact) {
-            const [x, y, z] = contact.at;
-            const at = inAir({ x, y, z });
-            layer.ring.setAttribute('cx', r2(at.x));
-            layer.ring.setAttribute('cy', r2(at.y));
-            layer.ring.setAttribute('r', r2((3.6 + contact.progress * 6) * scale));
-            layer.ring.setAttribute('stroke-opacity', r2((1 - contact.progress) ** 1.5));
-        }
-
-        // Dónde bota, desde que bota
-        const landing = playsCore.landingOf(play);
-        const landed = Boolean(landing) && time >= landing.t;
-        layer.landing.toggleAttribute('hidden', !landed);
-        if (landed) {
-            const at = toBoard(landing);
-            layer.landing.setAttribute('transform', `translate(${r2(at.x)} ${r2(at.y)}) scale(${scale})`);
-        }
-
-        renderTime();
-        const phase = playsCore.phaseAt(play, time);
-        if (phase !== state.phase) {
-            state.phase = phase;
-            renderCaption();
-        }
+    /** Jugada del reproductor de un valor del selector (o null). */
+    function playOf(value) {
+        if (!value) return null;
+        if (value.startsWith(BASIC)) return state.basics.find((play) => play.id === value.slice(BASIC.length)) || null;
+        if (value.startsWith(MINE)) return state.minePlays.find((play) => play.id === value.slice(MINE.length)) || null;
+        return null;
     }
 
-    /**
-     * Trayectoria hasta el instante actual: cada tramo con el color del equipo que tocó y su
-     * huella en el suelo («Línea»), sólo el último trozo de vuelo difuminado («Estela») o nada.
-     */
-    function drawTrajectory() {
-        const { play, time, geometry, trail } = state;
-        const inAir = (point) => playsCore.projectBall(point, geometry);
-        const line = trail === 'line';
-        layer.segments.forEach((path, i) => {
-            const from = play.ball[i].t;
-            const visible = line && time > from;
-            path.toggleAttribute('hidden', !visible);
-            if (visible) path.setAttribute('d', polyline(playsCore.ballPath(play, from, Math.min(time, play.ball[i + 1].t)).map(inAir)));
-        });
-        layer.ground.toggleAttribute('hidden', !line);
-        if (line) layer.ground.setAttribute('d', polyline(playsCore.ballPath(play, 0, time, 0.1).map((p) => playsCore.toBoard(p, geometry))));
+    const valueOf = (play) => (play ? `${play.custom ? MINE : BASIC}${play.id}` : null);
+    const currentPlay = () => playOf(state.selected);
+    const currentCustom = () => {
+        const play = currentPlay();
+        return play?.custom ? state.mine.find((item) => item.id === play.id) || null : null;
+    };
 
-        const showTrail = trail === 'trail' && time > 0;
-        layer.trail.forEach((piece) => piece.toggleAttribute('hidden', !showTrail));
-        if (!showTrail) return;
-        const points = playsCore.ballPath(play, time - TRAIL_SECONDS, time, 0.02).map(inAir);
-        const size = Math.max(2, Math.ceil(points.length / TRAIL_PIECES));
-        layer.trail.forEach((piece, i) => {
-            const chunk = points.slice(i * size, (i + 1) * size + 1);
-            piece.toggleAttribute('hidden', chunk.length < 2);
-            piece.setAttribute('d', polyline(chunk));
-            piece.setAttribute('stroke-opacity', r2(((i + 1) / TRAIL_PIECES) ** 1.6));
-        });
+    /** Si lo elegido ya no existe (otra modalidad, jugada borrada), la primera que haya. */
+    function ensureSelection() {
+        if (playOf(state.selected)) return;
+        state.selected = valueOf(state.basics[0] || state.minePlays[0] || null);
     }
 
     // ---------------------------------------------------------------------
-    // Textos y controles
+    // Textos
     // ---------------------------------------------------------------------
 
-    const itemKey = (key) => `plays.items.${state.play.id}.${key}`;
+    const itemKey = (play, key) => `plays.items.${play.id}.${key}`;
 
-    /** Paso en curso y su explicación (la región es aria-live: sólo se toca al cambiar de paso). */
-    function renderCaption() {
-        el.caption.hidden = !state.showText || !state.play;
-        if (!state.play) return;
-        const index = Math.max(0, state.phase ?? 0);
-        el.step.textContent = t('plays.step', { current: index + 1, total: state.play.phases.length });
-        el.phase.textContent = t(itemKey(`phase${index + 1}`));
-        el.text.textContent = t(itemKey(`caption${index + 1}`));
+    /** Título del paso de una jugada propia: quién toca y con qué gesto, o el bote. */
+    function customStepTitle(play, index) {
+        const touch = play.ball[index];
+        if (!touch) return '';
+        if (touch.by) return t('plays.editor.infoTouch', { emoji: skillEmoji(touch.skill), player: touch.by, skill: VP.i18n.skill(touch.skill) });
+        return index === play.ball.length - 1 && touch.at[2] === 0 ? t('plays.editor.infoLanding') : '';
     }
 
-    function renderTime() {
-        const { time, play } = state;
-        const text = t('plays.time', { current: oneDecimal(time), total: oneDecimal(play.duration) });
-        el.scrubber.max = play.duration;
-        el.scrubber.value = time;
-        el.scrubber.setAttribute('aria-valuetext', text);
-        el.time.textContent = text;
+    /** Texto de cada paso para el reproductor. */
+    function describe(play, index) {
+        if (play.custom) return { title: customStepTitle(play, index), text: play.texts?.[index] || '' };
+        return { title: t(itemKey(play, `phase${index + 1}`)), text: t(itemKey(play, `caption${index + 1}`)) };
     }
 
-    function renderToggle() {
-        el.toggleIcon.textContent = state.playing ? '⏸️' : '▶️';
-        el.toggleLabel.textContent = t(state.playing ? 'plays.pause' : 'plays.play');
-        el.toggle.setAttribute('aria-label', t(state.playing ? 'plays.pause' : 'plays.play'));
+    const nameOf = (play) => play.name || t('plays.defaultName', { number: state.minePlays.indexOf(play) + 1 });
+
+    function option(play, label) {
+        const node = document.createElement('option');
+        node.value = valueOf(play);
+        node.textContent = label;
+        node.selected = node.value === state.selected;
+        return node;
     }
 
-    function renderOptions() {
-        qsa('input[name="playsSpeed"]', el.foot).forEach((input) => {
-            const value = Number(input.value);
-            const label = el.foot.querySelector(`label[for="${input.id}"]`);
-            label.textContent = `${VP.i18n.number(value)}×`;
-            label.setAttribute('aria-label', t('plays.speedValue', { value: VP.i18n.number(value) }));
-            input.checked = value === state.speed;
-        });
-        el.textToggle.setAttribute('aria-pressed', String(state.showText));
-        el.textToggle.classList.toggle('active', state.showText);
-        const mode = t(`plays.trail.${state.trail}`);
-        el.trailIcon.textContent = TRAIL_ICONS[state.trail];
-        el.trailLabel.textContent = mode;
-        el.trailButton.title = t('plays.trailHint', { mode });
-        el.trailButton.setAttribute('aria-label', t('plays.trailHint', { mode }));
+    function group(label, options) {
+        const node = document.createElement('optgroup');
+        node.label = label;
+        node.append(...options);
+        return node;
     }
 
-    /** Selector de jugadas, resumen, quién es quién y explicación, en el idioma activo. */
+    /** Selector, resumen, aviso, botones y quién es quién, en el idioma activo. */
     function renderTexts() {
-        const hasPlays = state.list.length > 0;
-        el.notice.hidden = hasPlays;
-        el.select.hidden = !hasPlays;
-        el.foot.hidden = !hasPlays;
-        el.summary.hidden = !hasPlays || state.compact;
-        renderOptions();
-        if (!hasPlays) return;
-
-        el.select.replaceChildren(
-            ...state.list.map((play, i) => {
-                const option = document.createElement('option');
-                option.value = play.id;
-                option.textContent = t('plays.option', { number: i + 1, name: t(`plays.items.${play.id}.name`) });
-                option.selected = play === state.play;
-                return option;
-            })
-        );
-        el.summary.textContent = t(itemKey('summary'));
-        el.legend.hidden = state.compact;
-        el.legend.innerHTML = state.play.players
-            .map((player) => `<span class="plays__who" role="listitem"><span class="plays__dot plays__dot--${player.team.toLowerCase()}" aria-hidden="true"></span><strong class="plays__id">${escapeHtml(player.id)}</strong> ${escapeHtml(t(`plays.roles.${player.role}`))}</span>`)
-            .join('');
-        renderToggle();
-        renderCaption();
-    }
-
-    // ---------------------------------------------------------------------
-    // Reproducción
-    // ---------------------------------------------------------------------
-
-    function tick(now) {
-        frame = 0;
-        if (!state.playing || !state.play) return;
-        const dt = Math.min(MAX_FRAME, (now - lastTick) / 1000);
-        lastTick = now;
-        const { duration } = state.play;
-        if (state.time >= duration) {
-            // Se queda un momento en el final para ver dónde acabó y vuelve a empezar
-            state.hold += dt;
-            if (state.hold >= END_HOLD) {
-                state.time = 0;
-                state.hold = 0;
-            }
-        } else {
-            state.time = Math.min(duration, state.time + dt * state.speed);
+        const play = currentPlay();
+        const custom = Boolean(play?.custom);
+        const groups = [];
+        if (state.basics.length) {
+            groups.push(group(t('plays.groupBasic'), state.basics.map((item, i) => option(item, t('plays.option', { number: i + 1, name: t(itemKey(item, 'name')) })))));
         }
-        draw();
-        frame = requestAnimationFrame(tick);
+        if (state.minePlays.length) groups.push(group(t('plays.groupMine'), state.minePlays.map((item) => option(item, nameOf(item)))));
+        el.select.replaceChildren(...groups);
+
+        el.select.hidden = !play;
+        // El aviso «las básicas son de playa 2×2» sobra en cuanto hay alguna jugada que ver
+        el.notice.hidden = Boolean(play);
+        el.edit.hidden = !custom;
+        el.remove.hidden = !custom;
+        el.view.hidden = !play;
+        el.summary.hidden = !play || state.compact;
+        el.legend.hidden = !play || custom || state.compact;
+        if (!play) return;
+
+        el.summary.textContent = custom ? t('plays.customSummary', { count: play.phases.length }) : t(itemKey(play, 'summary'));
+        if (!custom) {
+            el.legend.innerHTML = play.players
+                .map((item) => `<span class="plays__who" role="listitem"><span class="plays__dot plays__dot--${item.team.toLowerCase()}" aria-hidden="true"></span><strong class="plays__id">${escapeHtml(item.id)}</strong> ${escapeHtml(t(`plays.roles.${item.role}`))}</span>`)
+                .join('');
+        }
     }
 
-    /**
-     * Desplaza la página lo justo para ver juntos la cancha y el reproductor (en el móvil el
-     * selector de jugada queda arriba y los controles, bajo la barra inferior fija). En
-     * pantalla completa no hace falta: todo está a la vista.
-     */
-    function reveal() {
-        if (state.compact || !state.svg) return;
-        const stage = state.svg.closest('.court-stage') || state.svg;
-        const top = stage.getBoundingClientRect().top;
-        const bottom = el.controls.getBoundingClientRect().bottom;
-        const limit = document.querySelector('.bottom-nav')?.getBoundingClientRect().top ?? root.innerHeight;
-        const margin = 8;
-        let delta = 0;
-        if (bottom > limit - margin) delta = Math.min(bottom - limit + margin, top - margin);
-        else if (top < 0) delta = top - margin;
-        if (Math.abs(delta) > 1) root.scrollBy({ top: delta, behavior: reducedMotion() ? 'auto' : 'smooth' });
-    }
+    // ---------------------------------------------------------------------
+    // Elegir, crear, editar y borrar
+    // ---------------------------------------------------------------------
 
-    function play() {
-        if (!state.play || !state.active) return;
-        if (state.time >= state.play.duration) state.time = 0;
-        state.hold = 0;
-        state.playing = true;
-        lastTick = performance.now();
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(tick);
-        renderToggle();
-        reveal();
-    }
-
-    function pause() {
-        state.playing = false;
-        cancelAnimationFrame(frame);
-        frame = 0;
-        if (el.toggle) renderToggle();
-    }
-
-    const togglePlay = () => (state.playing ? pause() : play());
-
-    /** Lleva la jugada a un instante (pausa, como al arrastrar la barra). */
-    function seek(time) {
-        if (!state.play) return;
-        pause();
-        state.time = Math.min(state.play.duration, Math.max(0, time));
-        state.hold = 0;
-        draw();
-    }
-
-    function restart() {
-        if (!state.play) return;
-        state.time = 0;
-        state.hold = 0;
-        draw();
-    }
-
-    /**
-     * Muestra otra jugada desde el principio. Al elegirla a mano empieza sola (salvo con
-     * «reducir movimiento» en el sistema).
-     */
-    function selectPlay(id, autoplay) {
-        pause();
-        state.play = state.list.find((item) => item.id === id) || state.list[0] || null;
-        state.time = 0;
-        state.hold = 0;
-        state.phase = null;
-        buildLayer();
+    /** Muestra la jugada elegida desde el principio (al elegirla a mano empieza sola). */
+    function select(value, autoplay) {
+        state.selected = value;
+        ensureSelection();
         renderTexts();
-        draw();
-        if (autoplay && !reducedMotion()) play();
+        player.setPlay(currentPlay(), { autoplay });
+    }
+
+    /** Cambia entre el selector con el reproductor y el editor. */
+    function showEditor(editing) {
+        state.editing = editing;
+        el.pick.hidden = editing;
+        el.view.hidden = editing || !currentPlay();
+        byId('editor-head').hidden = !editing;
+        byId('editor-foot').hidden = !editing;
+    }
+
+    /** Abre el editor con una jugada propia (o una nueva si no se da). */
+    function openEditor(custom) {
+        player.detach();
+        showEditor(true);
+        const tokens = state.getTokens?.() || boardCore.defaultTokens(state.modalityId);
+        VP.views.boardEditor.open({
+            svg: state.svg,
+            geometry: state.geometry,
+            modalityId: state.modalityId,
+            size: state.size,
+            compact: state.compact,
+            play: custom,
+            tokens,
+            count: state.mine.length,
+            onClose: closeEditor
+        });
+    }
+
+    /**
+     * Vuelve del editor. Si se guardó, esa jugada queda elegida y se reproduce.
+     * @param {string|null} savedId
+     */
+    function closeEditor(savedId) {
+        showEditor(false);
+        loadLists();
+        if (savedId) state.selected = `${MINE}${savedId}`;
+        ensureSelection();
+        if (!state.active) return;
+        player.attach(state.svg, state.geometry);
+        select(state.selected, Boolean(savedId));
+    }
+
+    async function deleteCurrent() {
+        const custom = currentCustom();
+        if (!custom) return;
+        const ok = await VP.feedback.confirm({
+            title: t('plays.deleteTitle'),
+            message: t('plays.deleteMessage', { name: nameOf(currentPlay()) }),
+            confirmLabel: t('plays.deleteConfirm'),
+            danger: true
+        });
+        if (!ok) return;
+        const list = customPlays.removePlay(state.mine, custom.id);
+        if (!VP.storage.saveCustomPlays(list, state.modalityId)) {
+            VP.feedback.toast(t('plays.editor.notSaved'), { type: 'error' });
+            return;
+        }
+        loadLists();
+        state.selected = valueOf(state.minePlays[0] || null);
+        select(state.selected, false);
+        VP.feedback.toast(t('plays.deleted'), { type: 'success' });
     }
 
     // ---------------------------------------------------------------------
@@ -406,104 +233,96 @@
     /**
      * Muestra el modo «Jugadas» sobre el SVG de la pizarra (al entrar en el modo y cada vez
      * que la pizarra rehace su superficie, p. ej. al cambiar de modalidad).
-     * @param {{svg: SVGSVGElement, modalityId: string, size: string}} options
+     * @param {{svg: SVGSVGElement, modalityId: string, size: string, getTokens?: () => Array}} options
      */
-    function activate({ svg, modalityId, size }) {
+    function activate({ svg, modalityId, size, getTokens }) {
+        const sameModality = modalityId === state.modalityId;
         state.active = true;
         state.svg = svg;
         state.size = boardCore.normalizeSize(size);
+        state.modalityId = modalityId;
         state.geometry = boardCore.getGeometry(modalityId);
-        state.list = playsCore.list(modalityId);
-        selectPlay(state.play?.id, false);
+        state.getTokens = getTokens || null;
+        player.setSize(state.size);
+
+        // Una jugada a medio hacer se conserva al pasar por «Dibujar», pero no al cambiar de modalidad
+        if (state.editing && sameModality && VP.views.boardEditor.isOpen()) {
+            VP.views.boardEditor.attach(svg, state.geometry);
+            return;
+        }
+        if (state.editing) {
+            VP.views.boardEditor.close();
+            showEditor(false);
+        }
+        loadLists();
+        ensureSelection();
+        player.attach(svg, state.geometry);
+        select(state.selected, false);
     }
 
-    /** Sale del modo: para la animación y quita su capa del SVG. */
+    /** Sale del modo: para la animación y quita las capas del SVG (el editor guarda su borrador). */
     function deactivate() {
-        pause();
         state.active = false;
-        layer?.root.remove();
-        layer = null;
+        player?.detach();
+        if (state.editing) VP.views.boardEditor.detach();
     }
+
+    const pause = () => player?.pause();
 
     /** Tamaño «A A A» de la pizarra: las fichas y el balón crecen igual que en el modo dibujo. */
     function setSize(size) {
         state.size = boardCore.normalizeSize(size);
-        draw();
+        player?.setSize(state.size);
+        VP.views.boardEditor.setSize(state.size);
     }
 
     /** En pantalla completa se quitan el resumen y quién es quién: cada píxel es cancha. */
     function setCompact(compact) {
         state.compact = compact;
-        if (state.active) renderTexts();
+        player?.setCompact(compact);
+        VP.views.boardEditor.setCompact(compact);
+        if (state.active && !state.editing) renderTexts();
     }
 
     function init() {
         el = {
-            head: byId('plays-head'),
-            foot: byId('plays-foot'),
+            pick: byId('plays-pick'),
             select: byId('plays-select'),
             summary: byId('plays-summary'),
             notice: byId('plays-notice'),
-            caption: byId('plays-caption'),
-            step: byId('plays-step'),
-            phase: byId('plays-phase'),
-            text: byId('plays-text'),
-            controls: byId('plays-foot').querySelector('.plays__controls'),
-            restart: byId('plays-restart'),
-            toggle: byId('plays-toggle'),
-            toggleIcon: byId('plays-toggle-icon'),
-            toggleLabel: byId('plays-toggle-label'),
-            scrubber: byId('plays-scrubber'),
-            time: byId('plays-time'),
-            textToggle: byId('plays-text-toggle'),
-            trailButton: byId('plays-trail'),
-            trailIcon: byId('plays-trail-icon'),
-            trailLabel: byId('plays-trail-label'),
+            create: byId('plays-new'),
+            edit: byId('plays-edit'),
+            remove: byId('plays-delete'),
+            view: byId('plays-view'),
             legend: byId('plays-legend')
         };
 
-        el.select.addEventListener('change', () => selectPlay(el.select.value, true));
-        el.toggle.addEventListener('click', togglePlay);
-        el.restart.addEventListener('click', restart);
-        el.scrubber.addEventListener('input', () => seek(Number(el.scrubber.value)));
-        qsa('input[name="playsSpeed"]', el.foot).forEach((input) => {
-            input.addEventListener('change', () => {
-                state.speed = Number(input.value);
-            });
-        });
-        el.textToggle.addEventListener('click', () => {
-            state.showText = !state.showText;
-            renderOptions();
-            renderCaption();
-        });
-        el.trailButton.addEventListener('click', () => {
-            state.trail = TRAIL_MODES[(TRAIL_MODES.indexOf(state.trail) + 1) % TRAIL_MODES.length];
-            renderOptions();
-            draw();
+        player = VP.playPlayer.create({
+            controls: byId('plays-player'),
+            prefix: 'plays',
+            describe,
+            titleOf: (item) => (item.role && item.role !== 'custom' ? `${item.id} · ${t(`plays.roles.${item.role}`)}` : item.id)
         });
 
-        // Espacio reproduce o pausa; ← → se mueven medio segundo (fuera de botones y campos,
-        // que ya usan esas teclas)
+        el.select.addEventListener('change', () => select(el.select.value, true));
+        el.create.addEventListener('click', () => openEditor(null));
+        el.edit.addEventListener('click', () => {
+            const custom = currentCustom();
+            if (custom) openEditor(custom);
+        });
+        el.remove.addEventListener('click', deleteCurrent);
+
+        // Espacio reproduce o pausa; ← → se mueven medio segundo (no mientras se edita)
         document.addEventListener('keydown', (event) => {
-            if (!state.active || !state.play || VP.router.getCurrent() !== 'vista-pizarra' || VP.dom.isAnyModalOpen()) return;
-            if (event.target instanceof Element && event.target.closest('input, select, textarea, button, a, [contenteditable]')) return;
-            if (event.key === ' ') {
-                event.preventDefault();
-                togglePlay();
-            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                event.preventDefault();
-                seek(state.time + (event.key === 'ArrowRight' ? SEEK_STEP : -SEEK_STEP));
-            }
+            if (!state.active || state.editing || VP.router.getCurrent() !== 'vista-pizarra' || VP.dom.isAnyModalOpen()) return;
+            player.handleKey(event);
         });
 
         VP.i18n.onChange(() => {
-            if (!state.active) return;
-            buildLayer(); // los títulos de los jugadores van en el SVG
+            if (!state.active || state.editing) return;
             renderTexts();
-            draw();
+            player.refresh();
         });
-        renderOptions();
-        renderToggle();
     }
 
     VP.views = VP.views || {};

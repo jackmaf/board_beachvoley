@@ -28,10 +28,13 @@
         VP.views.kotc.init();
         VP.views.scout.init();
         VP.views.swipe.init();
+        VP.views.boardEditor.init();
         VP.views.boardPlays.init(); // antes que la pizarra, que le presta su SVG
         VP.views.board.init();
         VP.views.live.init();
         VP.views.playerDashboard.init();
+        VP.views.statsReplay.init(); // antes que Stats, que le pasa los puntos en cada repintado
+        VP.views.statsPatterns.init();
         VP.views.stats.init();
 
         // Los accesos a Scout / Marcador sólo se habilitan con un partido en curso

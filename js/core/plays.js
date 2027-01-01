@@ -73,6 +73,32 @@
         Bloqueo: 'rebound'
     });
 
+    /**
+     * Altura típica del balón al tocarlo con cada gesto (m). La usan las jugadas que se arman
+     * solas: las reconstruidas en Stats (core/rally-replay.js) y las propias (core/custom-plays.js).
+     */
+    const CONTACT_Z = Object.freeze({ Saque: 2.8, Antebrazos: 0.8, Dedos: 2.2, Ataque: 3, Toque: 2.9, Garrita: 2.9, Bloqueo: 3 });
+
+    /** Vuelo típico del balón tras cada gesto: [segundos, metros a los que corresponde]. */
+    const FLIGHT = Object.freeze({
+        Saque: Object.freeze([2, 13]),
+        Antebrazos: Object.freeze([1.8, 4]),
+        Dedos: Object.freeze([1.3, 2.5]),
+        Ataque: Object.freeze([0.9, 8]),
+        Toque: Object.freeze([1.5, 8]),
+        Garrita: Object.freeze([1.4, 7]),
+        Bloqueo: Object.freeze([0.9, 3])
+    });
+
+    /**
+     * Segundos de vuelo del balón tras un gesto que recorre `meters` (el de referencia más o
+     * menos un 50 %: un remate largo tarda algo más que uno corto).
+     */
+    function flightTime(skill, meters) {
+        const [seconds, reference] = FLIGHT[skill] || [1.2, 5];
+        return seconds * Math.min(1.5, Math.max(0.75, meters / reference));
+    }
+
     /** Segundos antes y después de un gesto en los que el jugador lo muestra. */
     const SKILL_WINDOW = Object.freeze({ before: 0.35, after: 0.6 });
 
@@ -323,6 +349,12 @@
         return { x: last[1], y: last[2] };
     }
 
+    /**
+     * Red de una jugada: la mitad de su cancha. Las jugadas propias de la Pizarra llevan `court`
+     * (en piso, 9 × 18 m); las de la biblioteca y las de Stats son de playa.
+     */
+    const netYOf = (play) => (play.court?.length ?? COURT.length) / 2;
+
     /** Nombre del arco del tramo que sale de un toque. */
     const arcOf = (touch) => touch.arc || SKILL_ARC[touch.skill] || 'low';
 
@@ -333,17 +365,18 @@
      * @param {number[]} to [x, y, z] del siguiente toque o del bote.
      * @param {string} arc Clave de ARCS.
      * @param {number} [netHeight=NET_HEIGHTS.M]
+     * @param {number} [netY=NET_Y] Dónde está la red (m desde el fondo de A): la mitad de la cancha.
      * @returns {number} Metros.
      */
-    function segmentApex(from, to, arc, netHeight = NET_HEIGHTS.M) {
+    function segmentApex(from, to, arc, netHeight = NET_HEIGHTS.M, netY = NET_Y) {
         if (arc === 'straight') return 0;
         const apex = ARCS[arc] ?? ARCS.low;
         const [, y0, z0] = from;
         const [, y1, z1] = to;
         // Cruza si empieza y acaba en campos distintos (un toque justo en la red, como el
         // bloqueo, no cuenta como cruce)
-        if ((y0 - NET_Y) * (y1 - NET_Y) >= 0) return apex;
-        const u = (NET_Y - y0) / (y1 - y0);
+        if ((y0 - netY) * (y1 - netY) >= 0) return apex;
+        const u = (netY - y0) / (y1 - y0);
         const base = lerp(z0, z1, u);
         // En u = 0 o 1 la parábola no sube: se acota para no pedir una subida infinita
         const needed = (netHeight + NET_MARGIN - base) / Math.max(0.04, 4 * u * (1 - u));
@@ -366,7 +399,7 @@
             if (t <= next.t) {
                 const touch = ball[i - 1];
                 const u = (t - touch.t) / Math.max(1e-6, next.t - touch.t);
-                const apex = segmentApex(touch.at, next.at, arcOf(touch), netHeight);
+                const apex = segmentApex(touch.at, next.at, arcOf(touch), netHeight, netYOf(play));
                 const [x0, y0, z0] = touch.at;
                 const [x1, y1, z1] = next.at;
                 return { x: lerp(x0, x1, u), y: lerp(y0, y1, u), z: Math.max(0, lerp(z0, z1, u) + 4 * apex * u * (1 - u)) };
@@ -566,11 +599,11 @@
      * Punto del suelo en unidades de pizarra (la altura no cuenta: así se dibujan los
      * jugadores y la sombra del balón).
      * @param {{x:number, y:number}} point Metros.
-     * @param {{court:{x:number, y:number, width:number}}} geometry `VP.board.getGeometry('beach-2')`.
+     * @param {{court:{x:number, y:number}}} geometry `VP.board.getGeometry(modalidad)` (10 unidades = 1 m en todas).
      * @returns {{x:number, y:number}}
      */
     function toBoard(point, geometry) {
-        const scale = geometry.court.width / COURT.width;
+        const scale = VP.board.UNITS_PER_METER;
         return { x: geometry.court.x + point.x * scale, y: geometry.court.y + point.y * scale };
     }
 
@@ -591,6 +624,9 @@
         ARCS,
         SKILL_ARC,
         SKILL_WINDOW,
+        CONTACT_Z,
+        FLIGHT,
+        flightTime,
         CONTACT_FLASH,
         HEIGHT_LIFT,
         PLAYS,

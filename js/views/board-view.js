@@ -448,7 +448,8 @@
         if (plays) {
             gesture = null;
             el.live.toggleAttribute('hidden', true);
-            VP.views.boardPlays.activate({ svg: el.svg, modalityId, size });
+            // Una jugada propia nueva empieza con las fichas donde están en la pizarra
+            VP.views.boardPlays.activate({ svg: el.svg, modalityId, size, getTokens: () => state.tokens.map((token) => ({ ...token })) });
         } else {
             VP.views.boardPlays.deactivate();
         }

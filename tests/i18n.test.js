@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { constants, plays } = require('./load-core');
+const { constants, plays, rallyReplay, rallyPatterns } = require('./load-core');
 const es = require('../js/i18n/es.js');
 const en = require('../js/i18n/en.js');
 
@@ -128,7 +128,16 @@ test('las claves dinámicas del dominio están traducidas', () => {
             ...play.phases.flatMap((_, i) => [`plays.items.${play.id}.phase${i + 1}`, `plays.items.${play.id}.caption${i + 1}`])
         ]),
         ...plays.ROLES.map((role) => `plays.roles.${role}`),
-        ...['line', 'trail', 'off'].map((mode) => `plays.trail.${mode}`)
+        ...['line', 'trail', 'off'].map((mode) => `plays.trail.${mode}`),
+        // Jugadas del partido (Stats): título de cada paso, explicación, resultado y calidad
+        ...rallyReplay.STEP_CODES.map((code) => `replay.phase.${code}`),
+        ...['serve', 'serveEstimated', 'receptionGraded', 'receptionEstimated', 'receptionOnly', 'rivalRally', 'defense', 'counter',
+            'final', 'finalDig', 'receptionFinal', 'secondTouch', 'block', 'ace', 'aceReceiver', 'aceDeflect', 'serveError'].map((key) => `replay.caption.${key}`),
+        ...rallyReplay.RESULTS.map((result) => `replay.result.${result}`),
+        ...['full', 'partial'].map((quality) => `replay.quality.${quality}`),
+        // Jugadas tipo (Stats): filas y columnas de la zona de caída y lado desde el que se golpea
+        ...['red', 'medio', 'fondo'].map((row) => `patterns.rows.${row}`),
+        ...rallyPatterns.SIDES.flatMap((side) => [`patterns.cols.${side}`, `patterns.side.${side}`])
     ];
     // Formatos con espacios ("Round Robin") son claves de un nivel: se buscan dentro de su grupo
     const missing = expected.filter((key) => {

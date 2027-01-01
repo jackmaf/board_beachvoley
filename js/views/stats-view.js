@@ -298,6 +298,8 @@
         el.heatmap.innerHTML = '';
         renderTrajectories([], {});
         renderZoneHeat([], {});
+        VP.views.statsReplay.update(null);
+        VP.views.statsPatterns.updateMatch(null);
         el.logBody.innerHTML = `<tr><td colspan="7" class="text-body-secondary py-3">${escapeHtml(t('stats.noLog'))}</td></tr>`;
         el.timelineValue.textContent = t('stats.wholeMatch');
     }
@@ -569,9 +571,15 @@
                 const avatar = isTimeout || !totals[p.jugadorId]
                     ? '—'
                     : `<img class="avatar avatar--sm avatar--team-${row.team.toLowerCase()}" src="${escapeHtml(playerSrc(row.playerName))}" alt="">`;
+                // 🎬 abre el punto en «Jugadas del partido» (sólo los que se pueden reconstruir)
+                const replayIndex = VP.views.statsReplay.indexOf(p);
+                const replayLabel = escapeHtml(t('replay.playPoint', { number: row.pointNumber ?? '-' }));
+                const replay = replayIndex < 0
+                    ? ''
+                    : ` <button type="button" class="btn btn-link btn-sm p-0 align-baseline text-decoration-none" data-replay="${replayIndex}" title="${replayLabel}" aria-label="${replayLabel}">🎬</button>`;
                 return `
                 <tr class="${isTimeout ? 'table-secondary fst-italic' : ''}">
-                    <td>#${row.pointNumber ?? '-'} (Set ${row.setNumber})</td>
+                    <td>#${row.pointNumber ?? '-'} (Set ${row.setNumber})${replay}</td>
                     <td>${avatar}</td>
                     <td class="fw-bold">${escapeHtml(isTimeout ? (row.team === 'A' ? config.teamA : config.teamB) : row.playerName)}</td>
                     <td class="${cellModifier}">${escapeHtml(i18n.describeAction({ tipoAccion: row.kind, actionDetail: row.detail }))}</td>
@@ -1124,6 +1132,7 @@
     function renderTournamentStats() {
         trajectoryViews.tournament = null; // la vuelve a llenar mountTournamentTrajectories() si hay trayectorias
         const tour = tournamentSource ? VP.storage.getTournament(tournamentSource) : null;
+        VP.views.statsPatterns.updateTournament(tour);
         if (!tour) {
             el.tournamentBody.innerHTML = sectionCard(t('tStats.modeTournament'), emptyText(t('tStats.noTournamentsHint')));
             return;
@@ -1157,7 +1166,11 @@
         el.tournamentPicker.hidden = !isTournament;
         el.tournamentSections.hidden = !isTournament;
         el.matchSections.forEach((section) => (section.hidden = isTournament));
-        if (isTournament) stopTimeline();
+        if (isTournament) {
+            stopTimeline();
+            VP.views.statsReplay.pause();
+        }
+        VP.views.statsPatterns.pause(); // la jugada de la tarjeta que se oculta no sigue corriendo
         renderOtherModalities();
     }
 
@@ -1170,7 +1183,8 @@
         }
 
         renderSetPicker(match.points); // antes de filtrar: puede devolver `filters.set` a 'all'
-        const { scope, bySet, visible } = stats.selectPoints(getAnnotatedPoints(match), filters);
+        const annotated = getAnnotatedPoints(match);
+        const { scope, bySet, visible } = stats.selectPoints(annotated, filters);
         const totalsVisible = stats.computePlayerTotals(visible, match.config);
         const totalsBySet = stats.computePlayerTotals(bySet, match.config);
 
@@ -1185,6 +1199,9 @@
         renderHeatmap(visible, totalsBySet);
         renderZoneHeat(visible, match.config);
         renderTrajectories(visible, match.config);
+        // Antes que la bitácora: sus filas preguntan qué puntos se pueden repetir
+        VP.views.statsReplay.update({ config: match.config, points: annotated, visible });
+        VP.views.statsPatterns.updateMatch({ config: match.config, visible });
         renderLog(bySet, visible, totalsBySet, match.config);
     }
 
@@ -1406,7 +1423,14 @@
             if (VP.router.getCurrent() === VIEW_ID) enter();
         });
 
-        VP.router.register(VIEW_ID, { onEnter: enter });
+        // Una jugada del partido no sigue corriendo con Stats fuera de la vista
+        VP.router.register(VIEW_ID, {
+            onEnter: enter,
+            onLeave: () => {
+                VP.views.statsReplay.pause();
+                VP.views.statsPatterns.pause();
+            }
+        });
     }
 
     VP.views = VP.views || {};

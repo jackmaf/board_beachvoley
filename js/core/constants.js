@@ -34,6 +34,7 @@
         PHOTOS: 'voley-photos',              // Fotos de jugadores y duplas (por nombre)
         BOARD: 'voley-board',                // Pizarra táctica (trazos y fichas)
         BOARD_SIZE: 'voley-board-size',      // Tamaño de botones y fichas de la pizarra ('m' | 'l' | 'xl')
+        PLAYS: 'voley-plays',                // Jugadas propias de la Pizarra (por modalidad)
         MODALITY: 'voley-modality'           // Modalidad activa ('beach-2' … 'indoor-6')
     });
 

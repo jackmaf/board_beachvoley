@@ -1,7 +1,9 @@
 # 🏐 Plan: jugadas animadas en la Pizarra
 
 > Análisis de la pizarra 3D de FELTRAINER (`pizarra3d.feltrainer.workers.dev`) y propuesta de qué integrar en Voley Scout.
-> Fecha: 23-12-2026 · Estado: fases 1 a 3 hechas (01-01-2027, en 2D sobre la Pizarra); fases 4 a 6 pendientes.
+> Fecha: 23-12-2026 · Estado: fases 1 a 3 hechas (01-01-2027, en 2D sobre la Pizarra). De la fase 5, hechas las jugadas
+> propias (editor en la Pizarra) y la repetición de los rallies del partido en Stats (ver `docs/plan-simular-jugadas-stats.md`).
+> Pendientes: fase 4, el resto de la 5 (glosario, IA, vídeo) y la 6.
 
 ---
 
