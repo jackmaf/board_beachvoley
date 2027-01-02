@@ -15,7 +15,7 @@
  * y además `origen`: desde dónde se golpeó. La recepción es opcional y cabe en
  * una línea de la hoja: un toque en «3 · 2 · 1 · 0» junto al receptor.
  *
- * También se puede dictar (🎤, js/views/swipe-voice.js): «Ana, ataque del 8 al 14»
+ * También se puede dictar (🎤, js/views/rally-voice.js): «Ana, ataque del 8 al 14»
  * mirando un mapa de zonas numeradas. Lo dictado llega a la misma hoja, con el
  * jugador propuesto marcado, y el punto guarda además la frase (`voice`).
  */
@@ -155,7 +155,7 @@
     /** La frase dictada, si el rally viene del 🎤. */
     function renderVoiceLine() {
         el.voiceLine.hidden = !pending.voice;
-        if (pending.voice) el.voiceLine.textContent = t('swipe.voiceLine', { text: pending.voice.text });
+        if (pending.voice) el.voiceLine.textContent = t('rallyVoice.line', { text: pending.voice.text });
     }
 
     function renderSheet() {
@@ -222,7 +222,7 @@
     }
 
     // ---------------------------------------------------------------------
-    // Dictado (🎤): mapa de zonas numeradas en un diálogo (js/views/swipe-voice.js)
+    // Dictado (🎤): mapa de zonas numeradas en un diálogo (js/views/rally-voice.js)
     // ---------------------------------------------------------------------
 
     function openVoice() {
@@ -232,7 +232,7 @@
             return;
         }
         if (pending) closeSheet();
-        VP.views.swipeVoice.open({ onUse: useVoice });
+        VP.views.rallyVoice.open({ onUse: useVoice });
     }
 
     /**

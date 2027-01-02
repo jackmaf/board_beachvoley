@@ -702,12 +702,11 @@ Match data (JSON):
                 out: 'Landed out',
                 'own-side': 'Did not cross the net'
             },
-            voiceLine: '🎤 “{{text}}”',
             undo: 'Undo',
             timeout: 'Timeout',
             finish: 'Finish'
         },
-        swipeVoice: {
+        rallyVoice: {
             open: 'Dictate the play',
             openShort: 'Dictate',
             openHint: 'Dictate the play using the numbered zones of the court',
@@ -729,7 +728,7 @@ Match data (JSON):
             empty: 'Say or type the play, or tap two zones on the map.',
             player: '👤 {{name}} · {{team}}',
             teamOnly: '👥 {{team}}',
-            noPlayer: '👤 Who? Pick them in the sheet',
+            noPlayer: '👤 Who? Pick them when reviewing',
             route: '📍 {{from}} → {{to}}',
             serveZone: 'serve',
             out: 'out',
@@ -740,7 +739,7 @@ Match data (JSON):
                 team: 'Missing who hit it: say their name or the zone it was hit from.'
             },
             warnings: {
-                ambiguousPlayer: 'Several players sound alike ({{names}}): pick one in the sheet.',
+                ambiguousPlayer: 'Several players sound alike ({{names}}): pick one when reviewing.',
                 badZone: 'There is no zone {{value}}: zones go from 1 to 18.',
                 extraZones: 'Heard {{total}} zones: using the first two.',
                 sideMismatch: 'Zone {{zone}} is on the {{zoneTeam}} side, but {{name}} plays for {{team}}.'
@@ -748,7 +747,52 @@ Match data (JSON):
             register: '✔ Save point',
             registerAs: '✔ Save · {{name}}',
             review: '✏️ Review',
-            reviewHint: 'Open the Swipe sheet to correct it before saving'
+            reviewHint: 'Open the play to correct it before saving',
+            line: '🎤 “{{text}}”'
+        },
+        configVoice: {
+            open: '🎤 Set up by voice',
+            openHint: 'Say the teams, the players and the rules, and the form fills itself in',
+            title: '🎤 Set up the match by voice',
+            examples: 'For example: “{{example}}”',
+            example2: 'Team A is Sharks with Ana and Lucy, team B is Dolphins with John and Sara, best of 3 to 21, third set to 15, Dolphins serve first',
+            exampleN: 'Team A Lions with {{a}}; team B Pumas with {{b}}; best of 5 to 25, Lions serve first',
+            text: 'What you say',
+            textPlaceholder: 'Team A is Sharks with Ana and Lucy…',
+            mic: 'Dictate',
+            micStop: 'Stop',
+            micHint: 'Dictate the setup by voice',
+            listening: 'Listening… say it all and press Stop when you finish.',
+            unsupported: 'This browser cannot take dictation: type the setup.',
+            understood: 'What I understood',
+            empty: 'Say or type the teams, the players and the rules.',
+            more: 'It also understands “4 on 4”, “one set to 15”, “John serves first” or “no side change alerts”. Anything you do not mention stays as it is.',
+            terms: {
+                modality: 'Format',
+                sets: 'Sets',
+                points: 'Points',
+                tiebreak: 'Tie-break',
+                serve: 'Serves',
+                court: 'Court'
+            },
+            sideChangeOn: '🔄 Side change alert',
+            sideChangeOff: 'No side change alert',
+            notes: {
+                setsFromWins: 'First to win {{wins}} sets: best of {{sets}}.'
+            },
+            warnings: {
+                badSets: 'There are no {{value}}-set matches: say 1, 3 or 5.',
+                badPoints: '{{value}} points is not valid: between 1 and 50.',
+                badPlayer: 'There is no player {{number}}: each team has {{size}}.',
+                extraPlayers: 'Too many names for {{team}}: using the first {{size}}.',
+                unknownServer: 'I don’t know which team “{{text}}” is for the serve: say “team A” or “team B”.',
+                ignored: 'I didn’t understand “{{text}}”.',
+                modalityLocked: 'The format cannot change while a match is in progress: it stays {{name}}.',
+                modalityTournament: 'This is a tournament match: the tournament sets the format.',
+                tournamentLocked: 'Tournament match: the tournament sets the team names and the rules (shown crossed out).'
+            },
+            apply: '✔ Fill in the form',
+            applied: 'Done: check the form and press “{{button}}”.'
         },
         focus: {
             enter: 'Big court',

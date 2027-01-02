@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="css/match.css">
     <link rel="stylesheet" href="css/stats.css">
     <link rel="stylesheet" href="css/swipe.css">
+    <link rel="stylesheet" href="css/voice.css">
     <link rel="stylesheet" href="css/board.css">
     <link rel="stylesheet" href="css/prizes.css">
 </head>
@@ -103,6 +104,11 @@
 
                     <!-- Aviso visible cuando el partido pertenece a un torneo -->
                     <p id="config-tournament-notice" class="alert alert-info small py-2 mb-0" hidden></p>
+
+                    <!-- Decir equipos, jugadores y reglas en una frase (js/views/config-voice.js) -->
+                    <button type="button" id="btn-config-voice" class="btn btn-outline-primary w-100"
+                        title="Di los equipos, los jugadores y las reglas, y se rellena el formulario"
+                        data-i18n="configVoice.open" data-i18n-attr="title:configVoice.openHint">🎤 Configurar hablando</button>
 
                     <form id="config-form" class="vstack gap-3" novalidate>
                         <div class="row g-3">
@@ -336,12 +342,16 @@
                     </div>
                 </div>
 
-                <div class="d-flex align-items-center justify-content-center gap-2">
+                <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
                     <p id="scout-set-label" class="scout__set-label mb-0">Set 1</p>
                     <!-- Modo «cancha grande» (js/ui/court-focus.js) -->
                     <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="scout-focus"
-                        aria-pressed="false" title="Agrandar la cancha a pantalla completa"
-                        data-i18n-attr="title:focus.enterHint">⛶ <span data-i18n="focus.enter">Cancha grande</span></button>
+                        aria-pressed="false" title="Agrandar la cancha a pantalla completa" aria-label="Cancha grande"
+                        data-i18n-attr="title:focus.enterHint;aria-label:focus.enter"><span aria-hidden="true">⛶</span> <span class="scout__label" data-i18n="focus.enter">Cancha grande</span></button>
+                    <!-- Dictar el punto mirando un mapa de zonas numeradas (js/views/rally-voice.js) -->
+                    <button type="button" class="btn btn-sm btn-primary text-nowrap" id="scout-voice"
+                        title="Dictar la jugada mirando las zonas numeradas de la cancha" aria-label="Dictar la jugada"
+                        data-i18n-attr="title:rallyVoice.openHint;aria-label:rallyVoice.open"><span aria-hidden="true">🎤</span> <span class="scout__label" data-i18n="rallyVoice.openShort">Dictar</span></button>
                 </div>
 
                 <div class="court-area">
@@ -384,6 +394,8 @@
                     <div class="action-menu" id="player-menu" role="dialog" aria-labelledby="action-menu-title" data-focus-mod="action-menu--wide"
                         hidden>
                         <h3 id="action-menu-title" class="action-menu__title" data-i18n="scout.menuTitle">¿Quién fue el responsable?</h3>
+                        <!-- La frase, si el punto viene del 🎤 (la pinta scout-view.js) -->
+                        <p class="action-menu__voice text-truncate" id="scout-voice-line" hidden></p>
 
                         <!-- Radios con aspecto de botón (.btn-check de Bootstrap) -->
                         <div class="d-flex gap-2" role="radiogroup" aria-label="Tipo de acción"
@@ -484,10 +496,10 @@
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-focus" aria-pressed="false"
                         title="Agrandar la cancha a pantalla completa" aria-label="Cancha grande"
                         data-i18n-attr="title:focus.enterHint;aria-label:focus.enter">⛶</button>
-                    <!-- Dictar el rally mirando un mapa de zonas numeradas (js/views/swipe-voice.js) -->
+                    <!-- Dictar el rally mirando un mapa de zonas numeradas (js/views/rally-voice.js) -->
                     <button type="button" class="btn btn-sm btn-primary" id="swipe-voice"
                         title="Dictar la jugada mirando las zonas numeradas de la cancha" aria-label="Dictar la jugada"
-                        data-i18n-attr="title:swipeVoice.openHint;aria-label:swipeVoice.open"><span aria-hidden="true">🎤</span> <span class="swipe-scout__label" data-i18n="swipeVoice.openShort">Dictar</span></button>
+                        data-i18n-attr="title:rallyVoice.openHint;aria-label:rallyVoice.open"><span aria-hidden="true">🎤</span> <span class="swipe-scout__label" data-i18n="rallyVoice.openShort">Dictar</span></button>
                 </div>
 
                 <div class="court-area swipe-scout__court-area">
@@ -1583,7 +1595,7 @@
                 aria-label="Deshacer" data-i18n-attr="title:swipe.undo;aria-label:swipe.undo">↩️</button>
             <!-- Sólo en Swipe (court-focus.create con onVoice) -->
             <button type="button" class="btn btn-primary btn-sm focus-bar__btn" data-focus="voice" title="Dictar la jugada"
-                aria-label="Dictar la jugada" data-i18n-attr="title:swipeVoice.open;aria-label:swipeVoice.open" hidden>🎤</button>
+                aria-label="Dictar la jugada" data-i18n-attr="title:rallyVoice.open;aria-label:rallyVoice.open" hidden>🎤</button>
             <div class="focus-bar__score">
                 <span class="focus-bar__name text-truncate" data-focus="name-a">Equipo A</span>
                 <span class="focus-bar__serve focus-bar__serve--off" data-focus="serve-a" title="Tiene el saque"
@@ -1952,52 +1964,88 @@
         </div>
     </dialog>
 
-    <!-- Dictar un rally en Swipe mirando las zonas numeradas (js/views/swipe-voice.js + js/ui/zone-map.js) -->
-    <dialog id="swipe-voice-dialog" class="app-dialog app-dialog--wide" aria-labelledby="swipe-voice-title">
-        <div class="app-dialog__panel swipe-voice">
+    <!-- Dictar un rally en Swipe mirando las zonas numeradas (js/views/rally-voice.js + js/ui/zone-map.js) -->
+    <dialog id="rally-voice-dialog" class="app-dialog app-dialog--wide" aria-labelledby="rally-voice-title">
+        <div class="app-dialog__panel voice-panel rally-voice">
             <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
                 data-i18n-attr="aria-label:common.close"></button>
-            <h2 id="swipe-voice-title" class="h5 fw-bold mb-0 pe-5" data-i18n="swipeVoice.title">🎤 Dictar la jugada</h2>
-            <div class="swipe-voice__body">
-                <figure class="swipe-voice__map">
-                    <!-- Nombres de los equipos y sus zonas: los pinta swipe-voice.js -->
-                    <p class="swipe-voice__team swipe-voice__team--a text-truncate" id="swipe-voice-team-a"></p>
+            <h2 id="rally-voice-title" class="h5 fw-bold mb-0 pe-5" data-i18n="rallyVoice.title">🎤 Dictar la jugada</h2>
+            <div class="rally-voice__body">
+                <figure class="rally-voice__map">
+                    <!-- Nombres de los equipos y sus zonas: los pinta rally-voice.js -->
+                    <p class="rally-voice__team rally-voice__team--a text-truncate" id="rally-voice-team-a"></p>
                     <!-- El SVG (cancha + 18 zonas + flecha) lo monta js/ui/zone-map.js -->
-                    <div class="swipe-voice__canvas" id="swipe-voice-map"></div>
-                    <p class="swipe-voice__team swipe-voice__team--b text-truncate" id="swipe-voice-team-b"></p>
-                    <figcaption class="small text-body-secondary text-center" data-i18n="swipeVoice.tapHint">Toca dos zonas: desde y hasta.</figcaption>
+                    <div class="rally-voice__canvas" id="rally-voice-map"></div>
+                    <p class="rally-voice__team rally-voice__team--b text-truncate" id="rally-voice-team-b"></p>
+                    <figcaption class="small text-body-secondary text-center" data-i18n="rallyVoice.tapHint">Toca dos zonas: desde y hasta.</figcaption>
                 </figure>
-                <div class="swipe-voice__side">
-                    <div class="swipe-voice__input">
-                        <label class="visually-hidden" for="swipe-voice-text" data-i18n="swipeVoice.text">Lo que dices</label>
-                        <textarea class="form-control swipe-voice__text" id="swipe-voice-text" rows="2" maxlength="200"
+                <div class="rally-voice__side">
+                    <div class="voice-panel__input">
+                        <label class="visually-hidden" for="rally-voice-text" data-i18n="rallyVoice.text">Lo que dices</label>
+                        <textarea class="form-control voice-panel__text" id="rally-voice-text" rows="2" maxlength="200"
                             autocomplete="off" placeholder="Ana, ataque del 8 al 14"
-                            data-i18n-attr="placeholder:swipeVoice.textPlaceholder"></textarea>
-                        <button type="button" class="btn btn-outline-secondary swipe-voice__mic" id="swipe-voice-mic" aria-pressed="false"
-                            title="Dictar la jugada por voz" data-i18n-attr="title:swipeVoice.micHint"><span aria-hidden="true">🎤</span> <span id="swipe-voice-mic-name">Dictar</span></button>
+                            data-i18n-attr="placeholder:rallyVoice.textPlaceholder"></textarea>
+                        <button type="button" class="btn btn-outline-secondary voice-panel__mic" id="rally-voice-mic" aria-pressed="false"
+                            title="Dictar la jugada por voz" data-i18n-attr="title:rallyVoice.micHint"><span aria-hidden="true">🎤</span> <span id="rally-voice-mic-name">Dictar</span></button>
                     </div>
-                    <p class="small mb-0 swipe-voice__listening" id="swipe-voice-listening" role="status" data-i18n="swipeVoice.listening" hidden>Te escucho… di la jugada de una vez.</p>
-                    <p class="small text-body-secondary mb-0" id="swipe-voice-unsupported" data-i18n="swipeVoice.unsupported" hidden>Este navegador no permite dictar: escribe la jugada.</p>
-                    <section class="swipe-voice__understood" aria-labelledby="swipe-voice-understood-title" aria-live="polite">
-                        <h3 class="h6 fw-bold mb-1" id="swipe-voice-understood-title" data-i18n="swipeVoice.understood">Lo entendido</h3>
-                        <p class="small text-body-secondary mb-0" id="swipe-voice-empty" data-i18n="swipeVoice.empty">Di o escribe la jugada, o toca dos zonas del mapa.</p>
-                        <div id="swipe-voice-understood" hidden>
-                            <ul class="swipe-voice__chips" id="swipe-voice-chips"></ul>
-                            <ul class="swipe-voice__notes" id="swipe-voice-notes" hidden></ul>
+                    <p class="small mb-0 voice-panel__listening" id="rally-voice-listening" role="status" data-i18n="rallyVoice.listening" hidden>Te escucho… di la jugada de una vez.</p>
+                    <p class="small text-body-secondary mb-0" id="rally-voice-unsupported" data-i18n="rallyVoice.unsupported" hidden>Este navegador no permite dictar: escribe la jugada.</p>
+                    <section class="voice-panel__understood" aria-labelledby="rally-voice-understood-title" aria-live="polite">
+                        <h3 class="h6 fw-bold mb-1" id="rally-voice-understood-title" data-i18n="rallyVoice.understood">Lo entendido</h3>
+                        <p class="small text-body-secondary mb-0" id="rally-voice-empty" data-i18n="rallyVoice.empty">Di o escribe la jugada, o toca dos zonas del mapa.</p>
+                        <div id="rally-voice-understood" hidden>
+                            <ul class="rally-voice__chips" id="rally-voice-chips"></ul>
+                            <ul class="voice-panel__notes" id="rally-voice-notes" hidden></ul>
                         </div>
                     </section>
-                    <!-- Ejemplos con los nombres del partido y jugadores: los pinta swipe-voice.js -->
-                    <p class="small text-body-secondary mb-0" id="swipe-voice-examples"></p>
-                    <p class="small text-body-secondary mb-0" id="swipe-voice-players"></p>
+                    <!-- Ejemplos con los nombres del partido y jugadores: los pinta rally-voice.js -->
+                    <p class="small text-body-secondary mb-0" id="rally-voice-examples"></p>
+                    <p class="small text-body-secondary mb-0" id="rally-voice-players"></p>
                     <!-- Fijos abajo del diálogo: en el móvil siempre a la vista -->
-                    <div class="swipe-voice__actions">
-                        <!-- El texto lo pone swipe-voice.js («✔ Registrar · Ana») -->
-                        <button type="button" class="btn btn-success swipe-voice__action" id="swipe-voice-register" disabled>✔ Registrar</button>
-                        <button type="button" class="btn btn-outline-primary swipe-voice__action swipe-voice__action--secondary" id="swipe-voice-review"
-                            title="Abrir la hoja de Swipe para corregir antes de registrar" data-i18n="swipeVoice.review"
-                            data-i18n-attr="title:swipeVoice.reviewHint" disabled>✏️ Revisar</button>
+                    <div class="voice-panel__actions">
+                        <!-- El texto lo pone rally-voice.js («✔ Registrar · Ana») -->
+                        <button type="button" class="btn btn-success voice-panel__action" id="rally-voice-register" disabled>✔ Registrar</button>
+                        <button type="button" class="btn btn-outline-primary voice-panel__action voice-panel__action--secondary" id="rally-voice-review"
+                            title="Abrir la jugada para corregirla antes de registrar" data-i18n="rallyVoice.review"
+                            data-i18n-attr="title:rallyVoice.reviewHint" disabled>✏️ Revisar</button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- «🎤 Configurar hablando» de Config (js/views/config-voice.js) -->
+    <dialog id="config-voice-dialog" class="app-dialog" aria-labelledby="config-voice-title">
+        <div class="app-dialog__panel voice-panel config-voice">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <h2 id="config-voice-title" class="h5 fw-bold mb-0 pe-5" data-i18n="configVoice.title">🎤 Configurar el partido hablando</h2>
+            <!-- Ejemplo con los jugadores de la modalidad: lo pinta config-voice.js -->
+            <p class="small text-body-secondary mb-0" id="config-voice-examples"></p>
+            <div class="voice-panel__input voice-panel__input--stack">
+                <label class="visually-hidden" for="config-voice-text" data-i18n="configVoice.text">Lo que dices</label>
+                <textarea class="form-control voice-panel__text" id="config-voice-text" rows="3" maxlength="800"
+                    autocomplete="off" placeholder="El equipo A es Tiburones con Ana y Lucía…"
+                    data-i18n-attr="placeholder:configVoice.textPlaceholder"></textarea>
+                <button type="button" class="btn btn-outline-secondary voice-panel__mic" id="config-voice-mic" aria-pressed="false"
+                    title="Dictar la configuración por voz" data-i18n-attr="title:configVoice.micHint"><span aria-hidden="true">🎤</span> <span id="config-voice-mic-name">Dictar</span></button>
+            </div>
+            <p class="small mb-0 voice-panel__listening" id="config-voice-listening" role="status" data-i18n="configVoice.listening" hidden>Te escucho… di todo y pulsa Parar al acabar.</p>
+            <p class="small text-body-secondary mb-0" id="config-voice-unsupported" data-i18n="configVoice.unsupported" hidden>Este navegador no permite dictar: escribe la configuración.</p>
+            <section class="voice-panel__understood" aria-labelledby="config-voice-understood-title" aria-live="polite">
+                <h3 class="h6 fw-bold mb-1" id="config-voice-understood-title" data-i18n="configVoice.understood">Lo entendido</h3>
+                <p class="small text-body-secondary mb-0" id="config-voice-empty" data-i18n="configVoice.empty">Di o escribe los equipos, los jugadores y las reglas.</p>
+                <!-- Campo → valor que se va a poner: lo pinta config-voice.js -->
+                <dl class="config-voice__summary" id="config-voice-summary" hidden></dl>
+                <ul class="voice-panel__notes" id="config-voice-notes" hidden></ul>
+            </section>
+            <p class="small text-body-secondary mb-0" data-i18n="configVoice.more">También entiende «4 por 4», «un solo set a 15», «saca primero Juan» o «sin aviso de cambio de cancha». Lo que no digas se queda como está.</p>
+            <!-- Fijos abajo del diálogo: en el móvil siempre a la vista -->
+            <div class="voice-panel__actions">
+                <button type="button" class="btn btn-primary voice-panel__action" id="config-voice-apply" disabled
+                    data-i18n="configVoice.apply">✔ Poner en el formulario</button>
+                <button type="button" class="btn btn-outline-secondary voice-panel__action voice-panel__action--secondary" data-close-modal
+                    data-i18n="common.cancel">Cancelar</button>
             </div>
         </div>
     </dialog>
@@ -2284,6 +2332,7 @@
     <script src="js/core/rally-patterns.js" defer></script>
     <script src="js/core/ai-plays.js" defer></script>
     <script src="js/core/voice-scout.js" defer></script>
+    <script src="js/core/voice-config.js" defer></script>
 
     <!-- 2. Diccionarios, servicios y estado -->
     <script src="js/i18n/es.js" defer></script>
@@ -2318,9 +2367,10 @@
     <script src="js/views/prize-panel.js" defer></script>
     <script src="js/views/tournaments-view.js" defer></script>
     <script src="js/views/kotc-view.js" defer></script>
+    <script src="js/views/config-voice.js" defer></script>
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
-    <script src="js/views/swipe-voice.js" defer></script>
+    <script src="js/views/rally-voice.js" defer></script>
     <script src="js/views/swipe-view.js" defer></script>
     <script src="js/views/board-voice.js" defer></script>
     <script src="js/views/board-editor.js" defer></script>

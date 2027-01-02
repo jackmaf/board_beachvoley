@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { constants, plays, rallyReplay, rallyPatterns } = require('./load-core');
+const { constants, plays, rallyReplay, rallyPatterns, voiceConfig } = require('./load-core');
 const es = require('../js/i18n/es.js');
 const en = require('../js/i18n/en.js');
 
@@ -141,9 +141,13 @@ test('las claves dinámicas del dominio están traducidas', () => {
         // Jugada por voz con IA (Pizarra): errores al leer la respuesta y avisos de lo que se corrigió
         ...['empty', 'noJson', 'badJson', 'noSteps'].map((code) => `plays.voice.errors.${code}`),
         ...['unknownPlayers', 'clamped', 'truncated', 'adjusted', 'oneStep'].map((code) => `plays.voice.warnings.${code}`),
-        // Dictar en Swipe: lo que falta y los avisos de lo entendido
-        ...['landing', 'team'].map((what) => `swipeVoice.missing.${what}`),
-        ...['ambiguousPlayer', 'badZone', 'extraZones', 'sideMismatch'].map((code) => `swipeVoice.warnings.${code}`)
+        // Dictar un punto (Scout y Swipe): lo que falta y los avisos de lo entendido
+        ...['landing', 'team'].map((what) => `rallyVoice.missing.${what}`),
+        ...['ambiguousPlayer', 'badZone', 'extraZones', 'sideMismatch'].map((code) => `rallyVoice.warnings.${code}`),
+        // Configurar hablando (Config): notas y avisos del núcleo y de la vista, sets del resumen
+        'configVoice.notes.setsFromWins',
+        ...['badSets', 'badPoints', 'badPlayer', 'extraPlayers', 'unknownServer', 'ignored'].map((code) => `configVoice.warnings.${code}`),
+        ...voiceConfig.SET_OPTIONS.map((sets) => `config.sets${sets}`)
     ];
     // Formatos con espacios ("Round Robin") son claves de un nivel: se buscan dentro de su grupo
     const missing = expected.filter((key) => {

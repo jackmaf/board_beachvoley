@@ -23,11 +23,12 @@
         VP.dom.initScrollRails();
         VP.router.init();
 
+        VP.views.configVoice.init(); // «🎤 Configurar hablando» del formulario del partido
         VP.views.config.init();
         VP.views.tournaments.init();
         VP.views.kotc.init();
         VP.views.scout.init();
-        VP.views.swipeVoice.init(); // «🎤 Dictar» de Swipe: mapa de zonas numeradas
+        VP.views.rallyVoice.init(); // «🎤 Dictar» de Scout y Swipe: mapa de zonas numeradas
         VP.views.swipe.init();
         VP.views.boardVoice.init(); // «🎤 Dictar con IA» del editor de jugadas propias
         VP.views.boardEditor.init();

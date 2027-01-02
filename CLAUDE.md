@@ -18,9 +18,12 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
 - **Scout táctico**: se toca la cancha donde cayó el balón y se elige jugador, punto/error y gesto técnico.
 - **Scout por gesto («Swipe»)**: se desliza desde donde se golpeó hasta donde cayó; la app propone equipo, punto/error y
   gesto, y un toque en el jugador registra. Cada flecha lleva la inicial de quien golpeó.
-- **Dictar en Swipe (🎤)**: un diálogo con la cancha dividida en 18 zonas numeradas (1-9 campo de A, 10-18 de B); se dice
-  «Ana, ataque del 8 al 14» (o se escribe, o se tocan dos zonas), la app dibuja la flecha y registra o abre la hoja de Swipe.
-  La frase se interpreta en el dispositivo, sin IA.
+- **Dictar un punto (🎤) en Scout y Swipe**: un diálogo con la cancha dividida en 18 zonas numeradas (1-9 campo de A, 10-18
+  de B); se dice «Ana, ataque del 8 al 14» (o se escribe, o se tocan dos zonas), la app dibuja la flecha y registra, o abre el
+  menú de Scout o la hoja de Swipe para revisarlo. La frase se interpreta en el dispositivo, sin IA.
+- **Configurar hablando (🎤, Config)**: «El equipo A es Tiburones con Ana y Lucía, el equipo B es Delfines con Juan y Sara, al
+  mejor de 3 a 21, saca primero Delfines» rellena el formulario del partido (modalidad, equipos, jugadores y dorsales, sets,
+  puntos, tie-break, saque y aviso de cambio de cancha) para revisarlo antes de empezar. También sin IA.
 - **Carriles de scroll** a los lados de la cancha en Scout, Swipe y Pizarra: la página se desplaza sin tocar la cancha.
 - **Cancha grande (⛶)** en Scout y Swipe: la cancha pasa a pantalla completa para acertar mejor dónde cayó el balón, con una
   barra mínima con los dos marcadores, quién saca, Deshacer y Salir.
@@ -82,7 +85,7 @@ voley playa/
 │   │                          court-area--focus + focus-bar (modo «cancha grande»),
 │   │                          trajectory (flechas golpe → caída), trajectory-key,
 │   │                          court-svg (cancha SVG a escala), heat-grid / heat-scale / heat-map,
-│   │                          zone-map (zonas numeradas del dictado de Swipe)
+│   │                          zone-map (zonas numeradas del dictado de un punto)
 │   ├── tournaments.css        tournament-card, team-row, match-card, bracket, manual-set
 │   ├── kotc.css               kotc: pista Queen & King (trono, retador, cola, tabla, historial)
 │   ├── match.css              team-form, sets-tracker, match-clock, scoreboard,
@@ -91,7 +94,9 @@ voley playa/
 │   │                          timeline, player-dash, skill-tile, export-btn
 │   ├── prizes.css             prize-settings, prize-preview, prize-kpi, prize-pool,
 │   │                          prize-award, payment-row
-│   ├── swipe.css              swipe-scout, swipe-score, swipe-zone, swipe-sheet, swipe-voice (diálogo 🎤)
+│   ├── swipe.css              swipe-scout, swipe-score, swipe-zone, swipe-sheet
+│   ├── voice.css              voice-panel (lo común a los diálogos de voz), rally-voice (dictar un punto),
+│   │                          config-voice (configurar hablando)
 │   └── board.css              board: pizarra táctica (herramientas, colores, trazos, fichas)
 │                              + plays: reproductor y capa SVG de las jugadas animadas
 ├── js/
@@ -115,7 +120,8 @@ voley playa/
 │   │   ├── rally-patterns.js  Jugadas tipo: patrones por gesto y zona de caída, jugada promedio, torneo girado al campo A
 │   │   ├── ai-coach.js        Resumen compacto de un partido + enlace al asistente de IA con el prompt (?q=)
 │   │   ├── ai-plays.js        Jugada dictada → prompt para la IA; su respuesta JSON → jugada propia (reparada)
-│   │   └── voice-scout.js     Dictar en Swipe: 18 zonas numeradas y frase («Ana, ataque del 8 al 14») → rally
+│   │   ├── voice-scout.js     Dictar un punto (Scout y Swipe): 18 zonas numeradas y frase («Ana, ataque del 8 al 14») → rally
+│   │   └── voice-config.js    Configurar hablando: frase («equipo A Tiburones con Ana y Lucía, al mejor de 3 a 21») → campos de Config
 │   ├── i18n/                  🌐 Diccionarios (formato i18next): es.js (por defecto) · en.js
 │   ├── services/
 │   │   ├── storage.js         ÚNICO acceso a localStorage + backup (incluye fotos y pizarra)
@@ -135,7 +141,7 @@ voley playa/
 │   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)
 │   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), compartida por Pizarra y mapa de zonas
 │   │   ├── heat-grid.js       Mapa de calor por zonas de 1 m² (celdas, <title>, toque → detalle)
-│   │   ├── zone-map.js        Mapa de las 18 zonas numeradas del dictado de Swipe (toque → zona, flecha)
+│   │   ├── zone-map.js        Mapa de las 18 zonas numeradas del dictado de un punto (toque → zona, flecha)
 │   │   ├── court-focus.js     Modo «cancha grande» de Scout y Swipe (pantalla completa + marcador mínimo)
 │   │   ├── roster.js          Botones de jugador y filas de recepción para N jugadores (Scout y Swipe)
 │   │   ├── bracket-tree.js    Árbol visual SVG de eliminación directa y flujo de grupos (también a pantalla completa)
@@ -148,9 +154,10 @@ voley playa/
 │   │   ├── tournaments-view.js
 │   │   ├── kotc-view.js       Pista en vivo de Queen & King of the Court
 │   │   ├── config-view.js     Formulario del partido (+ 🎲 nombres al azar), tema, backup, IA, borrado total
+│   │   ├── config-voice.js    «🎤 Configurar hablando» de Config: dictado, lo entendido y rellenar el formulario
 │   │   ├── scout-view.js
 │   │   ├── swipe-view.js      Scout por gesto («Swipe»): deslizar golpe → caída + un toque
-│   │   ├── swipe-voice.js     «🎤 Dictar» de Swipe: diálogo con el mapa de zonas, dictado y lo entendido
+│   │   ├── rally-voice.js     «🎤 Dictar» de Scout y Swipe: diálogo con el mapa de zonas, dictado y lo entendido
 │   │   ├── board-view.js      Pizarra táctica: dibujar, flechas, goma, fichas, deshacer, PNG · modos Dibujar/Jugadas
 │   │   ├── board-plays.js     Modo «🎬 Jugadas» de la Pizarra: jugadas básicas y propias con el reproductor compartido
 │   │   ├── board-editor.js    Editor de jugadas propias (pasos, fichas, quién toca, gesto, explicación, guardar)
@@ -165,14 +172,14 @@ voley playa/
 ```
 
 ```mermaid
-pie showData title Líneas por capa (≈37.900)
-    "Vistas JS" : 9412
-    "Núcleo puro JS" : 8043
-    "CSS (BEM)" : 6975
-    "Store + servicios + UI JS" : 4734
-    "Diccionarios i18n" : 3144
-    "Tests" : 3224
-    "index.html" : 2339
+pie showData title Líneas por capa (≈39.500)
+    "Vistas JS" : 9868
+    "Núcleo puro JS" : 8755
+    "CSS (BEM)" : 7072
+    "Store + servicios + UI JS" : 4735
+    "Diccionarios i18n" : 3232
+    "Tests" : 3416
+    "index.html" : 2389
 ```
 
 ---
@@ -186,10 +193,11 @@ flowchart TB
     subgraph V["🖥️ Vistas (js/views) — pintan y escuchan eventos"]
         TV[tournaments-view]
         CV[config-view]
+        CVV[config-voice]
         SV[scout-view]
         LV[live-view]
         SWV[swipe-view]
-        SVV[swipe-voice]
+        SVV[rally-voice]
         KV[kotc-view]
         BV[board-view]
         PLV[board-plays]
@@ -231,6 +239,7 @@ flowchart TB
         TS[tournament-stats]
         SW[swipe-scout]
         VSC[voice-scout]
+        VCF[voice-config]
         BD[board]
         PL[plays]
         CPL[custom-plays]
@@ -253,8 +262,9 @@ flowchart TB
     STV & PD --> SE
     STV --> TS
     SWV --> SW
-    SWV --> SVV --> VSC --> SW
+    SWV & SV --> SVV --> VSC --> SW
     VSC --> APL
+    CV --> CVV --> VCF
     BV --> BD & PLV
     PLV --> PL & BD
     PLV & BEV --> CPL --> PL
@@ -320,7 +330,7 @@ stateDiagram-v2
 | Vista | `data-view` | Notas |
 |---|---|---|
 | Torneos | `vista-torneos` | Siempre disponible |
-| Config | `vista-configuracion` | Partido (con 🎲), tema, recomendaciones con IA, backup, borrado total |
+| Config | `vista-configuracion` | Partido (con 🎲 y «🎤 Configurar hablando»), tema, recomendaciones con IA, backup, borrado total |
 | Marcador | `vista-marcador-vivo` | Habilitada sólo con partido en curso |
 | Scout | `vista-registro` | Habilitada sólo con partido en curso |
 | Swipe | `vista-swipe` | Scout por gesto (prueba, convive con el clásico). Habilitada sólo con partido en curso |
@@ -409,8 +419,8 @@ erDiagram
         string servingTeam "quién sacó el rally"
         object reception "playerId + grade 0-3 (opcional)"
         object coordenadas "% de la cancha (donde cayó)"
-        object origen "% de la cancha, donde se golpeó (sólo Swipe)"
-        object voice "frase dictada y zonas: text, from, to (sólo 🎤 de Swipe)"
+        object origen "% de la cancha, donde se golpeó (Swipe o 🎤)"
+        object voice "frase dictada y zonas: text, from, to (sólo 🎤 de Scout o Swipe)"
         string marcadorMomento
         int setNumber
         int matchSecond
@@ -522,7 +532,8 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
 - **Quién hizo cada flecha:** cada trayectoria parte de un círculo con la inicial del jugador (`swipeScout.playerLabels`: «Ana» → «A»;
   si dos comparten inicial, todas pasan a 2 letras; con nombres idénticos se usa «A1»). Se dibujan las 6 últimas del set,
   atenuadas según su antigüedad (discontinuas = error). El dibujo es de `ui/trajectory.js`, compartido con Stats.
-- **Dictar (🎤, junto a ⛶ y también en la barra de «cancha grande»):** abre `#swipe-voice-dialog` (`views/swipe-voice.js`)
+- **Dictar (🎤, junto a ⛶ y también en la barra de «cancha grande»; igual en el Scout clásico, ver 6.1 ter):** abre
+  `#rally-voice-dialog` (`views/rally-voice.js`, uno solo para las dos vistas, cada una con su `onUse`)
   con la cancha a escala y **18 zonas numeradas** que bajan por la pantalla (`ui/zone-map.js`): 1-9 campo de A, 10-18 de B,
   3 × 3 por campo (las mismas celdas que `aiCoach.landingZone` y las jugadas tipo). Empieza a escuchar solo
   (`voiceInput.dictate` con `continuous: false`: una frase, se para al callar); sin reconocimiento de voz (Firefox) se escribe.
@@ -539,9 +550,23 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
   - **El diálogo:** el mapa marca el origen en violeta y la caída en verde azulado (tonos del mapa de calor), con la flecha y
     la inicial (se acorta en las zonas para no tapar el número; los números van encima). Tocar zonas corrige: sin origen, es
     el origen; luego la caída; con las dos, vuelve a empezar. «Lo entendido» en chips y, fijos abajo, «✔ Registrar · Ana»
-    (Enter) y «✏️ Revisar», que abre la hoja de Swipe con la frase arriba y un aro en el jugador nombrado.
+    (Enter) y «✏️ Revisar», que abre la hoja de Swipe con la frase arriba y un aro en el jugador nombrado. Las piezas comunes
+    con «Configurar hablando» (frase, 🎤, «Lo entendido», avisos y botones fijos) son el bloque `voice-panel` de `voice.css`.
   - El punto guarda además `voice: { text, from, to }` (`registerAction({ …, voice })`, reparado con `sanitizeVoice`): la
     posición es el centro de una zona, no el punto exacto.
+
+### 6.1 ter Dictar un punto en el Scout clásico
+
+El mismo diálogo (`#rally-voice-dialog`) se abre con el 🎤 junto a «⛶ Cancha grande» (`#scout-voice`) y desde la barra de la
+cancha grande (`courtFocus.create({ …, onVoice })`). `scout-view.useVoice`:
+
+- **«✔ Registrar»**: `registerAction` con la caída (`coords`), el origen (`origin`, así el punto sale en las trayectorias y el
+  mapa «Dónde se golpea» de Stats) y la frase (`voice`), como si se hubiera tocado al jugador en el menú.
+- **«✏️ Revisar»**: `openMenu(caída, dictado)` abre el menú de siempre con punto/error y gesto marcados, la frase bajo el
+  título (`action-menu__voice`), un aro en el jugador nombrado (`player-btn--suggested`, con el foco) y, en la cancha, el
+  círculo de la caída y otro violeta en el origen (`court-marker--origin`). Al tocar al jugador se guardan también origen y frase.
+- Por debajo de 520 px «⛶ Cancha grande» y «🎤 Dictar» se quedan en icono (`scout__label`, con `aria-label`) para caber en
+  la línea del set sin quitarle alto a la cancha; por debajo de 360 px el set usa una letra algo menor.
 
 ### 6.2 Motor de reglas
 
@@ -647,7 +672,7 @@ flowchart LR
 - **Análisis por set:** con 2+ sets jugados, la tarjeta superior de Stats muestra «Todo el partido | Set 1 · 21-18 | …»
   (`stats-view.renderSetPicker` + `statsEngine.summarizeSets`). Acota todas las secciones del partido; el set se
   aplica **antes** que la línea de tiempo para que el «Play» recorra sólo ese set. «Limpiar filtros» no lo quita.
-- **Mapa de calor por zonas:** tarjeta con dos mapas a escala, «🏐 Dónde se golpea» (`origen`, sólo Swipe) y «🎯 Dónde cae»
+- **Mapa de calor por zonas:** tarjeta con dos mapas a escala, «🏐 Dónde se golpea» (`origen`: Swipe o 🎤) y «🎯 Dónde cae»
   (`coordenadas` reales). `statsEngine.computeHeatGrid(visible, getCoord)` cuenta jugadas en celdas de 1 m sobre la cancha
   más 2 m de zona libre (12 × 20 celdas; lo que cae más lejos va al borde) con puntos/errores y 5 niveles por intervalos
   iguales sobre 1..máx. `ui/heat-grid.js` lo pinta sobre `ui/court-svg.js`: un tono por mapa (violeta = golpe, verde
@@ -657,7 +682,7 @@ flowchart LR
   lector `aria-live` (en móvil no hay hover). Respeta set, línea de tiempo y filtros.
 - **Trayectorias:** tarjeta «Trayectorias (golpe → caída)» tras el mapa de calor (`stats-view.renderTrajectories`): dibuja las flechas
   de las jugadas **visibles** (respeta set, jugador, gesto y minutos) con la inicial de quien golpeó y una leyenda
-  «A Ana · 2 jugadas». Sólo las tienen los rallies anotados en Swipe (`origen`); sin ellos explica dónde se registran.
+  «A Ana · 2 jugadas». Sólo las tienen los rallies anotados en Swipe o dictados con 🎤 (`origen`); sin ellos explica dónde se registran.
 - **Trayectorias en grande (⛶):** el botón de la tarjeta (y el de la del torneo, ver 6.7) abre `#trajectory-dialog`
   (`app-dialog--full`: ocupa toda la pantalla) con las mismas flechas, título y leyenda (`stats-view.openTrajectoryViewer`).
   La cancha toma el mayor tamaño con proporción 1:2 (`trajectory-viewer`, `container-type: size`). Si cambian los filtros,
@@ -991,6 +1016,47 @@ flowchart LR
   habituales). En modo torneo (`#patterns-tournament-card`, no en Queen & King) junta todos los partidos del torneo y gira al
   campo A las jugadas en las que el equipo era B, como las trayectorias del torneo.
 
+### 6.16 Configurar el partido hablando (Config)
+
+Botón «🎤 Configurar hablando» (`#btn-config-voice`) sobre el formulario de Config. Abre `#config-voice-dialog`
+(`views/config-voice.js`), que escucha hasta «Parar» (`voiceInput.dictate` continuo, lo dicho se suma a lo escrito) o deja
+escribir, y al pulsar «✔ Poner en el formulario» (o Ctrl + Enter) rellena los campos para revisarlos antes de «Empezar
+partido». No llama a ninguna IA.
+
+```mermaid
+flowchart LR
+    T["«equipo a es tiburones el jugador 1 es ana…<br/>a 21 puntos por set 3 sets el mejor de 2»"] --> F["fold: sin tildes ni mayúsculas<br/>(misma longitud que el original)"]
+    F --> R["① readRules: sets, puntos, tie-break,<br/>cambio de cancha, modalidad, dorsales → se tachan"]
+    R --> M["② MARKERS: equipo A · jugador 2 · A1 · con … y … ·<br/>contra · entre … y … · saca primero"]
+    M --> N["valor = texto hasta la siguiente marca<br/>nombre recortado del ORIGINAL y capitalizado"]
+    N --> P["parse → { modality, teamA/B, players, jerseys, maxSets,<br/>ptsNormal, ptsTiebreak, firstServer, sideChangeEnabled, notes, warnings }"]
+    P --> A["config-view.applyDictation<br/>(lo no dicho y lo bloqueado no se tocan)"]
+```
+
+- **Qué entiende** (`core/voice-config.js`, puro, `tests/voice-config.test.js`; español e inglés sea cual sea el idioma):
+  - *Equipos:* «el equipo A es…», «equipo uno / primer equipo / local…», «… y el B es…», «el otro equipo es…»,
+    «Tiburones contra Delfines», «partido entre Brasil y España»; un nombre suelto delante de «con …» o «contra …».
+  - *Jugadores:* «el jugador 1 es…», «la segunda jugadora…», «A1 es Ana» (con espacio, sólo con la letra en mayúscula),
+    «con Ana y Lucía», «jugadores Ana, Lucía y Marta», «los jugadores del equipo B son…», «del equipo B» tras el número.
+    Sin equipo dicho, «jugador 1» repetido pasa al B y en 2×2 «jugador 3» es el primero del B. Una lista sin comas cuyas
+    palabras son justo los huecos libres va una por jugador («Ana Lucía Marta y Sofía» en 4×4). Dorsales: «dorsal 7»,
+    «con el número 7», «camiseta 7» (del jugador que se acaba de nombrar).
+  - *Reglas:* «al mejor de 3 / best of 3», «2 de 3 sets», «gana quien gane 2 sets / first to 2» y «el mejor de 2» (→ 3 sets,
+    con una nota), «un solo set», «3 sets a 21», «21 puntos por set», «sets a 25», «a 21» a secas (desde 5), «tie-break /
+    desempate / el tercero / el último a 15»; «con / sin aviso de cambio de cancha» («cada 7 puntos» no son los puntos del set);
+    «saca primero X» / «X saca primero» / «el saque es para el equipo B» (por equipo, nombre de equipo o de jugador, también
+    los que ya hay en el formulario); «4 por 4», «2x2», «voleibol de piso», «vóley playa» («Playa» o «Arena» sueltas pueden ser
+    un nombre y no cambian la modalidad). Si algo se dice dos veces, manda lo último.
+  - Los números, en cifras o en letra («veintiuno», «twenty-one»). Sets distintos de 1, 3 o 5, puntos fuera de 1-50,
+    jugadores que no existen, nombres de más, quien saca sin reconocer y lo que sobra («No entendí «…»») vuelven como avisos.
+- **El diálogo:** ejemplo con los jugadores de la modalidad, frase + 🎤 (debajo, a todo el ancho: `voice-panel__input--stack`),
+  «Lo entendido» como lista campo → valor (`config-voice__summary`, raya del color de cada equipo) con notas y avisos, y los
+  botones fijos abajo. Lo que no se va a poder poner se ve tachado (`config-voice__locked`).
+- **Qué se toca** (`config-view.applyDictation`): con otra modalidad y sin partido en curso ni de torneo, primero
+  `activeModality.set` (el formulario se vacía con la nueva); luego cada campo dicho, lanzando `input` en los nombres (foto por
+  defecto y etiquetas del saque). En un partido de torneo no se tocan los nombres de las duplas ni las reglas (como
+  `syncTournamentLock`); los jugadores y el saque sí.
+
 ## 7. Convenciones de código
 
 ### CSS — Bootstrap 5.3 + BEM
@@ -1056,8 +1122,8 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 193 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
-                  # Swipe y su dictado por zonas, pizarra, jugadas animadas y propias, jugada por voz con IA, repetición de puntos, jugadas tipo, nombres al
+npm test          # 205 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+                  # Swipe y el dictado de un punto por zonas, configurar hablando, pizarra, jugadas animadas y propias, jugada por voz con IA, repetición de puntos, jugadas tipo, nombres al
                   # azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
 ```
@@ -1071,7 +1137,10 @@ pantalla completa); «🎤 Dictar con IA» (dictado con un reconocimiento de voz
 del asistente, respuestas malas, carga y ↩️, nombres del partido, 3×3 y 6×6, inglés; copiar exige un clic real: un `.click()`
 por CDP no cuenta como gesto del usuario); dictar en Swipe (reconocimiento falso, texto provisional, registrar y revisar en la
 hoja, tocar zonas, saque, fuera, red, Enter, avisos, cancha grande, inglés, 6×6 con dorsal, sin reconocimiento de voz, tema
-oscuro, 320 a 768 px); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
+oscuro, 320 a 768 px); dictar en el Scout clásico (registrar con origen y frase, revisar con el menú marcado y el aro, sin
+jugador, cancelar, cancha grande, fila del set en una línea de 320 a 1200 px); configurar hablando (dictado continuo con texto
+provisional, «Lo entendido», rellenar el formulario, lo no dicho se conserva, cambiar a 4×4, 6×6 con dorsales, avisos, partido
+en curso y de torneo con lo bloqueado tachado, inglés, sin reconocimiento de voz, tema oscuro, 320 a 768 px); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
 torneo); mapas por zonas (celdas, niveles, filtros, tema oscuro); 🎲; y **cada vista a 320, 360,
 375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
 táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
@@ -1098,7 +1167,8 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
 | Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
-| Cambiar lo que entiende el dictado de Swipe | `parse` / `resolve` en `js/core/voice-scout.js` (+ `tests/voice-scout.test.js`): palabras en `NUMBER_WORDS`, `ZONE_MARKERS`, `SPOKEN_SKILLS`, `POINT_WORDS`…; distancias en `BEHIND_BASELINE` / `OUT_BEYOND` / `NET_GAP`; textos `swipeVoice.*` |
+| Cambiar lo que entiende el dictado de un punto (Scout y Swipe) | `parse` / `resolve` en `js/core/voice-scout.js` (+ `tests/voice-scout.test.js`): palabras en `NUMBER_WORDS`, `ZONE_MARKERS`, `SPOKEN_SKILLS`, `POINT_WORDS`…; distancias en `BEHIND_BASELINE` / `OUT_BEYOND` / `NET_GAP`; textos `rallyVoice.*` |
+| Cambiar lo que entiende «Configurar hablando» | `readRules` (sets, puntos, tie-break, cambio de cancha, modalidad, dorsales) y `MARKERS` (equipos, jugadores, listas, «contra», saque) en `js/core/voice-config.js` (+ `tests/voice-config.test.js`); qué se pone en cada campo, `applyDictation` de `config-view.js`; textos `configVoice.*` |
 | Poner «cancha grande» en otra vista con cancha | `VP.courtFocus.create({ area, zone, court, toggle, onUndo })` (la barra sale de `#tpl-focus-bar`) y llamar a `update({ nameA, nameB, scoreA, scoreB, serving, canUndo })` en su `render()`; lo que deba ocultarse en ese modo lleva `data-focus-hide` |
 | Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
 | Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |

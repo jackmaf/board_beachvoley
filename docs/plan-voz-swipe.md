@@ -5,7 +5,9 @@
 > las zonas, y «✔ Registrar» apunta el punto sin pasar por la hoja. Decisiones: números del 1 al 18 seguidos, confirmar con
 > un toque, 9 zonas por campo, el punto guarda la frase (`voice`). El buscador de jugadores es propio de
 > `core/voice-scout.js`, que reconoce nombres por sonido; no se sacó de `ai-plays.js`. Pendientes: fases 2 a 5 (la
-> bitácora de Stats aún no muestra el 🎤).
+> bitácora de Stats aún no muestra el 🎤). Después, a petición del usuario, el mismo diálogo se abre también desde el
+> **Scout clásico** (`views/rally-voice.js`, antes `swipe-voice.js`) y Config tiene su propio dictado para configurar el
+> partido hablando (`core/voice-config.js`, ver CLAUDE.md 6.1 ter y 6.16).
 > Sigue la línea de «🎤 Dictar con IA» de la Pizarra (commit `f7c5d8c`), pero sin pasar por la IA (ver 5).
 
 **La idea:** en Swipe, pulsar 🎤 y decir quién hizo la jugada, desde dónde y hasta dónde fue, y con qué gesto:

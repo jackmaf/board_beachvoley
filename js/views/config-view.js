@@ -1,8 +1,8 @@
 /**
  * @file config-view.js
  * @description Vista "Config": formulario del partido (equipos, jugadores,
- * sus fotos y reglas), tema visual, copia de seguridad, recomendaciones con IA
- * (Gemini, Claude, ChatGPT, DeepSeek o Grok) y borrado total de datos.
+ * sus fotos y reglas, también dictado: js/views/config-voice.js), tema visual, copia de
+ * seguridad, recomendaciones con IA (Gemini, Claude, ChatGPT, DeepSeek o Grok) y borrado total de datos.
  */
 (function (root) {
     'use strict';
@@ -338,6 +338,76 @@
         VP.router.go('vista-configuracion');
     }
 
+    // ---------------------------------------------------------------------
+    // «🎤 Configurar hablando» (js/views/config-voice.js)
+    // ---------------------------------------------------------------------
+
+    /** Lo que hay escrito en el formulario: sirve para entender «saca primero Delfines». */
+    function currentNames() {
+        const players = {};
+        VP.modality.rosterIds(formModality).forEach((id) => {
+            const value = byId(playerInputId(id)).value.trim();
+            if (value) players[id] = value;
+        });
+        return { teamA: byId('input-team-a').value.trim(), teamB: byId('input-team-b').value.trim(), players };
+    }
+
+    /**
+     * Qué se puede cambiar al dictar: la modalidad no, con un partido en curso o de torneo;
+     * las duplas y las reglas tampoco en un partido de torneo (ver syncTournamentLock).
+     */
+    function voiceContext() {
+        const modalityLock = store.hasMatch() ? 'match' : pendingTournamentLink ? 'tournament' : null;
+        return {
+            modality: formModality,
+            modalityLock,
+            tournamentLock: Boolean(pendingTournamentLink) || store.isTournamentMatch(),
+            current: currentNames()
+        };
+    }
+
+    /** Pone un valor y avisa como si se hubiera escrito (foto por defecto y etiquetas del saque). */
+    function setInput(input, value) {
+        if (input.value === value) return;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    /**
+     * Rellena el formulario con lo dictado. Lo que no se dijo se queda como estaba; lo que
+     * fija el torneo no se toca. Con otra modalidad, primero se cambia (el formulario se vacía).
+     * @param {Object} parsed Resultado de `VP.voiceConfig.parse`.
+     */
+    function applyDictation(parsed) {
+        const ctx = voiceContext();
+        if (parsed.modality && parsed.modality !== formModality && !ctx.modalityLock) {
+            VP.activeModality.set(parsed.modality); // → handleModalityChange: formulario de la nueva modalidad
+        }
+        const roster = VP.modality.rosterIds(formModality);
+        if (!ctx.tournamentLock) {
+            if (parsed.teamA) setInput(byId('input-team-a'), parsed.teamA);
+            if (parsed.teamB) setInput(byId('input-team-b'), parsed.teamB);
+        }
+        Object.entries(parsed.players).forEach(([id, name]) => {
+            if (roster.includes(id)) setInput(byId(playerInputId(id)), name);
+        });
+        if (VP.modality.get(formModality).jerseys) {
+            Object.entries(parsed.jerseys).forEach(([id, number]) => {
+                if (roster.includes(id)) byId(jerseyInputId(id)).value = number;
+            });
+        }
+        if (!ctx.tournamentLock) {
+            if (parsed.maxSets) byId('input-max-sets').value = String(parsed.maxSets);
+            if (parsed.ptsNormal) byId('input-pts-normal').value = String(parsed.ptsNormal);
+            if (parsed.ptsTiebreak) byId('input-pts-tiebreak').value = String(parsed.ptsTiebreak);
+            if (parsed.sideChangeEnabled !== null) byId('input-side-change').checked = parsed.sideChangeEnabled;
+        }
+        if (parsed.firstServer) byId('input-first-server').value = parsed.firstServer;
+        syncFirstServerLabels();
+        toast(t('configVoice.applied', { button: byId('btn-start-match').textContent.trim() }), { type: 'success' });
+        byId('config-form').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
     async function handleDiscard() {
         const accepted = await confirm({
             title: t('config.discardTitle'),
@@ -590,6 +660,9 @@
         byId('input-team-a').addEventListener('input', syncFirstServerLabels);
         byId('input-team-b').addEventListener('input', syncFirstServerLabels);
         byId('btn-discard-match').addEventListener('click', handleDiscard);
+        byId('btn-config-voice').addEventListener('click', () => {
+            VP.views.configVoice.open({ getContext: voiceContext, onApply: applyDictation });
+        });
 
         applyTheme(VP.storage.getTheme());
         qsa('.theme-picker__input').forEach((input) => {

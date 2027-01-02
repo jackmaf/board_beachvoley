@@ -763,12 +763,11 @@ Datos del partido (JSON):
                 out: 'Cayó fuera',
                 'own-side': 'No pasó la red'
             },
-            voiceLine: '🎤 «{{text}}»',
             undo: 'Deshacer',
             timeout: 'Tiempo muerto',
             finish: 'Finalizar'
         },
-        swipeVoice: {
+        rallyVoice: {
             open: 'Dictar la jugada',
             openShort: 'Dictar',
             openHint: 'Dictar la jugada mirando las zonas numeradas de la cancha',
@@ -790,7 +789,7 @@ Datos del partido (JSON):
             empty: 'Di o escribe la jugada, o toca dos zonas del mapa.',
             player: '👤 {{name}} · {{team}}',
             teamOnly: '👥 {{team}}',
-            noPlayer: '👤 ¿Quién? Elígelo en la hoja',
+            noPlayer: '👤 ¿Quién? Elígelo al revisar',
             route: '📍 {{from}} → {{to}}',
             serveZone: 'saque',
             out: 'fuera',
@@ -801,7 +800,7 @@ Datos del partido (JSON):
                 team: 'Falta quién golpeó: di su nombre o desde qué zona.'
             },
             warnings: {
-                ambiguousPlayer: 'Se parecen varios jugadores ({{names}}): elígelo en la hoja.',
+                ambiguousPlayer: 'Se parecen varios jugadores ({{names}}): elígelo al revisar.',
                 badZone: 'No hay zona {{value}}: van del 1 al 18.',
                 extraZones: 'Se oyeron {{total}} zonas: se usan las dos primeras.',
                 sideMismatch: 'La zona {{zone}} es del campo de {{zoneTeam}}, pero {{name}} juega en {{team}}.'
@@ -809,7 +808,52 @@ Datos del partido (JSON):
             register: '✔ Registrar',
             registerAs: '✔ Registrar · {{name}}',
             review: '✏️ Revisar',
-            reviewHint: 'Abrir la hoja de Swipe para corregir antes de registrar'
+            reviewHint: 'Abrir la jugada para corregirla antes de registrar',
+            line: '🎤 «{{text}}»'
+        },
+        configVoice: {
+            open: '🎤 Configurar hablando',
+            openHint: 'Di los equipos, los jugadores y las reglas, y se rellena el formulario',
+            title: '🎤 Configurar el partido hablando',
+            examples: 'Por ejemplo: «{{example}}»',
+            example2: 'El equipo A es Tiburones con Ana y Lucía, el equipo B es Delfines con Juan y Sara, al mejor de 3 a 21, el tercero a 15, saca primero Delfines',
+            exampleN: 'Equipo A Leones con {{a}}; equipo B Pumas con {{b}}; al mejor de 5 a 25, saca primero Leones',
+            text: 'Lo que dices',
+            textPlaceholder: 'El equipo A es Tiburones con Ana y Lucía…',
+            mic: 'Dictar',
+            micStop: 'Parar',
+            micHint: 'Dictar la configuración por voz',
+            listening: 'Te escucho… di todo y pulsa Parar al acabar.',
+            unsupported: 'Este navegador no permite dictar: escribe la configuración.',
+            understood: 'Lo entendido',
+            empty: 'Di o escribe los equipos, los jugadores y las reglas.',
+            more: 'También entiende «4 por 4», «un solo set a 15», «saca primero Juan» o «sin aviso de cambio de cancha». Lo que no digas se queda como está.',
+            terms: {
+                modality: 'Modalidad',
+                sets: 'Sets',
+                points: 'Puntos',
+                tiebreak: 'Tie-break',
+                serve: 'Saca',
+                court: 'Cancha'
+            },
+            sideChangeOn: '🔄 Avisar el cambio',
+            sideChangeOff: 'Sin aviso de cambio',
+            notes: {
+                setsFromWins: 'Gana quien gane {{wins}} sets: al mejor de {{sets}}.'
+            },
+            warnings: {
+                badSets: 'No hay partidos de {{value}} sets: di 1, 3 o 5.',
+                badPoints: '{{value}} puntos no vale: entre 1 y 50.',
+                badPlayer: 'No hay jugador {{number}}: cada equipo tiene {{size}}.',
+                extraPlayers: 'Sobran nombres en {{team}}: se usan los {{size}} primeros.',
+                unknownServer: 'No sé de qué equipo es «{{text}}» para el saque: di «equipo A» o «equipo B».',
+                ignored: 'No entendí «{{text}}».',
+                modalityLocked: 'Con un partido en curso no se cambia la modalidad: sigue en {{name}}.',
+                modalityTournament: 'Es un partido de torneo: la modalidad la fija el torneo.',
+                tournamentLocked: 'Partido de torneo: los nombres de los equipos y las reglas los fija el torneo (se ven tachados).'
+            },
+            apply: '✔ Poner en el formulario',
+            applied: 'Listo: revisa el formulario y pulsa «{{button}}».'
         },
         focus: {
             enter: 'Cancha grande',

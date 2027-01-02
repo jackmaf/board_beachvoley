@@ -43,6 +43,21 @@
     text-align: center;
 }
 
+/* Nombres de ⛶ Cancha grande y 🎤 Dictar: en móvil estrecho se quedan en icono (aria-label los nombra)
+   y caben en la línea del set, sin quitarle alto a la cancha */
+@media (max-width: 519.98px) {
+    .scout__label {
+        display: none;
+    }
+}
+
+/* 320 px: el set, ⛶ y 🎤 siguen cabiendo en una línea */
+@media (max-width: 359.98px) {
+    .scout__set-label {
+        font-size: 0.85rem;
+    }
+}
+
 /* -------------------------------------------------------------------------
    Bloque: sets-tracker (cajitas de sets ganados)
    ------------------------------------------------------------------------- */
@@ -252,6 +267,16 @@
 .action-menu__title {
     font-size: 1.15rem;
     font-weight: 700;
+}
+
+/* La frase dictada (🎤) bajo el título */
+.action-menu__voice {
+    flex-shrink: 0;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-style: italic;
+    text-align: center;
 }
 
 /* Gestos técnicos: chips compactos */
@@ -485,6 +510,12 @@
 .player-btn--b {
     background: var(--color-team-b);
     box-shadow: 0 4px 0 var(--color-team-b-shadow);
+}
+
+/* El jugador que se nombró al dictar (🎤): aro para tocarlo sin buscarlo */
+.player-btn--suggested {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
 }
 
 .player-btn__avatar {

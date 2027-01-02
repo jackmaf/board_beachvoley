@@ -364,6 +364,16 @@
     }
 }
 
+/* Dónde se golpeó, si el punto se dictó (🎤): violeta, como el origen del mapa de zonas */
+.court-marker--origin {
+    width: 12px;
+    height: 12px;
+    border: 3px solid var(--color-court-line);
+    background: var(--heat-origin-3);
+    box-shadow: none;
+    animation: none;
+}
+
 /* -------------------------------------------------------------------------
    Bloque: heat-dot (punto del mapa de calor)
    Modificadores: --a --b (equipo), --error (borde), --numbered (con número)
