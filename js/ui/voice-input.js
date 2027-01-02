@@ -157,9 +157,10 @@
      * @param {string} options.activeClass Clase del botón mientras escucha.
      * @param {(text:string, done:boolean) => void} options.onText Lo reconocido en esta escucha, a cada cambio
      *   (con lo provisional); `done` al terminar (ya sin lo provisional).
+     * @param {boolean} [options.continuous=true] false: una sola frase, se para sola al callar (Scout por voz).
      * @returns {boolean} ¿Empezó a escuchar?
      */
-    function dictate(button, { activeClass, onText }) {
+    function dictate(button, { activeClass, onText, continuous = true }) {
         if (active && active.button === button) {
             try {
                 active.recognition.stop();
@@ -178,7 +179,7 @@
         recognition.lang = VP.i18n.getLocale();
         recognition.interimResults = true;
         recognition.maxAlternatives = 1;
-        recognition.continuous = true;
+        recognition.continuous = continuous;
 
         active = { recognition, button, activeClass };
         button.classList.add(activeClass);

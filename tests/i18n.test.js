@@ -140,7 +140,10 @@ test('las claves dinámicas del dominio están traducidas', () => {
         ...rallyPatterns.SIDES.flatMap((side) => [`patterns.cols.${side}`, `patterns.side.${side}`]),
         // Jugada por voz con IA (Pizarra): errores al leer la respuesta y avisos de lo que se corrigió
         ...['empty', 'noJson', 'badJson', 'noSteps'].map((code) => `plays.voice.errors.${code}`),
-        ...['unknownPlayers', 'clamped', 'truncated', 'adjusted', 'oneStep'].map((code) => `plays.voice.warnings.${code}`)
+        ...['unknownPlayers', 'clamped', 'truncated', 'adjusted', 'oneStep'].map((code) => `plays.voice.warnings.${code}`),
+        // Dictar en Swipe: lo que falta y los avisos de lo entendido
+        ...['landing', 'team'].map((what) => `swipeVoice.missing.${what}`),
+        ...['ambiguousPlayer', 'badZone', 'extraZones', 'sideMismatch'].map((code) => `swipeVoice.warnings.${code}`)
     ];
     // Formatos con espacios ("Round Robin") son claves de un nivel: se buscan dentro de su grupo
     const missing = expected.filter((key) => {

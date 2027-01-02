@@ -27,6 +27,7 @@
         VP.views.tournaments.init();
         VP.views.kotc.init();
         VP.views.scout.init();
+        VP.views.swipeVoice.init(); // «🎤 Dictar» de Swipe: mapa de zonas numeradas
         VP.views.swipe.init();
         VP.views.boardVoice.init(); // «🎤 Dictar con IA» del editor de jugadas propias
         VP.views.boardEditor.init();

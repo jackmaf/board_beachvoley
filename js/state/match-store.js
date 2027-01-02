@@ -321,9 +321,11 @@
      * @param {{x:number,y:number}} [action.origin] Donde se golpeó (Scout por gesto); se guarda en `origen`.
      * @param {{playerId:string, grade:number}} [action.reception] Recepción del rally
      *        (opcional): quién recibió el saque y con qué calidad (0-3).
+     * @param {{text:string, from:number|null, to:number|null}} [action.voice] Frase dictada en Swipe
+     *        (🎤) y sus zonas: la posición es el centro de una zona, no el punto exacto.
      * @returns {PointOutcome}
      */
-    function registerAction({ team, playerId, actionType, actionDetail, coords, origin, reception }) {
+    function registerAction({ team, playerId, actionType, actionDetail, coords, origin, reception, voice }) {
         const point = {
             equipo: team,
             jugadorId: playerId,
@@ -333,6 +335,8 @@
         };
         // Scout por gesto: también se sabe desde dónde se golpeó (trayectoria origen → coordenadas)
         if (origin) point.origen = { x: origin.x, y: origin.y };
+        const dictated = VP.voiceScout.sanitizeVoice(voice);
+        if (dictated) point.voice = dictated;
         if (reception) {
             point.reception = { playerId: reception.playerId, grade: reception.grade };
             // Quien recibe no saca: si el usuario corrigió el equipo receptor («⇄ Recibió el otro

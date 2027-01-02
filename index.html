@@ -484,6 +484,10 @@
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-focus" aria-pressed="false"
                         title="Agrandar la cancha a pantalla completa" aria-label="Cancha grande"
                         data-i18n-attr="title:focus.enterHint;aria-label:focus.enter">⛶</button>
+                    <!-- Dictar el rally mirando un mapa de zonas numeradas (js/views/swipe-voice.js) -->
+                    <button type="button" class="btn btn-sm btn-primary" id="swipe-voice"
+                        title="Dictar la jugada mirando las zonas numeradas de la cancha" aria-label="Dictar la jugada"
+                        data-i18n-attr="title:swipeVoice.openHint;aria-label:swipeVoice.open"><span aria-hidden="true">🎤</span> <span class="swipe-scout__label" data-i18n="swipeVoice.openShort">Dictar</span></button>
                 </div>
 
                 <div class="court-area swipe-scout__court-area">
@@ -527,6 +531,8 @@
                     <!-- Confirmación: todo viene propuesto; un toque en el jugador registra -->
                     <div class="swipe-sheet vstack gap-2" id="swipe-sheet" role="dialog" data-focus-mod="swipe-sheet--wide"
                         aria-labelledby="swipe-sheet-title" hidden>
+                        <!-- Sólo si el rally se dictó (🎤): la frase tal como se entendió -->
+                        <p class="swipe-sheet__voice text-truncate" id="swipe-voice-line" hidden></p>
                         <p class="swipe-sheet__reason" id="swipe-reason"></p>
 
                         <div class="d-flex gap-2" role="radiogroup" aria-label="Resultado"
@@ -1575,6 +1581,9 @@
         <div class="focus-bar" hidden>
             <button type="button" class="btn btn-warning btn-sm focus-bar__btn" data-focus="undo" title="Deshacer"
                 aria-label="Deshacer" data-i18n-attr="title:swipe.undo;aria-label:swipe.undo">↩️</button>
+            <!-- Sólo en Swipe (court-focus.create con onVoice) -->
+            <button type="button" class="btn btn-primary btn-sm focus-bar__btn" data-focus="voice" title="Dictar la jugada"
+                aria-label="Dictar la jugada" data-i18n-attr="title:swipeVoice.open;aria-label:swipeVoice.open" hidden>🎤</button>
             <div class="focus-bar__score">
                 <span class="focus-bar__name text-truncate" data-focus="name-a">Equipo A</span>
                 <span class="focus-bar__serve focus-bar__serve--off" data-focus="serve-a" title="Tiene el saque"
@@ -1943,6 +1952,56 @@
         </div>
     </dialog>
 
+    <!-- Dictar un rally en Swipe mirando las zonas numeradas (js/views/swipe-voice.js + js/ui/zone-map.js) -->
+    <dialog id="swipe-voice-dialog" class="app-dialog app-dialog--wide" aria-labelledby="swipe-voice-title">
+        <div class="app-dialog__panel swipe-voice">
+            <button type="button" class="btn-close app-dialog__close" data-close-modal aria-label="Cerrar"
+                data-i18n-attr="aria-label:common.close"></button>
+            <h2 id="swipe-voice-title" class="h5 fw-bold mb-0 pe-5" data-i18n="swipeVoice.title">🎤 Dictar la jugada</h2>
+            <div class="swipe-voice__body">
+                <figure class="swipe-voice__map">
+                    <!-- Nombres de los equipos y sus zonas: los pinta swipe-voice.js -->
+                    <p class="swipe-voice__team swipe-voice__team--a text-truncate" id="swipe-voice-team-a"></p>
+                    <!-- El SVG (cancha + 18 zonas + flecha) lo monta js/ui/zone-map.js -->
+                    <div class="swipe-voice__canvas" id="swipe-voice-map"></div>
+                    <p class="swipe-voice__team swipe-voice__team--b text-truncate" id="swipe-voice-team-b"></p>
+                    <figcaption class="small text-body-secondary text-center" data-i18n="swipeVoice.tapHint">Toca dos zonas: desde y hasta.</figcaption>
+                </figure>
+                <div class="swipe-voice__side">
+                    <div class="swipe-voice__input">
+                        <label class="visually-hidden" for="swipe-voice-text" data-i18n="swipeVoice.text">Lo que dices</label>
+                        <textarea class="form-control swipe-voice__text" id="swipe-voice-text" rows="2" maxlength="200"
+                            autocomplete="off" placeholder="Ana, ataque del 8 al 14"
+                            data-i18n-attr="placeholder:swipeVoice.textPlaceholder"></textarea>
+                        <button type="button" class="btn btn-outline-secondary swipe-voice__mic" id="swipe-voice-mic" aria-pressed="false"
+                            title="Dictar la jugada por voz" data-i18n-attr="title:swipeVoice.micHint"><span aria-hidden="true">🎤</span> <span id="swipe-voice-mic-name">Dictar</span></button>
+                    </div>
+                    <p class="small mb-0 swipe-voice__listening" id="swipe-voice-listening" role="status" data-i18n="swipeVoice.listening" hidden>Te escucho… di la jugada de una vez.</p>
+                    <p class="small text-body-secondary mb-0" id="swipe-voice-unsupported" data-i18n="swipeVoice.unsupported" hidden>Este navegador no permite dictar: escribe la jugada.</p>
+                    <section class="swipe-voice__understood" aria-labelledby="swipe-voice-understood-title" aria-live="polite">
+                        <h3 class="h6 fw-bold mb-1" id="swipe-voice-understood-title" data-i18n="swipeVoice.understood">Lo entendido</h3>
+                        <p class="small text-body-secondary mb-0" id="swipe-voice-empty" data-i18n="swipeVoice.empty">Di o escribe la jugada, o toca dos zonas del mapa.</p>
+                        <div id="swipe-voice-understood" hidden>
+                            <ul class="swipe-voice__chips" id="swipe-voice-chips"></ul>
+                            <ul class="swipe-voice__notes" id="swipe-voice-notes" hidden></ul>
+                        </div>
+                    </section>
+                    <!-- Ejemplos con los nombres del partido y jugadores: los pinta swipe-voice.js -->
+                    <p class="small text-body-secondary mb-0" id="swipe-voice-examples"></p>
+                    <p class="small text-body-secondary mb-0" id="swipe-voice-players"></p>
+                    <!-- Fijos abajo del diálogo: en el móvil siempre a la vista -->
+                    <div class="swipe-voice__actions">
+                        <!-- El texto lo pone swipe-voice.js («✔ Registrar · Ana») -->
+                        <button type="button" class="btn btn-success swipe-voice__action" id="swipe-voice-register" disabled>✔ Registrar</button>
+                        <button type="button" class="btn btn-outline-primary swipe-voice__action swipe-voice__action--secondary" id="swipe-voice-review"
+                            title="Abrir la hoja de Swipe para corregir antes de registrar" data-i18n="swipeVoice.review"
+                            data-i18n-attr="title:swipeVoice.reviewHint" disabled>✏️ Revisar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
     <!-- Premios de un torneo sin detalle con pestañas (Queen & King of the Court) -->
     <dialog id="modal-prizes" class="app-dialog app-dialog--wide" aria-labelledby="modal-prizes-title">
         <div class="app-dialog__panel">
@@ -2224,6 +2283,7 @@
     <script src="js/core/ai-coach.js" defer></script>
     <script src="js/core/rally-patterns.js" defer></script>
     <script src="js/core/ai-plays.js" defer></script>
+    <script src="js/core/voice-scout.js" defer></script>
 
     <!-- 2. Diccionarios, servicios y estado -->
     <script src="js/i18n/es.js" defer></script>
@@ -2247,6 +2307,7 @@
     <script src="js/ui/trajectory.js" defer></script>
     <script src="js/ui/court-svg.js" defer></script>
     <script src="js/ui/heat-grid.js" defer></script>
+    <script src="js/ui/zone-map.js" defer></script>
     <script src="js/ui/court-focus.js" defer></script>
     <script src="js/ui/roster.js" defer></script>
     <script src="js/ui/bracket-tree.js" defer></script>
@@ -2259,6 +2320,7 @@
     <script src="js/views/kotc-view.js" defer></script>
     <script src="js/views/config-view.js" defer></script>
     <script src="js/views/scout-view.js" defer></script>
+    <script src="js/views/swipe-voice.js" defer></script>
     <script src="js/views/swipe-view.js" defer></script>
     <script src="js/views/board-voice.js" defer></script>
     <script src="js/views/board-editor.js" defer></script>

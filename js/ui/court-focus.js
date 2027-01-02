@@ -30,10 +30,11 @@
      * @param {HTMLElement} options.court  `.court`.
      * @param {HTMLButtonElement} options.toggle Botón ⛶ que activa el modo.
      * @param {() => void} options.onUndo  Qué hace «Deshacer» en la barra.
+     * @param {() => void} [options.onVoice] Si se da, la barra muestra 🎤 (dictar, en Swipe).
      * @returns {{ isActive: () => boolean, setActive: (active: boolean) => void,
      *   update: (score: {nameA:string, nameB:string, scoreA:number, scoreB:number, serving:'A'|'B'|null, canUndo:boolean}) => void }}
      */
-    function create({ area, zone, court, toggle, onUndo }) {
+    function create({ area, zone, court, toggle, onUndo, onVoice }) {
         const bar = document.getElementById('tpl-focus-bar').content.firstElementChild.cloneNode(true);
         VP.language.translate(bar);
         area.prepend(bar);
@@ -67,6 +68,10 @@
         toggle.addEventListener('click', () => setActive(!isActive()));
         part('exit').addEventListener('click', () => setActive(false));
         part('undo').addEventListener('click', onUndo);
+        if (onVoice) {
+            part('voice').hidden = false;
+            part('voice').addEventListener('click', onVoice);
+        }
         document.addEventListener('fullscreenchange', () => {
             if (!document.fullscreenElement && isActive()) setActive(false);
         });

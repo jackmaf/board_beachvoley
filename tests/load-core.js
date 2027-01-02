@@ -20,5 +20,6 @@ require('../js/core/custom-plays.js');
 require('../js/core/ai-coach.js');
 require('../js/core/rally-patterns.js');
 require('../js/core/ai-plays.js');
+require('../js/core/voice-scout.js');
 
 module.exports = globalThis.VP;

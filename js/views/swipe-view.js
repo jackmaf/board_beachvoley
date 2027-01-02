@@ -14,6 +14,10 @@
  * Guarda lo mismo que el Scout clásico (así las estadísticas funcionan igual)
  * y además `origen`: desde dónde se golpeó. La recepción es opcional y cabe en
  * una línea de la hoja: un toque en «3 · 2 · 1 · 0» junto al receptor.
+ *
+ * También se puede dictar (🎤, js/views/swipe-voice.js): «Ana, ataque del 8 al 14»
+ * mirando un mapa de zonas numeradas. Lo dictado llega a la misma hoja, con el
+ * jugador propuesto marcado, y el punto guarda además la frase (`voice`).
  */
 (function (root) {
     'use strict';
@@ -22,7 +26,7 @@
     const { byId, qs, delegate, setTextWithBump } = VP.dom;
     const { escapeHtml, formatDuration } = VP.utils;
     const { teamSrc } = VP.photos;
-    const { SKILLS, SKILL_COLOR_COUNT } = VP.constants;
+    const { SKILLS, SKILL_COLOR_COUNT, ACTION } = VP.constants;
     const { toast } = VP.feedback;
     const swipe = VP.swipeScout;
     const store = VP.matchStore;
@@ -46,7 +50,10 @@
     let layer = null;
     /** Gesto en curso: { pointerId, start, end } mientras el dedo está apoyado. */
     let drag = null;
-    /** Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail, receivingTeam, reception }. */
+    /**
+     * Rally pendiente de confirmar: { start, end, suggestion, team, actionType, actionDetail, receivingTeam,
+     * reception, suggestedPlayer, voice }. Los dos últimos sólo si se dictó (start puede faltar: sin origen).
+     */
     let pending = null;
     /** Modo «cancha grande» (js/ui/court-focus.js). */
     let focus = null;
@@ -99,6 +106,8 @@
         const team = pending.team;
         el.sheetTitle.textContent = t('swipe.whoHit', { team: store.getTeamName(team) });
         el.players.innerHTML = VP.roster.playerButtons(config, team, 'swipe-sheet__player', 'swipe-sheet__avatar');
+        // Dictado: el jugador que se nombró lleva un aro (un toque en él registra, como siempre)
+        if (pending.suggestedPlayer) qs(`[data-player="${pending.suggestedPlayer}"]`, el.players)?.classList.add('swipe-sheet__player--suggested');
     }
 
     /**
@@ -132,22 +141,40 @@
         });
     }
 
-    /** Explica por qué se propuso punto o error («Cayó fuera · 9,4 m»). */
+    /** Explica por qué se propuso punto o error («Cayó fuera · 9,4 m»); sin origen (dictado), sin metros. */
     function renderReason() {
+        const reason = t(`swipe.reason.${pending.suggestion.reason}`);
+        if (pending.suggestion.meters === null) {
+            el.reason.textContent = t('swipe.reasonOnly', { reason });
+            return;
+        }
         const meters = pending.suggestion.meters.toLocaleString(i18n.getLocale(), { maximumFractionDigits: 1 });
-        el.reason.textContent = t('swipe.reasonLine', { reason: t(`swipe.reason.${pending.suggestion.reason}`), meters });
+        el.reason.textContent = t('swipe.reasonLine', { reason, meters });
+    }
+
+    /** La frase dictada, si el rally viene del 🎤. */
+    function renderVoiceLine() {
+        el.voiceLine.hidden = !pending.voice;
+        if (pending.voice) el.voiceLine.textContent = t('swipe.voiceLine', { text: pending.voice.text });
     }
 
     function renderSheet() {
         if (!pending) return;
         qs(`input[name="swipeResult"][value="${pending.actionType}"]`, el.sheet).checked = true;
+        renderVoiceLine();
         renderReason();
         renderSkills();
         renderReception();
         renderPlayers();
     }
 
-    function openSheet(start, end, suggestion) {
+    /**
+     * @param {{x:number,y:number}|null} start Donde se golpeó (null si se dictó sólo dónde cayó).
+     * @param {{x:number,y:number}} end
+     * @param {Object} suggestion Como `swipeScout.suggest` (meters null sin origen).
+     * @param {{playerId?:string|null, voice?:Object|null}} [dictated] Lo que llega del 🎤.
+     */
+    function openSheet(start, end, suggestion, dictated = {}) {
         pending = {
             start,
             end,
@@ -157,14 +184,16 @@
             actionDetail: suggestion.actionDetail,
             receivingTeam: VP.rules.opponentOf(store.getServingTeam()),
             reception: null,
-            receiver: null // Receptor tocado sin nota (3 o más jugadores, ver VP.roster)
+            receiver: null, // Receptor tocado sin nota (3 o más jugadores, ver VP.roster)
+            suggestedPlayer: dictated.playerId || null,
+            voice: dictated.voice || null
         };
         renderSheet();
         // La hoja va a la mitad contraria a la caída: así se sigue viendo dónde cayó
         el.sheet.classList.toggle('swipe-sheet--top', end.y >= 50);
         el.sheet.hidden = false;
         el.hint.hidden = true;
-        qs('.player-btn', el.players)?.focus({ preventScroll: true });
+        (qs('.swipe-sheet__player--suggested', el.players) || qs('.player-btn', el.players))?.focus({ preventScroll: true });
     }
 
     function closeSheet() {
@@ -185,10 +214,44 @@
             actionDetail: pending.actionDetail,
             coords: pending.end,
             origin: pending.start,
-            reception: hasReception() ? pending.reception : null
+            reception: hasReception() ? pending.reception : null,
+            voice: pending.voice
         });
         closeSheet();
         actions.announceOutcome(outcome);
+    }
+
+    // ---------------------------------------------------------------------
+    // Dictado (🎤): mapa de zonas numeradas en un diálogo (js/views/swipe-voice.js)
+    // ---------------------------------------------------------------------
+
+    function openVoice() {
+        if (!store.hasMatch()) return;
+        if (store.isMatchOver()) {
+            actions.announceOutcome({ ok: false, reason: 'match-over' });
+            return;
+        }
+        if (pending) closeSheet();
+        VP.views.swipeVoice.open({ onUse: useVoice });
+    }
+
+    /**
+     * Lo dictado pasa a la hoja de siempre (con la flecha en la cancha). Con «✔ Registrar»
+     * se registra en el acto, como si se hubiera tocado al jugador.
+     * @param {Object} rally Resultado de `voiceScout.resolve` (con caída y equipo).
+     */
+    function useVoice(rally, { register }) {
+        const suggestion = {
+            isSwipe: true,
+            team: rally.team,
+            actionType: rally.actionType || ACTION.POINT,
+            actionDetail: rally.actionDetail,
+            reason: rally.reason,
+            meters: rally.meters
+        };
+        openSheet(rally.start, rally.end, suggestion, { playerId: rally.playerId, voice: rally.voice });
+        layer.setLive(rally.start || rally.end, rally.end);
+        if (register && rally.playerId) commit(rally.playerId);
     }
 
     // ---------------------------------------------------------------------
@@ -276,6 +339,7 @@
         el.timeoutA.disabled = matchOver || set.timeoutsA >= maxTimeouts;
         el.timeoutB.disabled = matchOver || set.timeoutsB >= maxTimeouts;
         el.undo.disabled = state.points.length === 0;
+        el.voice.disabled = matchOver;
         el.finish.classList.toggle('btn--pulse', matchOver);
         focus.update({
             nameA: config.teamA,
@@ -331,7 +395,9 @@
             timeoutA: byId('swipe-timeout-a'),
             timeoutB: byId('swipe-timeout-b'),
             undo: byId('swipe-undo'),
-            finish: byId('swipe-finish')
+            finish: byId('swipe-finish'),
+            voice: byId('swipe-voice'),
+            voiceLine: byId('swipe-voice-line')
         };
 
         layer = VP.trajectory.createLayer('swipe');
@@ -341,8 +407,10 @@
             zone: el.zone,
             court: el.court,
             toggle: byId('swipe-focus'),
-            onUndo: actions.confirmAndUndo
+            onUndo: actions.confirmAndUndo,
+            onVoice: openVoice
         });
+        el.voice.addEventListener('click', openVoice);
 
         el.zone.addEventListener('pointerdown', handlePointerDown);
         el.zone.addEventListener('pointermove', handlePointerMove);
