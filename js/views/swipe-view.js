@@ -64,13 +64,17 @@
 
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-    /** Posición del puntero en % de la cancha (puede quedar fuera de 0-100). */
+    /**
+     * Posición del puntero en % de la cancha (puede quedar fuera de 0-100). Con la cancha
+     * girada se pasa a A arriba, que es como se guarda (los límites son simétricos).
+     */
     function toCourtPercent(event) {
         const rect = el.court.getBoundingClientRect();
-        return {
+        const onScreen = {
             x: clamp(((event.clientX - rect.left) / rect.width) * 100, LIMIT.minX, LIMIT.maxX),
             y: clamp(((event.clientY - rect.top) / rect.height) * 100, LIMIT.minY, LIMIT.maxY)
         };
+        return VP.courtSides.view(onScreen, store.isCourtFlipped());
     }
 
     /** Últimas trayectorias del set en juego, con la inicial de quien golpeó; más tenues cuanto más antiguas. */
@@ -189,8 +193,8 @@
             voice: dictated.voice || null
         };
         renderSheet();
-        // La hoja va a la mitad contraria a la caída: así se sigue viendo dónde cayó
-        el.sheet.classList.toggle('swipe-sheet--top', end.y >= 50);
+        // La hoja va a la mitad contraria a la caída EN PANTALLA: así se sigue viendo dónde cayó
+        el.sheet.classList.toggle('swipe-sheet--top', VP.courtSides.view(end, store.isCourtFlipped()).y >= 50);
         el.sheet.hidden = false;
         el.hint.hidden = true;
         (qs('.swipe-sheet__player--suggested', el.players) || qs('.player-btn', el.players))?.focus({ preventScroll: true });
@@ -341,13 +345,21 @@
         el.undo.disabled = state.points.length === 0;
         el.voice.disabled = matchOver;
         el.finish.classList.toggle('btn--pulse', matchOver);
+
+        // Borde y nombre de cada equipo en su campo; con ⇅, B arriba (sólo cambia cómo se ve)
+        const flipped = store.isCourtFlipped();
+        VP.courtSides.apply(el.court, { flipped, nameA: config.teamA, nameB: config.teamB });
+        layer.setFlipped(flipped);
+        el.flip.setAttribute('aria-pressed', String(flipped));
+
         focus.update({
             nameA: config.teamA,
             nameB: config.teamB,
             scoreA: set.scoreA,
             scoreB: set.scoreB,
             serving: matchOver ? null : serving,
-            canUndo: state.points.length > 0
+            canUndo: state.points.length > 0,
+            flipped
         });
 
         drawHistory();
@@ -397,7 +409,8 @@
             undo: byId('swipe-undo'),
             finish: byId('swipe-finish'),
             voice: byId('swipe-voice'),
-            voiceLine: byId('swipe-voice-line')
+            voiceLine: byId('swipe-voice-line'),
+            flip: byId('swipe-flip')
         };
 
         layer = VP.trajectory.createLayer('swipe');
@@ -408,9 +421,11 @@
             court: el.court,
             toggle: byId('swipe-focus'),
             onUndo: actions.confirmAndUndo,
-            onVoice: openVoice
+            onVoice: openVoice,
+            onFlip: actions.flipCourt
         });
         el.voice.addEventListener('click', openVoice);
+        el.flip.addEventListener('click', actions.flipCourt);
 
         el.zone.addEventListener('pointerdown', handlePointerDown);
         el.zone.addEventListener('pointermove', handlePointerMove);

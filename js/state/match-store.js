@@ -38,6 +38,8 @@
      * @property {number|null} matchStartTime Epoch del primer punto (legacy)
      * @property {string|null} tournamentId
      * @property {string|null} tournamentMatchId
+     * @property {boolean} courtFlipped       La cancha de Scout, Swipe y el dictado se ve girada (B arriba).
+     *                                        Sólo cambia cómo se ve: los datos siguen con A arriba.
      *
      * Cada rally de `points` guarda además `servingTeam` (quién sacó) y,
      * opcionalmente, `reception: { playerId, grade }` (calidad 0-3).
@@ -59,7 +61,8 @@
             timerStartedAt: null,
             timerBaseSeconds: 0,
             tournamentId: null,
-            tournamentMatchId: null
+            tournamentMatchId: null,
+            courtFlipped: false
         };
     }
 
@@ -99,6 +102,7 @@
         const saved = storage.getCurrentMatch();
         state = { ...createEmptyMatch(), ...(saved || {}) };
         if (!Array.isArray(state.sets) || state.sets.length === 0) state.sets = [createSet()];
+        state.courtFlipped = state.courtFlipped === true;
 
         if (state.isTimerRunning) {
             // Datos antiguos no tenían timerStartedAt: se reanuda desde el valor guardado
@@ -124,6 +128,7 @@
     const getSetsWon = () => rules.countSetsWon(state.sets, getRules());
     const getMatchWinner = () => (hasMatch() ? rules.getMatchWinner(state.sets, getRules()) : null);
     const isMatchOver = () => getMatchWinner() !== null;
+    const isCourtFlipped = () => state.courtFlipped === true;
 
     /** Modalidad del partido en curso (sin partido o sin dato: playa 2×2). */
     const getModality = () => VP.modality.get(state.config || {});
@@ -223,6 +228,16 @@
         commit();
     }
 
+    /**
+     * Gira la cancha (⇅): B arriba y A abajo, como se ve la cancha real tras un cambio de lado.
+     * Sólo cambia cómo se ve; se guarda en el partido para no perderlo al recargar.
+     */
+    function toggleCourtFlip() {
+        if (!hasMatch()) return;
+        state.courtFlipped = !isCourtFlipped();
+        commit();
+    }
+
     /** Descarta el partido en curso sin guardarlo en el historial. */
     function discard() {
         clearInterval(timerInterval);
@@ -242,7 +257,7 @@
      * @property {'A'|'B'|null} [setWinner] Ganador del set si este punto lo cerró.
      * @property {number} [setNumber]        Set en el que se jugó el punto.
      * @property {'A'|'B'|null} [matchWinner] Ganador del partido si quedó decidido.
-     * @property {boolean} [sideChange]      ¿Toca cambiar de lado?
+     * @property {boolean} [sideChange]      ¿Toca cambiar de lado? (entonces la cancha ya se giró sola)
      * @property {boolean} [timerAutoStarted] Se arrancó el cronómetro automáticamente.
      */
 
@@ -291,6 +306,13 @@
         const setWinner = rules.getSetWinner(set, setIndex, matchRules);
         const matchWinner = setWinner ? rules.getMatchWinner(state.sets, matchRules) : null;
         const sideChange = rules.isSideChange(set, setIndex, matchRules, pointWinner);
+        if (sideChange) {
+            // Los equipos cambian de lado: la cancha de la app también. El punto lo recuerda para
+            // que Deshacer la devuelva como estaba. Con el aviso apagado no hay cambio de lado
+            // (isSideChange da false) y sólo gira el botón ⇅.
+            state.courtFlipped = !isCourtFlipped();
+            point.courtFlip = true;
+        }
 
         if (setWinner && !matchWinner && setIndex < matchRules.maxSets - 1) {
             // Empieza el siguiente set
@@ -321,8 +343,9 @@
      * @param {{x:number,y:number}} [action.origin] Donde se golpeó (Scout por gesto); se guarda en `origen`.
      * @param {{playerId:string, grade:number}} [action.reception] Recepción del rally
      *        (opcional): quién recibió el saque y con qué calidad (0-3).
-     * @param {{text:string, from:number|null, to:number|null}} [action.voice] Frase dictada en Swipe
-     *        (🎤) y sus zonas: la posición es el centro de una zona, no el punto exacto.
+     * @param {{text:string, from:number|null, to:number|null, flipped?:true}} [action.voice] Frase dictada
+     *        (🎤, Scout o Swipe) y sus zonas con A arriba: la posición es el centro de una zona, no el
+     *        punto exacto. `flipped`: se dictó con la cancha girada (los números dichos son los girados).
      * @returns {PointOutcome}
      */
     function registerAction({ team, playerId, actionType, actionDetail, coords, origin, reception, voice }) {
@@ -420,6 +443,7 @@
             const set = getCurrentSet();
             if (rules.getPointWinner(last) === 'A') set.scoreA = Math.max(0, set.scoreA - 1);
             else set.scoreB = Math.max(0, set.scoreB - 1);
+            if (last.courtFlip) state.courtFlipped = !isCourtFlipped(); // el cambio de lado que trajo ese punto
         }
         commit();
         return last;
@@ -476,6 +500,7 @@
         getSetsWon,
         getMatchWinner,
         isMatchOver,
+        isCourtFlipped,
         getTeamName,
         getServingTeam,
         getElapsedSeconds,
@@ -483,6 +508,7 @@
         pauseTimer,
         start,
         updateConfig,
+        toggleCourtFlip,
         discard,
         registerAction,
         registerFastPoint,

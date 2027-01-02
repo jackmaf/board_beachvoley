@@ -1,7 +1,7 @@
 /**
  * @file match-actions.js
- * @description Acciones de partido compartidas por las vistas "Scout" y
- * "Marcador Vivo": anunciar el resultado de un punto, deshacer y finalizar.
+ * @description Acciones de partido compartidas por las vistas "Scout", "Swipe" y
+ * "Marcador Vivo": anunciar el resultado de un punto, deshacer, finalizar y girar la cancha.
  * Tenerlas en un solo sitio evita que ambas vistas se comporten distinto.
  */
 (function (root) {
@@ -38,7 +38,19 @@
             callout(t('match.wonSet', { team: store.getTeamName(outcome.setWinner), set: outcome.setNumber }), '🏐');
         } else if (outcome.sideChange) {
             callout(t('match.sideChange'), '🔄');
+            // El store ya giró la cancha de Scout y Swipe: se dice quién queda arriba
+            toast(t('court.autoFlipped', { team: topTeamName() }), { type: 'info' });
         }
+    }
+
+    /** Equipo que se ve arriba en la cancha (con ⇅, B). */
+    const topTeamName = () => store.getTeamName(store.isCourtFlipped() ? 'B' : 'A');
+
+    /** ⇅ Gira la cancha de Scout, Swipe y el dictado (sólo cómo se ve) y dice quién queda arriba. */
+    function flipCourt() {
+        if (!store.hasMatch()) return;
+        store.toggleCourtFlip();
+        toast(t('court.top', { team: topTeamName() }), { type: 'info' });
     }
 
     /** Texto breve de un registro de la bitácora para los mensajes de confirmación. */
@@ -99,5 +111,5 @@
     }
 
     VP.views = VP.views || {};
-    VP.views.matchActions = Object.freeze({ announceOutcome, confirmAndUndo, confirmAndFinish });
+    VP.views.matchActions = Object.freeze({ announceOutcome, confirmAndUndo, confirmAndFinish, flipCourt });
 })(window);

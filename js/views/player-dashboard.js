@@ -36,7 +36,9 @@
         element.classList.toggle('kpi__value--neutral', value === 0);
     }
 
-    function renderHeatmap(points, team) {
+    /** Puntos del jugador; con la cancha girada en el partido (⇅), la cancha pequeña también. */
+    function renderHeatmap(points, team, flipped) {
+        VP.courtSides.apply(el.heatmap.closest('.court'), { flipped });
         el.heatmap.innerHTML = '';
         points.forEach((coords) => {
             const dot = document.createElement('span');
@@ -194,6 +196,7 @@
      * @param {Object} params.config  Config del partido analizado.
      * @param {'all'|number} params.set Filtro de set activo.
      * @param {number|null} [params.startedAt] Inicio del partido (epoch ms), para el nombre de las descargas.
+     * @param {boolean} [params.flipped] El partido tenía la cancha girada (B arriba).
      */
     function open(params) {
         lastParams = params;
@@ -203,7 +206,7 @@
     }
 
     /** Pinta el reporte (sin abrir el modal). */
-    function render({ points, playerId, config, set, startedAt = null }) {
+    function render({ points, playerId, config, set, startedAt = null, flipped = false }) {
         const profile = VP.statsEngine.computePlayerProfile(points, playerId, config);
         // La recepción la registra el rally (no la acción del jugador), por eso va aparte
         const reception = VP.statsEngine.computeProIndicators(points, config).players[playerId];
@@ -246,7 +249,7 @@
             : t('dash.noneYet');
 
         renderReception(reception);
-        renderHeatmap(profile.heatPoints, profile.team);
+        renderHeatmap(profile.heatPoints, profile.team, flipped);
         renderSkills(profile.skills);
     }
 

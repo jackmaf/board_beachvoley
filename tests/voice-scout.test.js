@@ -169,9 +169,86 @@ test('avisos: jugadores que se parecen, zonas que no existen, de más o en el ca
     assert.equal(bad.parsed.to, null);
     assert.deepEqual(codes(read('Ana del 8 al 14 y al 15').rally), ['extraZones']);
 
-    const wrongSide = read('Juan ataque del 8 al 16').rally;
+    // Dejado como se dijo, la zona de origen del campo rival se avisa
+    const parsed = voiceScout.parse('Juan ataque del 8 al 16', { config: CONFIG });
+    const wrongSide = voiceScout.resolve({ ...parsed, turn: false }, { config: CONFIG });
     assert.deepEqual(wrongSide.warnings.map((w) => [w.code, w.params.zoneTeam, w.params.team]), [['sideMismatch', 'A', 'B']]);
     assert.equal(wrongSide.team, 'B', 'manda el jugador dicho');
+});
+
+test('nadie golpea desde el campo rival: con el origen del otro lado se leen las zonas al revés', () => {
+    // Ana es de A (arriba): «del 14 al 8» es la cancha real tras un cambio de lado
+    const { rally } = read('Ana ataque del 14 al 8');
+    assert.equal(rally.turned, true);
+    assert.equal(rally.autoTurned, true);
+    assert.deepEqual([rally.voice.from, rally.voice.to], [5, 11]);
+    assert.deepEqual([rally.team, rally.actionType, rally.reason], ['A', 'punto', 'in-opponent']);
+    assert.equal(rally.voice.flipped, true, 'los números de la frase son los de la cancha al revés');
+    assert.equal(codes(rally).includes('sideMismatch'), false);
+
+    // También con el equipo dicho, y en el saque (sale de detrás del fondo de quien saca)
+    const team = read('Tiburones ataque del 14 al 8').rally;
+    assert.deepEqual([team.voice.from, team.voice.to, team.actionType], [5, 11, 'punto']);
+    const serve = read('Saque de Juan del 2 al 14').rally;
+    assert.deepEqual([serve.team, serve.voice.from, serve.voice.to, serve.actionType], ['B', 17, 5, 'punto']);
+    assert.ok(serve.start.y > 100);
+
+    // «Dejarlo como lo dije» (turn: false) y leer al revés a mano (turn: true)
+    const parsed = voiceScout.parse('Ana ataque del 14 al 8', { config: CONFIG });
+    const kept = voiceScout.resolve({ ...parsed, turn: false }, { config: CONFIG });
+    assert.deepEqual([kept.turned, kept.voice.from, kept.voice.to, kept.actionType], [false, 14, 8, 'error']);
+    assert.equal('flipped' in kept.voice, false);
+    const manual = voiceScout.resolve({ ...voiceScout.parse('Ana ataque del 8 al 14', { config: CONFIG }), turn: true }, { config: CONFIG });
+    assert.deepEqual([manual.turned, manual.autoTurned, manual.voice.from, manual.voice.to], [true, false, 11, 5]);
+
+    // Sin jugador ni equipo, o sólo con la caída, no se puede saber: se deja como se dijo
+    assert.equal(read('del 14 al 8').rally.turned, false);
+    assert.equal(read('Ana ataque al 8').rally.turned, false);
+});
+
+test('palabras de acierto y error: acierto, anota, buena, kill · mala, pierde, erró, missed', () => {
+    const result = (text) => read(text).rally.actionType;
+    ['acierto', 'acertó', 'anota', 'anotó', 'buena', 'good'].forEach((word) => assert.equal(result(`Ana ataque del 8 al 2 ${word}`), 'punto', word));
+    ['mala', 'malo', 'pierde', 'perdió', 'erró', 'se equivocó', 'bad', 'missed'].forEach((word) => assert.equal(result(`Ana ataque del 8 al 14 ${word}`), 'error', word));
+    const kill = read('Ana kill del 8 al 14').rally;
+    assert.deepEqual([kill.actionDetail, kill.actionType, kill.resultSource], ['Ataque', 'punto', 'said']);
+    assert.equal(read('Ana ataque del 8 al 14').rally.resultSource, 'zones');
+    // «bien» y «mal» sueltas no cuentan
+    assert.equal(read('Ana ataque del 8 al 14 bien colocada').rally.resultSource, 'zones');
+});
+
+test('tocó el bloqueo: si sale, es punto del que atacó (y «bloqueo» no es el gesto)', () => {
+    const touched = read('Ana ataque del 8 al 14 fuera, tocó el bloqueo');
+    assert.equal(touched.parsed.blockOut, true);
+    assert.deepEqual([touched.rally.actionDetail, touched.rally.actionType, touched.rally.reason], ['Ataque', 'punto', 'block-out']);
+    const noZone = read('Ana ataque del 8, tocó el bloqueo').rally;
+    assert.deepEqual([noZone.actionType, noZone.reason], ['punto', 'block-out'], 'sin caída dicha, salió');
+    assert.ok(noZone.end.y > 100);
+    const english = read('Ana attack from 8 to 14 block out').rally;
+    assert.deepEqual([english.actionDetail, english.actionType, english.reason], ['Ataque', 'punto', 'block-out']);
+    assert.equal(read('Lucía spike from 7 off the block').rally.reason, 'block-out');
+    // Si vuelve a su campo, es un bloqueo del rival: error
+    assert.deepEqual([read('Ana ataque del 8 al 2, tocó el bloqueo').rally.actionType], ['error']);
+    // Sin «tocó», «bloqueo» sigue siendo el gesto
+    assert.equal(read('Juan bloqueo del 11 al 5').rally.actionDetail, 'Bloqueo');
+});
+
+test('lo dicho contra las zonas: aviso que se arregla leyendo al revés; a mano manda y no avisa', () => {
+    const { parsed, rally } = read('Ana ataque al 8, punto');
+    assert.deepEqual([rally.actionType, rally.reason], ['punto', 'own-side'], 'lo dicho manda');
+    assert.deepEqual(rally.warnings.find((w) => w.code === 'resultMismatch').params, { result: 'punto', zoneTeam: 'A', canTurn: true });
+    const turned = voiceScout.resolve({ ...parsed, turn: true }, { config: CONFIG });
+    assert.deepEqual([turned.voice.to, turned.reason], [11, 'in-opponent']);
+    assert.equal(codes(turned).includes('resultMismatch'), false);
+
+    assert.equal(read('Ana ataque al 14, error').rally.warnings[0].params.zoneTeam, 'B');
+    assert.equal(read('Ana ataque a la red, punto').rally.warnings[0].params.canTurn, false, 'a la red no se arregla girando');
+    assert.equal(codes(read('Ana ataque del 8 al 14 fuera, punto').rally).length, 0, 'fuera + punto puede ser un toque del rival');
+
+    const changed = voiceScout.resolve({ ...parsed, manualResult: 'error' }, { config: CONFIG });
+    assert.deepEqual([changed.actionType, changed.resultSource, codes(changed)], ['error', 'manual', []]);
+    const zones = voiceScout.resolve({ ...voiceScout.parse('Ana ataque del 8 al 14', { config: CONFIG }), manualResult: 'error' }, { config: CONFIG });
+    assert.deepEqual([zones.actionType, zones.reason], ['error', 'in-opponent']);
 });
 
 test('tocar el mapa cambia las zonas y el resto se recalcula', () => {
@@ -213,4 +290,36 @@ test('sanitizeVoice repara lo guardado', () => {
     assert.equal(voiceScout.sanitizeVoice({ text: '   ' }), null);
     assert.equal(voiceScout.sanitizeVoice('texto'), null);
     assert.equal(voiceScout.sanitizeVoice({ text: 'a'.repeat(500) }).text.length, voiceScout.MAX_TEXT);
+});
+
+test('sanitizeVoice conserva la marca de la cancha girada (y sólo si es true)', () => {
+    assert.deepEqual(voiceScout.sanitizeVoice({ text: 'Ana del 14 al 8', from: 5, to: 11, flipped: true }), { text: 'Ana del 14 al 8', from: 5, to: 11, flipped: true });
+    assert.equal('flipped' in voiceScout.sanitizeVoice({ text: 'x', flipped: 'sí' }), false);
+});
+
+test('mirrorZone: la misma zona vista desde el otro lado (giro de 180°)', () => {
+    assert.equal(voiceScout.mirrorZone(1), 18);
+    assert.equal(voiceScout.mirrorZone(8), 11);
+    assert.equal(voiceScout.mirrorZone(14), 5);
+    assert.equal(voiceScout.mirrorZone(null), null);
+    assert.equal(voiceScout.mirrorZone(19), null);
+    for (let n = 1; n <= voiceScout.ZONE_COUNT; n++) {
+        assert.equal(voiceScout.mirrorZone(voiceScout.mirrorZone(n)), n);
+        // Cambia de campo y su centro es el punto girado
+        assert.notEqual(voiceScout.zoneTeam(voiceScout.mirrorZone(n)), voiceScout.zoneTeam(n));
+        const c = voiceScout.zoneCenter(n);
+        const m = voiceScout.zoneCenter(voiceScout.mirrorZone(n));
+        assert.ok(Math.abs(m.x - (100 - c.x)) < 0.02 && Math.abs(m.y - (100 - c.y)) < 0.02, `zona ${n}`);
+    }
+});
+
+test('con la cancha girada, «Ana del 14 al 8» (zonas de pantalla) es un acierto de Ana', () => {
+    // Lo dicho mirando la cancha girada se pasa a A arriba antes de resolver (como hace el diálogo)
+    const said = voiceScout.parse('Ana ataque del 14 al 8', { config: CONFIG });
+    const rally = voiceScout.resolve({ ...said, from: voiceScout.mirrorZone(said.from), to: voiceScout.mirrorZone(said.to) }, { config: CONFIG });
+    assert.equal(rally.team, 'A');
+    assert.equal(rally.actionType, 'punto');
+    assert.equal(rally.reason, 'in-opponent');
+    assert.deepEqual([rally.voice.from, rally.voice.to], [5, 11]);
+    assert.equal(rally.warnings.some((w) => w.code === 'sideMismatch'), false);
 });

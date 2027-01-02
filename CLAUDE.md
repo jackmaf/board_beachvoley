@@ -20,13 +20,17 @@ Una **SPA 100 % frontend** para entrenadores y analistas de voleibol (antes «Vo
   gesto, y un toque en el jugador registra. Cada flecha lleva la inicial de quien golpeó.
 - **Dictar un punto (🎤) en Scout y Swipe**: un diálogo con la cancha dividida en 18 zonas numeradas (1-9 campo de A, 10-18
   de B); se dice «Ana, ataque del 8 al 14» (o se escribe, o se tocan dos zonas), la app dibuja la flecha y registra, o abre el
-  menú de Scout o la hoja de Swipe para revisarlo. La frase se interpreta en el dispositivo, sin IA.
+  menú de Scout o la hoja de Swipe para revisarlo. La frase se interpreta en el dispositivo, sin IA. Si el jugador no puede
+  golpear desde la zona dicha, lee la cancha al revés (y ofrece girarla); punto/error se cambia con un toque.
 - **Configurar hablando (🎤, Config)**: «El equipo A es Tiburones con Ana y Lucía, el equipo B es Delfines con Juan y Sara, al
   mejor de 3 a 21, saca primero Delfines» rellena el formulario del partido (modalidad, equipos, jugadores y dorsales, sets,
   puntos, tie-break, saque y aviso de cambio de cancha) para revisarlo antes de empezar. También sin IA.
 - **Carriles de scroll** a los lados de la cancha en Scout, Swipe y Pizarra: la página se desplaza sin tocar la cancha.
 - **Cancha grande (⛶)** en Scout y Swipe: la cancha pasa a pantalla completa para acertar mejor dónde cayó el balón, con una
   barra mínima con los dos marcadores, quién saca, Deshacer y Salir.
+- **Lados de la cancha y ⇅ Girar:** cada campo lleva un borde y un tinte del color de su equipo (rojo A, azul B) y su nombre
+  detrás de la línea de fondo. Con ⇅ (Scout, Swipe y cancha grande) se ve con B arriba, como la cancha real tras un cambio de
+  lado; con el aviso de cambio de cancha activado se gira sola. El dictado y Stats siguen el giro; los datos, siempre con A arriba.
 - **Marcador Vivo**: marcador grande tipo TV, con atajos de teclado.
 - **Estadísticas**: partido en curso o cualquiera del historial, **análisis por set**, filtros, línea de tiempo animada,
   heatmap de puntos, **mapa de calor por zonas de 1 m² (desde dónde se golpea / dónde cae)**, **trayectorias golpe → caída**,
@@ -80,7 +84,7 @@ voley playa/
 │   ├── layout.css             app-header, app-main, view, bottom-nav
 │   ├── components.css         Modificadores BEM de Bootstrap (btn--pulse, card--glass…) y
 │   │                          bloques propios: app-dialog, avatar, kpi, zone-bar, toast-stack…
-│   ├── court.css              court, court-zone, court-marker, heat-dot, legend,
+│   ├── court.css              court (borde, tinte y nombre de cada equipo, --flipped), court-zone, court-marker, heat-dot, legend,
 │   │                          court-stage + scroll-rail (carriles de scroll compartidos),
 │   │                          court-area--focus + focus-bar (modo «cancha grande»),
 │   │                          trajectory (flechas golpe → caída), trajectory-key,
@@ -139,10 +143,11 @@ voley playa/
 │   │   ├── router.js          Navegación entre vistas
 │   │   ├── line-chart.js      Gráfica SVG de líneas escalonadas (evolución de puntos)
 │   │   ├── trajectory.js      Capa SVG de trayectorias golpe → caída con la inicial del jugador (Swipe y Stats)
-│   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), compartida por Pizarra y mapa de zonas
+│   │   ├── court-svg.js       Cancha a escala en SVG (viewBox 0 0 120 200), compartida por Pizarra y mapa de zonas; `drawSides`: borde de cada equipo
 │   │   ├── heat-grid.js       Mapa de calor por zonas de 1 m² (celdas, <title>, toque → detalle)
 │   │   ├── zone-map.js        Mapa de las 18 zonas numeradas del dictado de un punto (toque → zona, flecha)
 │   │   ├── court-focus.js     Modo «cancha grande» de Scout y Swipe (pantalla completa + marcador mínimo)
+│   │   ├── court-sides.js     Nombres de los equipos detrás de cada fondo y cancha girada (⇅): pantalla ↔ A arriba
 │   │   ├── roster.js          Botones de jugador y filas de recepción para N jugadores (Scout y Swipe)
 │   │   ├── bracket-tree.js    Árbol visual SVG de eliminación directa y flujo de grupos (también a pantalla completa)
 │   │   ├── play-player.js     Reproductor de jugadas animadas (capa SVG + controles), compartido por Pizarra y Stats
@@ -410,6 +415,7 @@ erDiagram
         string tournamentId
         string tournamentMatchId
         number finishedAt
+        bool courtFlipped "cancha vista con B arriba (⇅); Stats la muestra igual"
     }
     POINT {
         string equipo "quien EJECUTA"
@@ -420,7 +426,8 @@ erDiagram
         object reception "playerId + grade 0-3 (opcional)"
         object coordenadas "% de la cancha (donde cayó)"
         object origen "% de la cancha, donde se golpeó (Swipe o 🎤)"
-        object voice "frase dictada y zonas: text, from, to (sólo 🎤 de Scout o Swipe)"
+        object voice "frase dictada y zonas con A arriba: text, from, to, flipped (sólo 🎤 de Scout o Swipe)"
+        bool courtFlip "este punto trajo un cambio de lado y giró la cancha (Deshacer la devuelve)"
         string marcadorMomento
         int setNumber
         int matchSecond
@@ -526,7 +533,8 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
   marcado con `data-focus-hide`, y pone el modificador de `data-focus-mod` a lo que aprovecha el espacio: hoja de Swipe a
   todo el ancho (`swipe-sheet--wide`), gestos en varias filas y más grandes (`swipe-sheet__skills--wrap`, que fija
   `--skill-grow/-pad-y/-font` para `.swipe-sheet__skill`) y menú de Scout más ancho (`action-menu--wide`). Arriba, `.focus-bar` (de `#tpl-focus-bar`): ↩️ Deshacer, marcador «A 12 - 9 B» con 🏐 en
-  quien saca y ✕. El 🏐 se apaga con `focus-bar__serve--off` (`visibility`), no con `hidden`: así no se descoloca la rejilla.
+  quien saca, ⇅ Girar y 🎤 Dictar (si la vista los pide: `onFlip`, `onVoice`) y ✕; el marcador sigue siendo A − B aunque la
+  cancha esté girada. El 🏐 se apaga con `focus-bar__serve--off` (`visibility`), no con `hidden`: así no se descoloca la rejilla.
   Se sale con ✕, Esc (si no hay menú u hoja abiertos encima), al salir de la pantalla completa o al volver a la vista. En
   375 × 740 la cancha pasa de 183 × 366 a 295 × 590 px en Scout y de 150 × 300 a 291 × 583 px en Swipe.
 - **Quién hizo cada flecha:** cada trayectoria parte de un círculo con la inicial del jugador (`swipeScout.playerLabels`: «Ana» → «A»;
@@ -542,18 +550,32 @@ se desliza desde donde se **golpeó** hasta donde **cayó** y `core/swipe-scout.
     «B 2», «jugador a 1»; «a 2» en minúscula es «hacia la 2») o por dorsal («dorsal 7»); gesto con los sinónimos de
     `SKILL_ALIASES` más verbos (`SPOKEN_SKILLS`: «levanta» = Dedos); zonas «del 8 al 14», «8 14», «desde el punto 8…»
     («zona/punto N» señala una zona, no el resultado), en letra («del ocho al catorce», «diez y seis») y «sixty» → 16; un solo
-    número es la caída (o el origen tras «desde/del»); «punto», «error», «ace», «fuera», «red».
+    número es la caída (o el origen tras «desde/del»); «punto», «error», «ace», «fuera», «red». Acierto: «acierto»,
+    «anota», «buena», «kill», «good»…; error: «mala», «pierde», «erró», «se equivocó», «bad», «missed»… (`POINT_WORDS` /
+    `ERROR_WORDS`; «bien» y «mal» sueltas no, dan dudas). «tocó el bloqueo», «block out», «off the block» (`findBlockOut`):
+    si sale es punto del que atacó (`reason: 'block-out'`; sin caída dicha, salió) y «bloqueo» no cuenta como el gesto.
   - **Cómo lo convierte** (`resolve`): origen y caída al centro de su zona; el saque sale 1 m detrás del fondo en la columna
     dicha; «fuera» alarga la flecha hasta 1 m pasada la línea; «red» cae 0,5 m antes de la red en su campo. Equipo y
-    punto/error como `swipeScout.suggest` (lo dicho manda). Avisa de lo que falta y de jugadores que se parecen, zonas que no
-    existen o de más y zona en el campo del otro equipo.
+    punto/error como `swipeScout.suggest`; lo dicho manda sobre las zonas y lo cambiado a mano (`manualResult`) sobre todo
+    (`resultSource`: `zones` · `said` · `manual`). Avisa de lo que falta y de jugadores que se parecen, zonas que no existen o
+    de más, zona en el campo del otro equipo y lo dicho que no cuadra con dónde cae (`resultMismatch`: «punto» en su propio
+    campo o «error» en el rival; con «fuera» no, pudo tocar al rival).
+  - **Nadie golpea desde el campo rival:** si el jugador (o el equipo) dicho no cuadra con la zona de origen, `resolve` lee
+    las dos zonas al revés (`mirrorZone`, `turned` / `autoTurned`), como al dictar la cancha real tras un cambio de lado sin
+    haberla girado con ⇅: «Ana ataque del 14 al 8» se guarda del 5 al 11, punto. `turn: false` lo deja como se dijo y
+    `turn: true` lo lee al revés a mano. Con sólo la caída no se puede saber: lo resuelve el aviso de `resultMismatch`.
   - **El diálogo:** el mapa marca el origen en violeta y la caída en verde azulado (tonos del mapa de calor), con la flecha y
     la inicial (se acorta en las zonas para no tapar el número; los números van encima). Tocar zonas corrige: sin origen, es
-    el origen; luego la caída; con las dos, vuelve a empezar. «Lo entendido» en chips y, fijos abajo, «✔ Registrar · Ana»
+    el origen; luego la caída; con las dos, vuelve a empezar (se parte de las zonas que se ven y lo tocado queda tal cual).
+    «Lo entendido» en chips; el de punto/error es un botón (`rally-voice__chip--toggle`, «⇄»): un toque lo cambia
+    («cambiado a mano») y otro lo devuelve a lo que salía solo. Si se leyó al revés, una nota «↻ Leí las zonas al revés…» con
+    «Dejarlo como lo dije» y «⇅ Girar la cancha» (gira la cancha del partido sin cambiar la jugada: las mismas zonas, ya como
+    se ven); los avisos de lado y de lo dicho llevan «↻ Leer las zonas al revés» (`voice-panel__note-action`). Fijos abajo, «✔ Registrar · Ana»
     (Enter) y «✏️ Revisar», que abre la hoja de Swipe con la frase arriba y un aro en el jugador nombrado. Las piezas comunes
     con «Configurar hablando» (frase, 🎤, «Lo entendido», avisos y botones fijos) son el bloque `voice-panel` de `voice.css`.
   - El punto guarda además `voice: { text, from, to }` (`registerAction({ …, voice })`, reparado con `sanitizeVoice`): la
-    posición es el centro de una zona, no el punto exacto.
+    posición es el centro de una zona, no el punto exacto. `from`/`to` van con A arriba; `flipped: true` dice que los números
+    de la frase son los del otro lado (se leyó al revés o la cancha estaba girada, no las dos).
 
 ### 6.1 ter Dictar un punto en el Scout clásico
 
@@ -1057,6 +1079,37 @@ flowchart LR
   defecto y etiquetas del saque). En un partido de torneo no se tocan los nombres de las duplas ni las reglas (como
   `syncTournamentLock`); los jugadores y el saque sí.
 
+### 6.17 Lados de la cancha y ⇅ Girar (Scout, Swipe, dictado y Stats)
+
+Plan en `docs/plan-giro-cancha.md`. Los equipos cambian de lado cada 7 puntos (5 en el tie-break; en 6×6, en el set
+decisivo): la app deja claro dónde juega cada uno y puede verse como la cancha real.
+
+- **Bordes y nombres:** `court__half--a/b` llevan por dentro de las líneas un borde del color del equipo (3 lados, no junto a
+  la red; grosor `--court-side`: 4 px, 3 en `court--mini`, 2 en `court--tiny`) y un tinte (`--color-team-a/b-tint`, con su
+  valor en los 3 temas). Detrás de cada fondo, una etiqueta `court__team` (`[data-court-team="A|B"]`, sin toques) con el
+  nombre: Scout, Swipe, la cancha pequeña y las trayectorias de Stats y su visor (`court-zone--labeled` da el margen). En
+  los SVG (mapa del dictado y mapas de calor) el borde lo dibuja `courtSvg.drawSides(geometry, { flipped })`.
+- **Girar (⇅):** botón `#scout-flip` / `#swipe-flip` (sólo icono) y `data-focus="flip"` en la barra de la cancha grande
+  (`courtFocus.create({ …, onFlip })`); todos llaman a `matchActions.flipCourt` → `store.toggleCourtFlip()` y un aviso «⇅ Ahora
+  {equipo} juega arriba». Se guarda en el partido (`courtFlipped`, sobrevive a recargar y pasa al historial).
+- **Sólo cambia cómo se ve:** `courtSides.apply(court, { flipped, nameA, nameB })` pone `court--flipped` (giro CSS de 180°:
+  campos, marcadores y flechas giran solos) y endereza los textos (`court__team--upright`, `heat-dot--upright`,
+  `trajectory.setFlipped`, que gira cada inicial sobre sí misma). Lo tocado o deslizado pasa por `courtSides.view(punto,
+  flipped)` (`utils.mirrorPoint`: x → 100 − x, y → 100 − y) antes de guardarse; la hoja de Swipe se coloca según la pantalla.
+- **Solo en cada cambio de lado:** si `rules.isSideChange` da true (sólo con el aviso de cambio de cancha activado),
+  `applyPoint` gira la cancha y marca el punto con `courtFlip: true`; `undo` la devuelve. El aviso añade «⇅ La cancha se
+  giró sola: ahora {equipo} juega arriba». Sin aviso queda el botón.
+- **Dictado:** el mapa también se gira, pero los números se quedan en su sitio de la pantalla (1-9 arriba): se dice lo que se
+  ve. `rally-voice` pasa lo dicho y lo tocado a A arriba con `voiceScout.mirrorZone` (n → 19 − n) antes de `resolve`, pinta
+  zonas y flecha en pantalla, cambia los nombres de arriba y abajo y guarda `voice.flipped`. Si se dicta la cancha real sin
+  haberla girado, el jugador nombrado lo delata: se lee al revés y el aviso ofrece «⇅ Girar la cancha» (ver 6.1 bis).
+- **Stats** lee `match.courtFlipped` del partido elegido: cancha pequeña, trayectorias y su visor, mapas de calor
+  (`heatGrid.setFlipped`, giro CSS del SVG) y dashboard se ven igual de girados. Las trayectorias del torneo, no (van todas al
+  campo A). Las jugadas animadas y la Pizarra no se giran.
+- **Filas de botones:** bajo 520 px (Scout) y 420 px (Swipe) los botones pierden relleno y hueco, y en Swipe el set y el
+  cronómetro van uno encima del otro: la fila sigue en una línea de 320 a 1200 px. La barra de la cancha grande se compacta
+  bajo 400 px.
+
 ## 7. Convenciones de código
 
 ### CSS — Bootstrap 5.3 + BEM
@@ -1122,7 +1175,7 @@ flowchart LR
 ## 8. Cómo probar
 
 ```bash
-npm test          # 205 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
+npm test          # 213 tests (modalidades incluidas): js/core (reglas, saque, torneos, Queen & King, premios, estadísticas, mapa por zonas,
                   # Swipe y el dictado de un punto por zonas, configurar hablando, pizarra, jugadas animadas y propias, jugada por voz con IA, repetición de puntos, jugadas tipo, nombres al
                   # azar, resumen para la IA, avatares)
                   # + diccionarios i18n (paridad ES/EN y claves usadas)
@@ -1140,7 +1193,12 @@ hoja, tocar zonas, saque, fuera, red, Enter, avisos, cancha grande, inglés, 6×
 oscuro, 320 a 768 px); dictar en el Scout clásico (registrar con origen y frase, revisar con el menú marcado y el aro, sin
 jugador, cancelar, cancha grande, fila del set en una línea de 320 a 1200 px); configurar hablando (dictado continuo con texto
 provisional, «Lo entendido», rellenar el formulario, lo no dicho se conserva, cambiar a 4×4, 6×6 con dorsales, avisos, partido
-en curso y de torneo con lo bloqueado tachado, inglés, sin reconocimiento de voz, tema oscuro, 320 a 768 px); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
+en curso y de torneo con lo bloqueado tachado, inglés, sin reconocimiento de voz, tema oscuro, 320 a 768 px); lados de la cancha
+y ⇅ (bordes y nombres, girar a mano y en la cancha grande, tocar y deslizar girada y lo guardado con A arriba, recargar, giro
+solo en el cambio de lado y Deshacer, dictar con la cancha girada, Stats y dashboard girados, tema oscuro, filas en una línea de
+320 a 1200 px); dictado con el lado y el resultado (leer al revés solo y a mano, «Dejarlo como lo dije», chip de punto/error
+ida y vuelta, revisar con el resultado cambiado, aviso de lo dicho que no cuadra, «⇅ Girar la cancha» desde el aviso, tocar
+zonas tras leer al revés, «tocó el bloqueo» en el diálogo y en la hoja de Swipe, inglés, tema oscuro, 320 a 768 px); jugadas del partido (tipos de punto, 🎬 de la bitácora, encadenar, ⛶, filtros); jugadas tipo (partido y
 torneo); mapas por zonas (celdas, niveles, filtros, tema oscuro); 🎲; y **cada vista a 320, 360,
 375 y 390 px sin scroll horizontal**. En Chrome headless `Input.synthesizeScrollGesture` no desplaza: para probar el scroll
 táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
@@ -1167,8 +1225,9 @@ táctil se usa `Input.dispatchTouchEvent`, siempre con un control positivo.
 | Mostrar la foto de un jugador/dupla en otra pantalla | `VP.photos.playerSrc(name)` / `teamSrc(name)` (con avatar por defecto de respaldo) |
 | Añadir o cambiar avatares de ejemplo | `PLAYER_PRESETS` / `TEAM_PRESETS` en `js/core/avatars.js` (+ `tests/avatars.test.js`) |
 | Cambiar lo que propone el Scout por gesto | `suggest` en `js/core/swipe-scout.js` (+ `tests/swipe-scout.test.js`) |
-| Cambiar lo que entiende el dictado de un punto (Scout y Swipe) | `parse` / `resolve` en `js/core/voice-scout.js` (+ `tests/voice-scout.test.js`): palabras en `NUMBER_WORDS`, `ZONE_MARKERS`, `SPOKEN_SKILLS`, `POINT_WORDS`…; distancias en `BEHIND_BASELINE` / `OUT_BEYOND` / `NET_GAP`; textos `rallyVoice.*` |
+| Cambiar lo que entiende el dictado de un punto (Scout y Swipe) | `parse` / `resolve` en `js/core/voice-scout.js` (+ `tests/voice-scout.test.js`): palabras en `NUMBER_WORDS`, `ZONE_MARKERS`, `SPOKEN_SKILLS`, `POINT_WORDS` / `ERROR_WORDS`, `TOUCH_WORDS` / `BLOCK_WORDS`…; cuándo se lee al revés, `autoTurned` en `resolve`; distancias en `BEHIND_BASELINE` / `OUT_BEYOND` / `NET_GAP`; textos `rallyVoice.*` |
 | Cambiar lo que entiende «Configurar hablando» | `readRules` (sets, puntos, tie-break, cambio de cancha, modalidad, dorsales) y `MARKERS` (equipos, jugadores, listas, «contra», saque) en `js/core/voice-config.js` (+ `tests/voice-config.test.js`); qué se pone en cada campo, `applyDictation` de `config-view.js`; textos `configVoice.*` |
+| Mostrar de quién es cada campo en otra cancha, o girarla | Etiquetas `<span class="court__team court__team--a" data-court-team="A" aria-hidden="true" hidden>` (y B) dentro del `.court` (+ `court-zone--labeled` si la zona es compacta) y `VP.courtSides.apply(court, { flipped, nameA, nameB })` en su `render()`; lo que se toque pasa por `VP.courtSides.view(punto, flipped)`; capas con texto: `trajectory.setFlipped`, `heat-dot--upright`. El borde y el tinte salen solos del CSS de `court__half` |
 | Poner «cancha grande» en otra vista con cancha | `VP.courtFocus.create({ area, zone, court, toggle, onUndo })` (la barra sale de `#tpl-focus-bar`) y llamar a `update({ nameA, nameB, scoreA, scoreB, serving, canUndo })` en su `render()`; lo que deba ocultarse en ese modo lleva `data-focus-hide` |
 | Poner carriles de scroll junto a otra superficie táctil | Envolverla en `.court-stage` con dos `.scroll-rail` (copiar el marcado de Swipe) y `court-stage__zone` en la superficie; las flechas ya funcionan |
 | Cambiar el tamaño de celda o los niveles del mapa por zonas | `HEAT_GRID` en `js/core/stats-engine.js` (+ tests); colores en `--heat-origin-*` / `--heat-landing-*` de `tokens.css` (los 3 temas, validados) |

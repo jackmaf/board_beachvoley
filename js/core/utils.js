@@ -68,6 +68,17 @@
     }
 
     /**
+     * Punto de la cancha visto desde el otro lado (giro de 180°): lo que para A es su
+     * izquierda sigue siéndolo. Sirve para la cancha girada de Scout y Swipe (los datos se
+     * guardan siempre con A arriba) y para llevar al campo A las jugadas de un equipo que era B.
+     * @param {{x:number, y:number}} point En % de la cancha (puede salir de 0-100).
+     * @returns {{x:number, y:number}}
+     */
+    function mirrorPoint(point) {
+        return { x: Math.round((100 - point.x) * 100) / 100, y: Math.round((100 - point.y) * 100) / 100 };
+    }
+
+    /**
      * Hash numérico determinista de un texto (algoritmo djb2 simplificado).
      * Sirve para que el mismo nombre obtenga siempre el mismo emoji.
      * @param {string} text
@@ -243,6 +254,7 @@
         formatDuration,
         toMatchMinute,
         percentToMeters,
+        mirrorPoint,
         hashString,
         pickTeamEmoji,
         createId,

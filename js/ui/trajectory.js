@@ -56,7 +56,8 @@
      *   svg: SVGSVGElement,
      *   setShots: (points: Array, options?: {labels?: Object, fade?: boolean}) => void,
      *   setLive: (start: {x:number,y:number}, end: {x:number,y:number}) => void,
-     *   clearLive: () => void
+     *   clearLive: () => void,
+     *   setFlipped: (flipped: boolean) => void
      * }}
      */
     function createLayer(prefix) {
@@ -64,6 +65,13 @@
         const shots = node('g');
         const live = node('g');
         svg.append(createDefs(prefix), shots, live);
+        /** Cancha girada 180° (court--flipped): las iniciales se giran otra vez para leerse derechas. */
+        let flipped = false;
+
+        function upright(text) {
+            if (flipped) text.setAttribute('transform', `rotate(180 ${text.getAttribute('x')} ${text.getAttribute('y')})`);
+            else text.removeAttribute('transform');
+        }
 
         /**
          * Flecha de `from` a `to`. Con `label` el origen es un círculo con esa
@@ -95,6 +103,7 @@
                 'dominant-baseline': 'central'
             });
             text.textContent = label;
+            upright(text);
             group.append(node('circle', { class: `trajectory__badge trajectory__badge--${modifier}`, cx, cy, r: BADGE_RADIUS }), text);
             return group;
         }
@@ -130,6 +139,16 @@
 
             clearLive() {
                 live.replaceChildren();
+            },
+
+            /**
+             * La cancha que la contiene se ve girada (ver ui/court-sides.js): endereza las iniciales.
+             * @param {boolean} value
+             */
+            setFlipped(value) {
+                if (flipped === Boolean(value)) return;
+                flipped = Boolean(value);
+                svg.querySelectorAll('.trajectory__label').forEach(upright);
             }
         };
     }

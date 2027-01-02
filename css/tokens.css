@@ -45,6 +45,9 @@
     --color-team-a-shadow: #CC3A3A;
     --color-team-b: #4B9BFF;
     --color-team-b-shadow: #3A7ACC;
+    /* Tinte del campo de cada equipo en las canchas (debajo de su borde de color) */
+    --color-team-a-tint: rgba(255, 75, 75, 0.12);
+    --color-team-b-tint: rgba(75, 155, 255, 0.12);
 
     /* --- Estados ---------------------------------------------------------- */
     --color-success: #27AE60;
@@ -169,6 +172,8 @@
     --color-team-a-shadow: #C24E4E;
     --color-team-b: #6B9BFF;
     --color-team-b-shadow: #4D78CC;
+    --color-team-a-tint: rgba(255, 107, 107, 0.14);
+    --color-team-b-tint: rgba(107, 155, 255, 0.14);
 
     --color-court: #3A3F46;
     --color-court-line: rgba(255, 255, 255, 0.7);
@@ -237,6 +242,8 @@
     --color-team-a-shadow: #800000;
     --color-team-b: #0033CC;
     --color-team-b-shadow: #001F7A;
+    --color-team-a-tint: rgba(208, 0, 0, 0.10);
+    --color-team-b-tint: rgba(0, 51, 204, 0.10);
 
     --color-court: #F0F0F0;
     --color-court-line: #000000;

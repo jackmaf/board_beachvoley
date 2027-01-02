@@ -533,7 +533,7 @@
             sets5: 'Best of 5 sets',
             firstServer: 'First serve',
             sideChange: '🔄 Side-change alerts',
-            sideChangeHint: 'Off by default. Turn it on to get automatic court side-change alerts.',
+            sideChangeHint: 'Off by default. Turn it on to get automatic court side-change alerts; the Scout and Swipe court will also flip on its own.',
             start: 'Start match',
             update: 'Update match details',
             discard: '🗑️ Discard current match',
@@ -700,7 +700,8 @@ Match data (JSON):
             reason: {
                 'in-opponent': 'Landed in the opponent court',
                 out: 'Landed out',
-                'own-side': 'Did not cross the net'
+                'own-side': 'Did not cross the net',
+                'block-out': 'Went out off the block'
             },
             undo: 'Undo',
             timeout: 'Timeout',
@@ -711,7 +712,7 @@ Match data (JSON):
             openShort: 'Dictate',
             openHint: 'Dictate the play using the numbered zones of the court',
             title: '🎤 Dictate the play',
-            examples: 'Say who hit it, the skill and the zones: “{{a}}, attack from 8 to 14” · “{{b}} serves from 17 to 5” · “… out” · “… into the net”',
+            examples: 'Say who hit it, the skill and the zones: “{{a}}, attack from 8 to 14” · “{{b}} serves from 17 to 5” · “… out” · “… into the net” · “… off the block”',
             tapHint: 'Tap two zones: from and to.',
             mapLabel: 'Court with zones numbered 1 to 18',
             teamZones: '{{team}} · zones {{first}}-{{last}}',
@@ -742,7 +743,21 @@ Match data (JSON):
                 ambiguousPlayer: 'Several players sound alike ({{names}}): pick one when reviewing.',
                 badZone: 'There is no zone {{value}}: zones go from 1 to 18.',
                 extraZones: 'Heard {{total}} zones: using the first two.',
-                sideMismatch: 'Zone {{zone}} is on the {{zoneTeam}} side, but {{name}} plays for {{team}}.'
+                sideMismatch: 'Zone {{zone}} is on the {{zoneTeam}} side, but {{name}} plays for {{team}}.',
+                resultMismatchPoint: 'You said it was a point, but it lands on the {{team}} side.',
+                resultMismatchError: 'You said it was an error, but it lands on the {{team}} side.'
+            },
+            turnAction: '↻ Read the zones the other way round',
+            turned: {
+                auto: '↻ I read the zones the other way round: {{who}} hits from their own side, not from the {{rival}} side.',
+                manual: '↻ Zones read the other way round.',
+                keep: 'Keep it as I said',
+                flip: '⇅ Flip the court'
+            },
+            result: {
+                said: 'you said so',
+                manual: 'changed by hand',
+                toggle: 'Tap to switch between point and error'
             },
             register: '✔ Save point',
             registerAs: '✔ Save · {{name}}',
@@ -798,6 +813,13 @@ Match data (JSON):
             enter: 'Big court',
             enterHint: 'Enlarge the court to full screen to record more easily',
             exit: 'Leave the big court'
+        },
+        // Flip the court (⇅) in Scout, Swipe and dictation: B on top, as the real court after a side switch
+        court: {
+            flip: 'Flip the court',
+            flipHint: 'Flip the court to see it the way you face it (it changes with every side switch)',
+            top: '⇅ {{team}} now plays at the top',
+            autoFlipped: '⇅ The court flipped on its own: {{team}} now plays at the top'
         },
         board: {
             open: 'Board',

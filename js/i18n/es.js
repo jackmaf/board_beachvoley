@@ -594,7 +594,7 @@
             sets5: 'Al mejor de 5 sets',
             firstServer: 'Saque inicial',
             sideChange: '🔄 Avisar cambio de cancha',
-            sideChangeHint: 'Desactivado por defecto. Actívalo si quieres el aviso automático de cambio de lado.',
+            sideChangeHint: 'Desactivado por defecto. Actívalo si quieres el aviso automático de cambio de lado; la cancha de Scout y Swipe también se girará sola.',
             start: 'Empezar partido',
             update: 'Actualizar datos del partido',
             discard: '🗑️ Descartar partido en curso',
@@ -761,7 +761,8 @@ Datos del partido (JSON):
             reason: {
                 'in-opponent': 'Cayó dentro del campo rival',
                 out: 'Cayó fuera',
-                'own-side': 'No pasó la red'
+                'own-side': 'No pasó la red',
+                'block-out': 'Tocó el bloqueo y salió'
             },
             undo: 'Deshacer',
             timeout: 'Tiempo muerto',
@@ -772,7 +773,7 @@ Datos del partido (JSON):
             openShort: 'Dictar',
             openHint: 'Dictar la jugada mirando las zonas numeradas de la cancha',
             title: '🎤 Dictar la jugada',
-            examples: 'Di quién golpeó, el gesto y las zonas: «{{a}}, ataque del 8 al 14» · «Saque de {{b}} del 17 al 5» · «… fuera» · «… a la red»',
+            examples: 'Di quién golpeó, el gesto y las zonas: «{{a}}, ataque del 8 al 14» · «Saque de {{b}} del 17 al 5» · «… fuera» · «… a la red» · «… tocó el bloqueo»',
             tapHint: 'Toca dos zonas: desde y hasta.',
             mapLabel: 'Cancha con las zonas numeradas del 1 al 18',
             teamZones: '{{team}} · zonas {{first}}-{{last}}',
@@ -803,7 +804,21 @@ Datos del partido (JSON):
                 ambiguousPlayer: 'Se parecen varios jugadores ({{names}}): elígelo al revisar.',
                 badZone: 'No hay zona {{value}}: van del 1 al 18.',
                 extraZones: 'Se oyeron {{total}} zonas: se usan las dos primeras.',
-                sideMismatch: 'La zona {{zone}} es del campo de {{zoneTeam}}, pero {{name}} juega en {{team}}.'
+                sideMismatch: 'La zona {{zone}} es del campo de {{zoneTeam}}, pero {{name}} juega en {{team}}.',
+                resultMismatchPoint: 'Dijiste que fue punto, pero cae en el campo de {{team}}.',
+                resultMismatchError: 'Dijiste que fue error, pero cae en el campo de {{team}}.'
+            },
+            turnAction: '↻ Leer las zonas al revés',
+            turned: {
+                auto: '↻ Leí las zonas al revés: {{who}} golpea desde su campo, no desde el de {{rival}}.',
+                manual: '↻ Zonas leídas al revés.',
+                keep: 'Dejarlo como lo dije',
+                flip: '⇅ Girar la cancha'
+            },
+            result: {
+                said: 'lo dijiste',
+                manual: 'cambiado a mano',
+                toggle: 'Tocar para cambiar entre punto y error'
             },
             register: '✔ Registrar',
             registerAs: '✔ Registrar · {{name}}',
@@ -859,6 +874,13 @@ Datos del partido (JSON):
             enter: 'Cancha grande',
             enterHint: 'Agrandar la cancha a pantalla completa para anotar más fácil',
             exit: 'Salir de la cancha grande'
+        },
+        // Girar la cancha (⇅) en Scout, Swipe y el dictado: B arriba, como la cancha real tras un cambio de lado
+        court: {
+            flip: 'Girar la cancha',
+            flipHint: 'Girar la cancha para verla como la tienes delante (cambia con cada cambio de lado)',
+            top: '⇅ Ahora {{team}} juega arriba',
+            autoFlipped: '⇅ La cancha se giró sola: ahora {{team}} juega arriba'
         },
         board: {
             open: 'Pizarra',

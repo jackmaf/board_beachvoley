@@ -6,7 +6,11 @@
  * números grandes que bajan por la pantalla (1-9 campo de A, arriba; 10-18 campo
  * de B) y, cuando se entiende la frase, la zona de origen en violeta, la de caída
  * en verde azulado (los tonos de «dónde se golpea / dónde cae» del mapa de calor de
- * Stats) y la flecha del golpe con la inicial de quien golpeó. La flecha se acorta
+ * Stats) y la flecha del golpe con la inicial de quien golpeó. Cada campo lleva por
+ * dentro de las líneas un borde del color de su equipo (`courtSvg.drawSides`).
+ * Con la cancha girada (⇅) los números siguen en su sitio de la pantalla (1-9 arriba) y
+ * lo que cambia es de quién es cada campo: quien llama pasa zonas y posiciones de
+ * pantalla, y `flipped` sólo cambia el color de los bordes. La flecha se acorta
  * en las zonas para no tapar sus números; si sale de detrás del fondo (saque) o cae
  * fuera o en la red, llega al punto exacto. Los nombres de los equipos van fuera del
  * SVG (en la zona libre estorbarían al saque). Tocar una zona (o Enter/Espacio sobre
@@ -16,7 +20,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { svgEl, drawCourtFor } = VP.courtSvg;
+    const { svgEl, drawCourtFor, drawSides } = VP.courtSvg;
     const voiceScout = VP.voiceScout;
 
     /** Tamaños en unidades de pizarra (10 = 1 m). */
@@ -41,6 +45,8 @@
         const marks = svgEl('g', { 'aria-hidden': 'true' }, 'zone-map__marks');
         // Los números van encima de la flecha: lo que se quiere leer son las zonas
         const numbers = svgEl('g', { 'aria-hidden': 'true' }, 'zone-map__numbers');
+        // Borde de cada equipo: debajo de las líneas; se rehace al girar la cancha
+        const sides = svgEl('g', {}, 'zone-map__sides');
         let geometry = null;
         let toUnits = null;
 
@@ -50,12 +56,12 @@
             const { court } = geometry;
             toUnits = (p) => ({ x: court.x + (p.x / 100) * court.width, y: court.y + (p.y / 100) * court.height });
             svg.replaceChildren();
-            drawCourtFor(svg, geometry, cells);
+            drawCourtFor(svg, geometry, cells, sides);
             svg.append(marks, numbers);
         }
 
         /** Rejilla con los 18 números (se rehace con cada pintado: son pocos nodos). */
-        function drawCells(from, to) {
+        function drawCells(from, to, flipped) {
             const nodes = [];
             const labels = [];
             for (let n = 1; n <= voiceScout.ZONE_COUNT; n++) {
@@ -66,7 +72,7 @@
                 const cell = svgEl(
                     'rect',
                     { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y, 'data-zone': n, tabindex: 0, role: 'button', 'aria-label': zoneLabel(n) },
-                    `zone-map__cell zone-map__cell--${rect.team.toLowerCase()}${state}`
+                    `zone-map__cell zone-map__cell--${(flipped ? (rect.team === 'A' ? 'B' : 'A') : rect.team).toLowerCase()}${state}`
                 );
                 if (n === from || n === to) cell.setAttribute('aria-pressed', 'true');
                 const label = svgEl(
@@ -154,10 +160,12 @@
          * @param {'A'|'B'|null} view.team Equipo que golpeó (color de la flecha).
          * @param {string} [view.label] Inicial de quien golpeó.
          * @param {boolean} [view.isError]
+         * @param {boolean} [view.flipped] Cancha girada: el campo de arriba es el de B (zonas y posiciones, de pantalla).
          */
-        function render({ geometry: next, from, to, start, end, team, label = '', isError = false }) {
+        function render({ geometry: next, from, to, start, end, team, label = '', isError = false, flipped = false }) {
             setGeometry(next);
-            drawCells(from, to);
+            sides.replaceChildren(drawSides(geometry, { flipped }));
+            drawCells(from, to, flipped);
             if (!end) {
                 marks.replaceChildren();
                 return;

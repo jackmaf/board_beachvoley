@@ -10,6 +10,12 @@
  *   «Saque de Juan del 17 al 5, ace» → sale de detrás del fondo de B (columna del 17)
  *   «… del 11 al 2 fuera»            → la flecha se alarga hasta 1 m fuera de la cancha
  *   «… del 9 a la red»               → cae en su propio campo, pegado a la red
+ *   «… fuera, tocó el bloqueo»       → sale tras tocar el bloqueo rival: punto del que atacó
+ *
+ * Nadie golpea desde el campo rival: si el jugador (o el equipo) dicho no cuadra con la
+ * zona de origen, se lee la jugada con la cancha al revés (zona n → 19 − n), que es lo que
+ * pasa al dictar la cancha real tras un cambio de lado. Lo dicho («punto», «error»…) manda
+ * sobre las zonas, y un resultado cambiado a mano manda sobre todo.
  *
  * Sin IA ni red: la frase es corta y en un partido hay que anotar al instante.
  * `parse` saca las piezas (jugador, gesto, zonas, resultado) y `resolve` las convierte
@@ -61,8 +67,20 @@
     const PLAYER_WORDS = new Set(['jugador', 'jugadora', 'player']);
     const TEAM_WORDS = new Set(['equipo', 'team']);
 
-    const POINT_WORDS = new Set(['punto', 'point', 'winner', 'gana', 'gano', 'ganado']);
-    const ERROR_WORDS = new Set(['error', 'falla', 'fallo', 'fallado', 'errado', 'errada', 'falta', 'mistake', 'fault']);
+    /** «Bien» y «mal» sueltas no: dan más dudas («bien al fondo», «mal colocada»). */
+    const POINT_WORDS = new Set([
+        'punto', 'point', 'winner', 'gana', 'gano', 'ganado', 'acierto', 'acierta', 'acerto', 'anota', 'anoto',
+        'buena', 'bueno', 'kill', 'good'
+    ]);
+    const ERROR_WORDS = new Set([
+        'error', 'falla', 'fallo', 'fallado', 'errado', 'errada', 'falta', 'mistake', 'fault', 'mala', 'malo',
+        'pierde', 'perdio', 'erro', 'equivoco', 'bad', 'miss', 'missed', 'misses'
+    ]);
+    /** «tocó el bloqueo», «off the block»: un balón que sale tras tocar el bloqueo rival es punto del que atacó. */
+    const TOUCH_WORDS = new Set(['toco', 'toca', 'rozo', 'roza', 'touched', 'touches', 'touch', 'off']);
+    const BLOCK_WORDS = new Set(['bloqueo', 'bloqueador', 'bloqueadora', 'manos', 'block', 'blocker', 'hands']);
+    /** Entre «tocó» y «bloqueo» («tocó en el bloqueo», «off the block»). */
+    const TOUCH_FILLERS = new Set(['el', 'la', 'los', 'las', 'en', 'de', 'del', 'con', 'the', 'in']);
     const ACE_WORDS = new Set(['ace', 'aces']);
     const OUT_WORDS = new Set(['fuera', 'afuera', 'out', 'outside', 'long', 'wide']);
     const NET_WORDS = new Set(['red', 'malla', 'net']);
@@ -89,7 +107,7 @@
     /** Palabras con significado propio: no sirven para reconocer un nombre. */
     const KEYWORDS = new Set([
         ...SKILL_WORDS.keys(), ...ZONE_MARKERS, ...JERSEY_MARKERS, ...FROM_WORDS, ...FILLERS, ...POINT_WORDS,
-        ...ERROR_WORDS, ...ACE_WORDS, ...OUT_WORDS, ...NET_WORDS, ...Object.keys(NUMBER_WORDS),
+        ...ERROR_WORDS, ...ACE_WORDS, ...OUT_WORDS, ...NET_WORDS, ...TOUCH_WORDS, ...BLOCK_WORDS, ...Object.keys(NUMBER_WORDS),
         'al', 'a', 'hasta', 'hacia', 'to', 'into', 'y', 'e', 'o', 'and', 'con', 'with', 'en', 'in', 'por', 'by', 'que',
         'se', 'le', 'lo', 'su', 'luego', 'despues', 'then', 'cae', 'cayo', 'golpea', 'golpeo', 'pelota', 'balon', 'ball',
         'diagonal', 'linea', 'paralela', 'line', 'cross', 'fondo', 'medio', 'centro', 'esquina', 'otro', 'otra'
@@ -127,6 +145,15 @@
 
     /** Equipo en cuyo campo está la zona. */
     const zoneTeam = (n) => zoneRect(n)?.team ?? null;
+
+    /**
+     * La misma zona vista desde el otro lado (giro de 180°, como `utils.mirrorPoint`):
+     * 1 ↔ 18, 8 ↔ 11. Con la cancha girada los números siguen en su sitio de la pantalla,
+     * así que la zona que se dice es la girada de la que se guarda.
+     * @param {number} n
+     * @returns {number|null}
+     */
+    const mirrorZone = (n) => (isZone(n) ? ZONE_COUNT + 1 - n : null);
 
     /** Zona de una posición en % de la cancha (null fuera de las líneas). */
     function zoneAt(point) {
@@ -316,6 +343,34 @@
         return winners[0].team;
     }
 
+    /**
+     * «tocó el bloqueo», «block out», «blockout», «off the block». Se marcan las palabras para que
+     * «bloqueo» no se lea como el gesto. `out`: la frase ya dice que salió («block out»).
+     * @returns {{out:boolean}|null}
+     */
+    function findBlockOut(tokens) {
+        for (let i = 0; i < tokens.length; i++) {
+            const { word, used } = tokens[i];
+            if (used) continue;
+            if (word === 'blockout') {
+                markUsed(tokens, i);
+                return { out: true };
+            }
+            if (word === 'block' && tokens[i + 1]?.word === 'out') {
+                markUsed(tokens, i, 2);
+                return { out: true };
+            }
+            if (!TOUCH_WORDS.has(word)) continue;
+            let k = i + 1;
+            while (k < tokens.length && TOUCH_FILLERS.has(tokens[k].word)) k++;
+            if (k < tokens.length && !tokens[k].used && BLOCK_WORDS.has(tokens[k].word)) {
+                markUsed(tokens, i, k - i + 1);
+                return { out: false };
+            }
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------------
     // Frase → piezas
     // ---------------------------------------------------------------------
@@ -330,6 +385,7 @@
      * @property {boolean} ace
      * @property {boolean} out
      * @property {boolean} net
+     * @property {boolean} blockOut        «tocó el bloqueo»: si sale, es punto del que atacó.
      * @property {number|null} from        Zona desde donde se golpeó.
      * @property {number|null} to          Zona donde cayó.
      * @property {{code:string, params:Object}[]} warnings
@@ -354,6 +410,7 @@
         tokens.forEach((token, i) => {
             if (!token.used && ZONE_MARKERS.has(token.word) && tokens[i + 1] && tokens[i + 1].num !== null) token.used = true;
         });
+        const blockOut = findBlockOut(tokens);
 
         // Zonas, en el orden en que se dijeron
         const zones = [];
@@ -393,7 +450,8 @@
         const outAt = firstOf([OUT_WORDS]);
         const netAt = firstOf([NET_WORDS]);
         const net = netAt >= 0 && (outAt < 0 || netAt < outAt);
-        const out = outAt >= 0 && !net;
+        // «tocó el bloqueo» sin decir dónde cayó: salió (si no, cae donde se dijo)
+        const out = !net && (outAt >= 0 || Boolean(blockOut && (blockOut.out || to === null)));
 
         return {
             text: String(text ?? '').trim().slice(0, MAX_TEXT),
@@ -404,6 +462,7 @@
             ace,
             out,
             net,
+            blockOut: Boolean(blockOut),
             from,
             to,
             warnings
@@ -436,17 +495,25 @@
      * @property {{x:number,y:number}|null} end   Donde cayó.
      * @property {'punto'|'error'|null} actionType
      * @property {string} actionDetail
-     * @property {'in-opponent'|'out'|'own-side'|null} reason Como `swipeScout.suggest`.
+     * @property {'in-opponent'|'out'|'own-side'|'block-out'|null} reason Como `swipeScout.suggest`,
+     *   más «block-out»: salió tras tocar el bloqueo rival.
+     * @property {'manual'|'said'|'zones'|null} resultSource De dónde sale punto/error.
+     * @property {boolean} turned     Se leyeron las zonas al revés (zona n → 19 − n).
+     * @property {boolean} autoTurned Lo decidió la app: el origen estaba en el campo rival del que golpeó.
      * @property {number|null} meters
      * @property {('landing'|'team')[]} missing  Lo que falta para registrar.
      * @property {{code:string, params:Object}[]} warnings
-     * @property {{text:string, from:number|null, to:number|null}} voice Lo que se guarda en el punto.
+     * @property {{text:string, from:number|null, to:number|null, flipped?:true}} voice Lo que se guarda
+     *   en el punto (`flipped`: los números de la frase son los de la cancha al revés).
      */
 
     /**
      * Convierte lo entendido en un rally de Swipe: origen y caída en % de la cancha,
      * equipo, punto/error y gesto. Lo que no se dijo se deduce como al deslizar.
-     * @param {VoiceParse} parsed Se pueden cambiar `from` y `to` (p. ej. al tocar el mapa).
+     * @param {VoiceParse & {turn?: boolean|null, manualResult?: 'punto'|'error'|null}} parsed
+     *   Se pueden cambiar `from` y `to` (p. ej. al tocar el mapa), `turn` (true: leer las zonas al
+     *   revés; false: tal como se dijeron; sin valor: al revés sólo si el origen es del campo rival
+     *   del que golpeó) y `manualResult` (punto/error elegido a mano, manda sobre todo).
      * @param {{config?: Object}} [options]
      * @returns {VoiceRally}
      */
@@ -455,11 +522,20 @@
         const pct = (m) => ({ x: (m.x / court.width) * 100, y: (m.y / court.length) * 100 });
         const meters = (p) => ({ x: (p.x / 100) * court.width, y: (p.y / 100) * court.length });
         const warnings = [...(parsed.warnings || [])];
-        const from = isZone(parsed.from) ? parsed.from : null;
-        const to = isZone(parsed.to) ? parsed.to : null;
+        let from = isZone(parsed.from) ? parsed.from : null;
+        let to = isZone(parsed.to) ? parsed.to : null;
         const { out, net } = parsed;
+        const named = parsed.playerId ? parsed.playerId.charAt(0) : parsed.team || null;
 
-        let team = parsed.playerId ? parsed.playerId.charAt(0) : parsed.team || null;
+        // Nadie golpea desde el campo rival: quien dicta está mirando la cancha al revés
+        const autoTurned = parsed.turn == null && Boolean(named && from && zoneTeam(from) !== named);
+        const turned = parsed.turn === true || autoTurned;
+        if (turned) {
+            from = mirrorZone(from);
+            to = mirrorZone(to);
+        }
+
+        let team = named;
         if (!team && from) team = zoneTeam(from);
         if (!team && to) team = net ? zoneTeam(to) : opponentOf(zoneTeam(to));
         if (parsed.playerId && from && zoneTeam(from) !== team) {
@@ -515,10 +591,17 @@
         if (end && team) {
             const inside = end.x >= 0 && end.x <= 100 && end.y >= 0 && end.y <= 100;
             const side = end.y < 50 ? 'A' : 'B';
-            reason = !inside ? 'out' : side === team ? 'own-side' : 'in-opponent';
+            if (!inside) reason = parsed.blockOut ? 'block-out' : 'out';
+            else reason = side === team ? 'own-side' : 'in-opponent';
         }
-        let actionType = parsed.result || null;
-        if (!actionType && reason) actionType = reason === 'in-opponent' ? ACTION.POINT : ACTION.ERROR;
+        const byZones = reason && (reason === 'in-opponent' || reason === 'block-out' ? ACTION.POINT : ACTION.ERROR);
+        const manual = parsed.manualResult === ACTION.POINT || parsed.manualResult === ACTION.ERROR ? parsed.manualResult : null;
+        const actionType = manual || parsed.result || byZones || null;
+        const resultSource = manual ? 'manual' : parsed.result ? 'said' : actionType ? 'zones' : null;
+        // Lo dicho contra dónde cae (no con «fuera»: puede haber tocado al rival)
+        if (!manual && parsed.result && (reason === 'own-side' || reason === 'in-opponent') && parsed.result !== byZones) {
+            warnings.push({ code: 'resultMismatch', params: { result: parsed.result, zoneTeam: end.y < 50 ? 'A' : 'B', canTurn: !net } });
+        }
 
         const missing = [];
         if (!end) missing.push('landing');
@@ -532,22 +615,29 @@
             actionType,
             actionDetail: skill || DEFAULT_SKILL,
             reason,
+            resultSource,
+            turned,
+            autoTurned,
             meters: start && end ? swipeScout.distanceMeters(start, end, court) : null,
             missing,
             warnings,
-            voice: { text: String(parsed.text || '').slice(0, MAX_TEXT), from, to }
+            voice: { text: String(parsed.text || '').slice(0, MAX_TEXT), from, to, ...(turned ? { flipped: true } : {}) }
         };
     }
 
     /**
      * Lo guardado de una frase en un punto, reparado (datos importados o antiguos).
-     * @returns {{text:string, from:number|null, to:number|null}|null}
+     * `from` y `to` son las zonas con A arriba; `flipped` dice que se dictó con la cancha
+     * girada (los números de la frase son entonces los de `mirrorZone`).
+     * @returns {{text:string, from:number|null, to:number|null, flipped?:true}|null}
      */
     function sanitizeVoice(value) {
         if (!value || typeof value !== 'object') return null;
         const text = String(value.text ?? '').trim().slice(0, MAX_TEXT);
         if (!text) return null;
-        return { text, from: isZone(value.from) ? value.from : null, to: isZone(value.to) ? value.to : null };
+        const voice = { text, from: isZone(value.from) ? value.from : null, to: isZone(value.to) ? value.to : null };
+        if (value.flipped === true) voice.flipped = true;
+        return voice;
     }
 
     VP.voiceScout = Object.freeze({
@@ -558,6 +648,7 @@
         zoneRect,
         zoneCenter,
         zoneTeam,
+        mirrorZone,
         zoneAt,
         sound,
         parse,

@@ -342,14 +342,18 @@
                     </div>
                 </div>
 
-                <div class="d-flex flex-wrap align-items-center justify-content-center gap-2">
+                <div class="d-flex flex-wrap align-items-center justify-content-center scout__bar">
                     <p id="scout-set-label" class="scout__set-label mb-0">Set 1</p>
                     <!-- Modo «cancha grande» (js/ui/court-focus.js) -->
-                    <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="scout-focus"
+                    <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap scout__tool" id="scout-focus"
                         aria-pressed="false" title="Agrandar la cancha a pantalla completa" aria-label="Cancha grande"
                         data-i18n-attr="title:focus.enterHint;aria-label:focus.enter"><span aria-hidden="true">⛶</span> <span class="scout__label" data-i18n="focus.enter">Cancha grande</span></button>
+                    <!-- Girar la cancha: verla como se tiene delante tras un cambio de lado (js/ui/court-sides.js) -->
+                    <button type="button" class="btn btn-outline-secondary btn-sm scout__tool" id="scout-flip" aria-pressed="false"
+                        title="Girar la cancha para verla como la tienes delante" aria-label="Girar la cancha"
+                        data-i18n-attr="title:court.flipHint;aria-label:court.flip">⇅</button>
                     <!-- Dictar el punto mirando un mapa de zonas numeradas (js/views/rally-voice.js) -->
-                    <button type="button" class="btn btn-sm btn-primary text-nowrap" id="scout-voice"
+                    <button type="button" class="btn btn-sm btn-primary text-nowrap scout__tool" id="scout-voice"
                         title="Dictar la jugada mirando las zonas numeradas de la cancha" aria-label="Dictar la jugada"
                         data-i18n-attr="title:rallyVoice.openHint;aria-label:rallyVoice.open"><span aria-hidden="true">🎤</span> <span class="scout__label" data-i18n="rallyVoice.openShort">Dictar</span></button>
                 </div>
@@ -370,6 +374,9 @@
                         <div class="court-zone court-stage__zone" id="free-zone" aria-label="Toca donde cayó el balón"
                             data-i18n-attr="aria-label:scout.courtHint">
                             <div class="court" id="main-court">
+                                <!-- Nombre de cada equipo detrás de su fondo (js/ui/court-sides.js) -->
+                                <span class="court__team court__team--a" data-court-team="A" aria-hidden="true" hidden></span>
+                                <span class="court__team court__team--b" data-court-team="B" aria-hidden="true" hidden></span>
                                 <div class="court__half court__half--a"></div>
                                 <div class="court__net"></div>
                                 <div class="court__center-line"></div>
@@ -487,17 +494,24 @@
                     </div>
                 </div>
 
-                <div class="d-flex align-items-center justify-content-center gap-2">
-                    <span class="swipe-scout__meta" id="swipe-set-label">Set 1</span>
-                    <time class="swipe-scout__meta swipe-scout__clock" id="swipe-stopwatch">00:00</time>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-timer"
+                <div class="d-flex align-items-center justify-content-center swipe-scout__bar">
+                    <!-- Set y cronómetro: en móvil estrecho uno encima del otro, para que quepan los botones -->
+                    <div class="swipe-scout__status">
+                        <span class="swipe-scout__meta" id="swipe-set-label">Set 1</span>
+                        <time class="swipe-scout__meta swipe-scout__clock" id="swipe-stopwatch">00:00</time>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary swipe-scout__tool" id="swipe-timer"
                         aria-label="Iniciar o pausar el cronómetro" data-i18n-attr="aria-label:swipe.timer">⏯️</button>
                     <!-- Modo «cancha grande» (js/ui/court-focus.js) -->
-                    <button type="button" class="btn btn-sm btn-outline-secondary" id="swipe-focus" aria-pressed="false"
+                    <button type="button" class="btn btn-sm btn-outline-secondary swipe-scout__tool" id="swipe-focus" aria-pressed="false"
                         title="Agrandar la cancha a pantalla completa" aria-label="Cancha grande"
                         data-i18n-attr="title:focus.enterHint;aria-label:focus.enter">⛶</button>
+                    <!-- Girar la cancha: verla como se tiene delante tras un cambio de lado (js/ui/court-sides.js) -->
+                    <button type="button" class="btn btn-sm btn-outline-secondary swipe-scout__tool" id="swipe-flip" aria-pressed="false"
+                        title="Girar la cancha para verla como la tienes delante" aria-label="Girar la cancha"
+                        data-i18n-attr="title:court.flipHint;aria-label:court.flip">⇅</button>
                     <!-- Dictar el rally mirando un mapa de zonas numeradas (js/views/rally-voice.js) -->
-                    <button type="button" class="btn btn-sm btn-primary" id="swipe-voice"
+                    <button type="button" class="btn btn-sm btn-primary swipe-scout__tool" id="swipe-voice"
                         title="Dictar la jugada mirando las zonas numeradas de la cancha" aria-label="Dictar la jugada"
                         data-i18n-attr="title:rallyVoice.openHint;aria-label:rallyVoice.open"><span aria-hidden="true">🎤</span> <span class="swipe-scout__label" data-i18n="rallyVoice.openShort">Dictar</span></button>
                 </div>
@@ -518,6 +532,8 @@
                         <!-- La "zona libre" alrededor de la cancha recoge balones fuera y saques desde detrás de la línea -->
                         <div class="court-zone court-stage__zone swipe-zone" id="swipe-zone">
                             <div class="court court--fit" id="swipe-court">
+                                <span class="court__team court__team--a" data-court-team="A" aria-hidden="true" hidden></span>
+                                <span class="court__team court__team--b" data-court-team="B" aria-hidden="true" hidden></span>
                                 <div class="court__half court__half--a"></div>
                                 <div class="court__net"></div>
                                 <div class="court__center-line"></div>
@@ -1034,8 +1050,10 @@
                                         <span data-i18n="stats.legendError">Borde = error</span></li>
                                 </ul>
                                 <div class="heatmap">
-                                    <div class="court-zone court-zone--compact court-zone--static">
+                                    <div class="court-zone court-zone--compact court-zone--static court-zone--labeled">
                                         <div class="court court--mini" id="mini-court">
+                                            <span class="court__team court__team--a" data-court-team="A" aria-hidden="true" hidden></span>
+                                            <span class="court__team court__team--b" data-court-team="B" aria-hidden="true" hidden></span>
                                             <div class="court__half court__half--a"></div>
                                             <div class="court__net"></div>
                                             <div class="court__center-line"></div>
@@ -1100,8 +1118,10 @@
                                     Aún no hay trayectorias: se registran en la pestaña «Swipe».
                                 </p>
                                 <div class="d-flex justify-content-center" id="trajectory-body">
-                                    <div class="court-zone court-zone--compact court-zone--static">
+                                    <div class="court-zone court-zone--compact court-zone--static court-zone--labeled">
                                         <div class="court" id="trajectory-court">
+                                            <span class="court__team court__team--a" data-court-team="A" aria-hidden="true" hidden></span>
+                                            <span class="court__team court__team--b" data-court-team="B" aria-hidden="true" hidden></span>
                                             <div class="court__half court__half--a"></div>
                                             <div class="court__net"></div>
                                             <div class="court__center-line"></div>
@@ -1593,9 +1613,11 @@
         <div class="focus-bar" hidden>
             <button type="button" class="btn btn-warning btn-sm focus-bar__btn" data-focus="undo" title="Deshacer"
                 aria-label="Deshacer" data-i18n-attr="title:swipe.undo;aria-label:swipe.undo">↩️</button>
-            <!-- Sólo en Swipe (court-focus.create con onVoice) -->
+            <!-- Si la vista lo pide (court-focus.create con onVoice / onFlip) -->
             <button type="button" class="btn btn-primary btn-sm focus-bar__btn" data-focus="voice" title="Dictar la jugada"
                 aria-label="Dictar la jugada" data-i18n-attr="title:rallyVoice.open;aria-label:rallyVoice.open" hidden>🎤</button>
+            <button type="button" class="btn btn-light btn-sm focus-bar__btn" data-focus="flip" aria-pressed="false" title="Girar la cancha"
+                aria-label="Girar la cancha" data-i18n-attr="title:court.flipHint;aria-label:court.flip" hidden>⇅</button>
             <div class="focus-bar__score">
                 <span class="focus-bar__name text-truncate" data-focus="name-a">Equipo A</span>
                 <span class="focus-bar__serve focus-bar__serve--off" data-focus="serve-a" title="Tiene el saque"
@@ -1888,8 +1910,10 @@
             </div>
             <ul class="trajectory-key" id="trajectory-dialog-key"></ul>
             <div class="trajectory-viewer">
-                <div class="court-zone court-zone--compact court-zone--static">
+                <div class="court-zone court-zone--compact court-zone--static court-zone--labeled">
                     <div class="court trajectory-viewer__court" id="trajectory-dialog-court">
+                        <span class="court__team court__team--a" data-court-team="A" aria-hidden="true" hidden></span>
+                        <span class="court__team court__team--b" data-court-team="B" aria-hidden="true" hidden></span>
                         <div class="court__half court__half--a"></div>
                         <div class="court__net"></div>
                         <div class="court__center-line"></div>
@@ -2354,6 +2378,7 @@
     <script src="js/ui/modality-switch.js" defer></script>
     <script src="js/ui/line-chart.js" defer></script>
     <script src="js/ui/trajectory.js" defer></script>
+    <script src="js/ui/court-sides.js" defer></script>
     <script src="js/ui/court-svg.js" defer></script>
     <script src="js/ui/heat-grid.js" defer></script>
     <script src="js/ui/zone-map.js" defer></script>

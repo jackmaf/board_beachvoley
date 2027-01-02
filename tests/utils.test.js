@@ -36,3 +36,9 @@ test('fileTimestamp: fecha y hora local sin ":" para nombres de archivo', () => 
     assert.equal(utils.fileTimestamp(null), '');
     assert.equal(utils.fileTimestamp(NaN), '');
 });
+
+test('mirrorPoint: giro de 180° de un punto de la cancha (también fuera de las líneas)', () => {
+    assert.deepEqual(utils.mirrorPoint({ x: 20, y: 30 }), { x: 80, y: 70 });
+    assert.deepEqual(utils.mirrorPoint({ x: -10, y: 105.5 }), { x: 110, y: -5.5 });
+    assert.deepEqual(utils.mirrorPoint(utils.mirrorPoint({ x: 33.33, y: 12.5 })), { x: 33.33, y: 12.5 });
+});

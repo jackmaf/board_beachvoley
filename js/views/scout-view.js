@@ -194,13 +194,19 @@
         el.undo.disabled = state.points.length === 0;
         el.voice.disabled = matchOver;
 
+        // Borde y nombre de cada equipo en su campo; con ⇅, B arriba (sólo cambia cómo se ve)
+        const flipped = store.isCourtFlipped();
+        VP.courtSides.apply(el.court, { flipped, nameA: config.teamA, nameB: config.teamB });
+        el.flip.setAttribute('aria-pressed', String(flipped));
+
         focus.update({
             nameA: config.teamA,
             nameB: config.teamB,
             scoreA: set.scoreA,
             scoreB: set.scoreB,
             serving: matchOver ? null : serving,
-            canUndo: state.points.length > 0
+            canUndo: state.points.length > 0,
+            flipped
         });
 
         renderSetBoxes();
@@ -214,7 +220,7 @@
     /**
      * Toque en la cancha o zona libre: calcula la posición relativa a la
      * cancha (no a la zona libre), por eso puede ser < 0 o > 100 si el balón
-     * cayó fuera.
+     * cayó fuera. Con la cancha girada se pasa a A arriba, que es como se guarda.
      */
     function handleCourtClick(event) {
         if (!store.hasMatch()) return;
@@ -224,10 +230,11 @@
         }
 
         const rect = el.court.getBoundingClientRect();
-        openMenu({
+        const onScreen = {
             x: ((event.clientX - rect.left) / rect.width) * 100,
             y: ((event.clientY - rect.top) / rect.height) * 100
-        });
+        };
+        openMenu(VP.courtSides.view(onScreen, store.isCourtFlipped()));
     }
 
     /** Punto de la cancha (en %) marcado con un círculo; `modifier` para el origen dictado. */
@@ -396,7 +403,8 @@
             undo: byId('btn-undo-action'),
             endMatch: byId('btn-end-match'),
             voice: byId('scout-voice'),
-            voiceLine: byId('scout-voice-line')
+            voiceLine: byId('scout-voice-line'),
+            flip: byId('scout-flip')
         };
 
         focus = VP.courtFocus.create({
@@ -405,7 +413,8 @@
             court: el.court,
             toggle: byId('scout-focus'),
             onUndo: actions.confirmAndUndo,
-            onVoice: openVoice
+            onVoice: openVoice,
+            onFlip: actions.flipCourt
         });
 
         renderSkillChoices();
@@ -445,6 +454,7 @@
         el.undo.addEventListener('click', actions.confirmAndUndo);
         el.endMatch.addEventListener('click', actions.confirmAndFinish);
         el.voice.addEventListener('click', openVoice);
+        el.flip.addEventListener('click', actions.flipCourt);
 
         // El store avisa: 'change' repinta todo, 'tick' sólo el cronómetro
         store.subscribe((event) => (event === 'tick' ? renderStopwatch() : render()));

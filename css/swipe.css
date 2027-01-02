@@ -26,6 +26,18 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Fila del set, el cronómetro y los botones (__tool: ⏯️ ⛶ ⇅ 🎤) */
+.swipe-scout__bar {
+    gap: var(--space-2);
+}
+
+.swipe-scout__status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
 .swipe-scout__court-area {
     flex-direction: column;
     align-items: center;
@@ -48,6 +60,22 @@
 @media (max-width: 419.98px) {
     .swipe-scout__label {
         display: none;
+    }
+
+    /* Set y cronómetro uno encima del otro, con menos hueco y relleno: los cuatro botones caben en la línea */
+    .swipe-scout__bar {
+        gap: var(--space-1);
+    }
+
+    .swipe-scout__status {
+        flex-direction: column;
+        gap: 0;
+        line-height: 1.15;
+        text-align: center;
+    }
+
+    .swipe-scout__tool {
+        --bs-btn-padding-x: 0.4rem;
     }
 }
 

@@ -295,7 +295,7 @@
         el.players.innerHTML = empty('stats.noPlayers');
         el.fame.innerHTML = '';
         el.pro.innerHTML = empty('stats.noPro');
-        el.heatmap.innerHTML = '';
+        renderHeatmap([], {});
         renderTrajectories([], {});
         renderZoneHeat([], {});
         VP.views.statsReplay.update(null);
@@ -376,15 +376,27 @@
             .join('');
     }
 
-    function renderHeatmap(visible, totals) {
+    /**
+     * Puntos del partido sobre la cancha pequeña, con el borde y el nombre de cada equipo.
+     * Si el partido se jugó con la cancha girada (⇅, se guarda en el partido), se ve girada
+     * igual que en Scout y Swipe; los números se enderezan (`heat-dot--upright`).
+     * @param {Array} visible
+     * @param {Object} totals
+     * @param {{flipped?: boolean, config?: Object}} [view]
+     */
+    function renderHeatmap(visible, totals, { flipped = false, config = {} } = {}) {
+        VP.courtSides.apply(byId('mini-court'), { flipped, nameA: config.teamA, nameB: config.teamB });
         el.heatmap.innerHTML = visible
             .filter(stats.hasRealCoords)
             .map((p) => {
                 const kind = t(p.tipoAccion === ACTION.POINT ? 'actions.point' : 'actions.error');
                 const name = totals[p.jugadorId]?.name || p.jugadorId;
                 const title = t('stats.heatDot', { number: p.pointNumber, kind, name, score: p.marcadorMomento });
-                const modifiers = [`heat-dot--${p.equipo.toLowerCase()}`, p.tipoAccion === ACTION.ERROR ? 'heat-dot--error' : '']
-                    .join(' ');
+                const modifiers = [
+                    `heat-dot--${p.equipo.toLowerCase()}`,
+                    p.tipoAccion === ACTION.ERROR ? 'heat-dot--error' : '',
+                    flipped ? 'heat-dot--upright' : ''
+                ].join(' ');
                 return `<span class="heat-dot heat-dot--numbered ${modifiers}" style="left:${p.coordenadas.x}%;top:${p.coordenadas.y}%"
                     title="${escapeHtml(title)}">${p.pointNumber}</span>`;
             })
@@ -427,14 +439,16 @@
      * Pinta los dos mapas de calor por zonas con las jugadas visibles (respetan todos los filtros).
      * @param {Array} visible
      * @param {Object} config
+     * @param {boolean} [flipped] Partido con la cancha girada (⇅): B arriba, como en Scout y Swipe.
      */
-    function renderZoneHeat(visible, config) {
+    function renderZoneHeat(visible, config, flipped = false) {
         Object.entries(ZONE_SOURCES).forEach(([kind, getCoord]) => {
             const map = zoneMaps[kind];
             const grid = stats.computeHeatGrid(visible, getCoord, VP.modality.courtMeters(config));
             map.grid = grid;
             map.config = config;
             map.layer.render(grid, VP.board.getGeometry(config));
+            map.layer.setFlipped(flipped);
             map.frame.hidden = grid.total === 0;
             map.legend.hidden = grid.total === 0;
             map.readout.hidden = grid.total === 0;
@@ -473,9 +487,13 @@
      * Cada flecha lleva la inicial de quien golpeó y la leyenda dice quién es quién.
      * @param {Array} visible Jugadas tras aplicar los filtros.
      * @param {Object} config Configuración del partido (nombres de jugadores).
+     * @param {boolean} [flipped] Partido con la cancha girada (⇅): B arriba, como en Scout y Swipe.
      */
-    function renderTrajectories(visible, config) {
+    function renderTrajectories(visible, config, flipped = false) {
         const shots = visible.filter((p) => p.origen);
+        const sides = { flipped, nameA: config.teamA, nameB: config.teamB };
+        VP.courtSides.apply(byId('trajectory-court'), sides);
+        trajectoryLayer.setFlipped(flipped);
         el.trajectoryEmpty.hidden = shots.length > 0;
         el.trajectoryBody.hidden = shots.length === 0;
         el.trajectoryKey.hidden = shots.length === 0;
@@ -495,7 +513,7 @@
             count: shots.filter((p) => p.jugadorId === id).length
         })).filter((item) => item.count > 0);
         el.trajectoryKey.innerHTML = trajectoryKeyHtml(keyItems);
-        trajectoryViews.match = { title: t('stats.trajTitle'), subtitle: `${config.teamA} vs ${config.teamB}`, shots, labels, keyItems };
+        trajectoryViews.match = { title: t('stats.trajTitle'), subtitle: `${config.teamA} vs ${config.teamB}`, shots, labels, keyItems, sides };
         refreshViewer('match');
     }
 
@@ -526,6 +544,10 @@
         el.trajDialogTitle.textContent = view.title;
         el.trajDialogSubtitle.textContent = view.subtitle;
         el.trajDialogKey.innerHTML = trajectoryKeyHtml(view.keyItems);
+        // Las del torneo van todas al campo A y sin nombres (cada una es de un rival distinto)
+        const sides = view.sides || { flipped: false };
+        VP.courtSides.apply(byId('trajectory-dialog-court'), sides);
+        viewerLayer.setFlipped(sides.flipped);
         viewerLayer.setShots(view.shots, { labels: view.labels });
     }
 
@@ -1196,9 +1218,11 @@
         renderPlayers(totalsVisible);
         renderProIndicators(bySet, match.config);
         renderFame(stats.computeAwards(totalsBySet));
-        renderHeatmap(visible, totalsBySet);
-        renderZoneHeat(visible, match.config);
-        renderTrajectories(visible, match.config);
+        // Con la cancha girada en el partido (⇅), sus canchas se ven igual de giradas
+        const flipped = match.courtFlipped === true;
+        renderHeatmap(visible, totalsBySet, { flipped, config: match.config });
+        renderZoneHeat(visible, match.config, flipped);
+        renderTrajectories(visible, match.config, flipped);
         // Antes que la bitácora: sus filas preguntan qué puntos se pueden repetir
         VP.views.statsReplay.update({ config: match.config, points: annotated, visible });
         VP.views.statsPatterns.updateMatch({ config: match.config, visible });
@@ -1391,7 +1415,8 @@
                     playerId,
                     config: match.config,
                     set: filters.set,
-                    startedAt: VP.utils.getMatchStartedAt(match)
+                    startedAt: VP.utils.getMatchStartedAt(match),
+                    flipped: match.courtFlipped === true
                 });
             } else {
                 // "Bitácora": filtra por el jugador y baja hasta la tabla

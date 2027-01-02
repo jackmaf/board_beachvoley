@@ -73,6 +73,21 @@
     font-weight: 600;
 }
 
+/* «Dejarlo como lo dije», «⇅ Girar la cancha»: una fila de enlaces bajo el texto del aviso */
+.voice-panel__note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+}
+
+.voice-panel__note-action {
+    --bs-btn-padding-x: 0;
+    --bs-btn-padding-y: 0.15rem;
+    --bs-btn-font-size: inherit;
+    --bs-btn-font-weight: 600;
+    text-align: start;
+}
+
 /* Pegados al borde inferior del panel (que es quien desplaza): siempre a la vista */
 .voice-panel__actions {
     position: sticky;
@@ -187,6 +202,28 @@
 .rally-voice__chip--error {
     border-color: var(--color-danger);
     color: var(--bs-danger-text-emphasis);
+}
+
+/* Punto/error se cambia con un toque: un botón con forma de chip, algo más marcado */
+.rally-voice__slot {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.rally-voice__chip--toggle {
+    border-width: 2px;
+    background-color: var(--color-surface);
+    cursor: pointer;
+    text-align: start;
+}
+
+.rally-voice__chip--toggle:hover {
+    background-color: var(--color-surface-soft);
+}
+
+.rally-voice__swap {
+    margin-inline-start: var(--space-1);
 }
 
 /* Pantalla ancha: mapa a la izquierda, más alto */

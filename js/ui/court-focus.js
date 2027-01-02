@@ -6,8 +6,8 @@
  * confirmación dentro) pasa a ser una capa fija que ocupa toda la pantalla,
  * encima de la cabecera y de la barra inferior. La cancha toma el mayor tamaño
  * que cabe con su proporción 1:2, así es más fácil acertar dónde cayó el balón.
- * Arriba queda una barra pequeña con los dos marcadores (y quién saca), Deshacer
- * y Salir. Los carriles de scroll se ocultan: en esa capa no hay nada que desplazar.
+ * Arriba queda una barra pequeña con los dos marcadores (y quién saca), Deshacer,
+ * 🎤 Dictar, ⇅ Girar la cancha y Salir. Los carriles de scroll se ocultan: en esa capa no hay nada que desplazar.
  *
  * Donde existe, también pide la pantalla completa del navegador para ocultar sus
  * barras (en iPhone no hay API: basta la capa fija). Se sale con ✕, con Esc (si no
@@ -30,11 +30,12 @@
      * @param {HTMLElement} options.court  `.court`.
      * @param {HTMLButtonElement} options.toggle Botón ⛶ que activa el modo.
      * @param {() => void} options.onUndo  Qué hace «Deshacer» en la barra.
-     * @param {() => void} [options.onVoice] Si se da, la barra muestra 🎤 (dictar, en Swipe).
+     * @param {() => void} [options.onVoice] Si se da, la barra muestra 🎤 (dictar).
+     * @param {() => void} [options.onFlip] Si se da, la barra muestra ⇅ (girar la cancha).
      * @returns {{ isActive: () => boolean, setActive: (active: boolean) => void,
-     *   update: (score: {nameA:string, nameB:string, scoreA:number, scoreB:number, serving:'A'|'B'|null, canUndo:boolean}) => void }}
+     *   update: (score: {nameA:string, nameB:string, scoreA:number, scoreB:number, serving:'A'|'B'|null, canUndo:boolean, flipped?:boolean}) => void }}
      */
-    function create({ area, zone, court, toggle, onUndo, onVoice }) {
+    function create({ area, zone, court, toggle, onUndo, onVoice, onFlip }) {
         const bar = document.getElementById('tpl-focus-bar').content.firstElementChild.cloneNode(true);
         VP.language.translate(bar);
         area.prepend(bar);
@@ -72,6 +73,10 @@
             part('voice').hidden = false;
             part('voice').addEventListener('click', onVoice);
         }
+        if (onFlip) {
+            part('flip').hidden = false;
+            part('flip').addEventListener('click', onFlip);
+        }
         document.addEventListener('fullscreenchange', () => {
             if (!document.fullscreenElement && isActive()) setActive(false);
         });
@@ -82,8 +87,8 @@
             setActive(false);
         });
 
-        /** Pinta la barra: nombres, marcadores, quién saca y si se puede deshacer. */
-        function update({ nameA, nameB, scoreA, scoreB, serving, canUndo }) {
+        /** Pinta la barra: nombres, marcadores, quién saca, si se puede deshacer y si la cancha está girada. */
+        function update({ nameA, nameB, scoreA, scoreB, serving, canUndo, flipped = false }) {
             part('name-a').textContent = nameA;
             part('name-b').textContent = nameB;
             VP.dom.setTextWithBump(part('score-a'), scoreA, 'focus-bar__points--bump');
@@ -95,6 +100,7 @@
                 part(name).setAttribute('aria-hidden', String(off));
             });
             part('undo').disabled = !canUndo;
+            part('flip').setAttribute('aria-pressed', String(flipped));
         }
 
         return { isActive, setActive, update };

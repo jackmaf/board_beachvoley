@@ -43,18 +43,32 @@
     text-align: center;
 }
 
-/* Nombres de ⛶ Cancha grande y 🎤 Dictar: en móvil estrecho se quedan en icono (aria-label los nombra)
-   y caben en la línea del set, sin quitarle alto a la cancha */
+/* Fila del set con ⛶ Cancha grande, ⇅ Girar y 🎤 Dictar (__tool) */
+.scout__bar {
+    gap: var(--space-2);
+}
+
+/* Nombres de ⛶ Cancha grande y 🎤 Dictar (⇅ siempre es sólo icono): en móvil estrecho se quedan
+   en icono (aria-label los nombra) y, con menos hueco y relleno, caben en la línea del set sin
+   quitarle alto a la cancha */
 @media (max-width: 519.98px) {
     .scout__label {
         display: none;
     }
+
+    .scout__bar {
+        gap: var(--space-1);
+    }
+
+    .scout__tool {
+        --bs-btn-padding-x: 0.4rem;
+    }
 }
 
-/* 320 px: el set, ⛶ y 🎤 siguen cabiendo en una línea */
+/* 320 px: el set y los tres botones siguen cabiendo en una línea */
 @media (max-width: 359.98px) {
     .scout__set-label {
-        font-size: 0.85rem;
+        font-size: 0.8rem;
     }
 }
 

@@ -112,6 +112,22 @@
     opacity: 0.6;
 }
 
+/* Móvil estrecho: con ↩️ 🎤 ⇅ y ✕ el marcador necesita el sitio (menos hueco y relleno) */
+@media (max-width: 399.98px) {
+    .focus-bar {
+        gap: var(--space-1);
+    }
+
+    .focus-bar__btn {
+        --bs-btn-padding-x: 0.4rem;
+    }
+
+    .focus-bar__score {
+        column-gap: var(--space-1);
+        padding: var(--space-1) var(--space-2);
+    }
+}
+
 /* -------------------------------------------------------------------------
    Bloque: court-zone (zona libre alrededor de la cancha)
    Permite marcar balones que caen FUERA de las líneas.
@@ -149,6 +165,13 @@
     .court-zone--compact {
         padding: var(--space-4);
     }
+}
+
+/* Con los nombres de los equipos detrás de cada fondo (.court__team): más margen arriba y abajo.
+   Después de la media query: en móvil --compact bajaría el margen y los nombres se saldrían. */
+.court-zone--labeled {
+    padding-top: 2.25rem;
+    padding-bottom: 2.25rem;
 }
 
 /* -------------------------------------------------------------------------
@@ -230,8 +253,10 @@
 
 /* -------------------------------------------------------------------------
    Bloque: court
-   Elementos: __half (--a / --b), __net, __center-line, __layer
-   Modificadores: --mini (heatmap), --tiny (dashboard)
+   Elementos: __half (--a / --b), __team (--a / --b, --upright), __net, __center-line, __layer
+   Modificadores: --mini (heatmap), --tiny (dashboard), --flipped (girada: B arriba)
+   Cada campo lleva por dentro de las líneas un borde y un tinte del color de su equipo
+   (--court-side: grosor del borde) y, detrás de su fondo, el nombre del equipo.
    ------------------------------------------------------------------------- */
 .court {
     position: relative;
@@ -242,9 +267,21 @@
     border-radius: 4px;
     background-color: var(--color-court);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    transition: transform var(--transition-base);
+}
+
+/*
+ * Cancha girada (⇅, js/ui/court-sides.js): se ve con B arriba, como la cancha real tras un
+ * cambio de lado. Gira todo lo que va dentro (campos, marcadores, flechas); los textos se
+ * enderezan con su propio modificador. La sombra se invierte para seguir cayendo hacia abajo.
+ */
+.court--flipped {
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.2);
+    transform: rotate(180deg);
 }
 
 .court--mini {
+    --court-side: 3px;
     max-width: 180px;
 }
 
@@ -256,25 +293,71 @@
 }
 
 .court--tiny {
+    --court-side: 2px;
     max-width: 140px;
     margin: 0 auto;
 }
 
+/* Campo de un equipo: borde de su color por dentro de las líneas (no junto a la red) y tinte */
 .court__half {
     position: absolute;
     width: 100%;
     height: 50%;
+    border-style: solid;
     pointer-events: none;
 }
 
 .court__half--a {
     top: 0;
-    background: rgba(255, 75, 75, 0.06);
+    border-width: var(--court-side, 4px) var(--court-side, 4px) 0;
+    border-color: var(--color-team-a);
+    background: var(--color-team-a-tint);
 }
 
 .court__half--b {
     bottom: 0;
-    background: rgba(75, 155, 255, 0.06);
+    border-width: 0 var(--court-side, 4px) var(--court-side, 4px);
+    border-color: var(--color-team-b);
+    background: var(--color-team-b-tint);
+}
+
+/*
+ * Nombre del equipo detrás de su línea de fondo, en la zona libre. No recoge toques: se
+ * sigue pudiendo tocar o deslizar encima (saques, balones fuera). 4px = borde de la cancha.
+ */
+.court__team {
+    position: absolute;
+    left: 50%;
+    z-index: 3;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 var(--space-2);
+    border: 2px solid transparent;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-heading);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.court__team--a {
+    bottom: calc(100% + 4px + var(--space-1));
+    border-color: var(--color-team-a);
+}
+
+.court__team--b {
+    top: calc(100% + 4px + var(--space-1));
+    border-color: var(--color-team-b);
+}
+
+/* Con la cancha girada el nombre queda cabeza abajo: se endereza sobre sí mismo */
+.court__team--upright {
+    transform: translateX(-50%) rotate(180deg);
 }
 
 .court__net {
@@ -424,6 +507,24 @@
     to {
         opacity: 1;
         transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+/* Cancha girada: el número vuelve a leerse derecho (la animación también lleva el giro) */
+.heat-dot--upright {
+    transform: translate(-50%, -50%) rotate(180deg);
+    animation-name: dot-pop-upright;
+}
+
+@keyframes dot-pop-upright {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(180deg) scale(0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(180deg) scale(1);
     }
 }
 
@@ -652,6 +753,21 @@
     stroke-linecap: round;
 }
 
+/* Borde del campo de cada equipo (mapa del dictado y mapas de calor), por dentro de las líneas */
+.court-svg__side {
+    fill: none;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+}
+
+.court-svg__side--a {
+    stroke: var(--color-team-a);
+}
+
+.court-svg__side--b {
+    stroke: var(--color-team-b);
+}
+
 /* -------------------------------------------------------------------------
    Bloque: heat-grid (mapa de calor por zonas de 1 m²: js/ui/heat-grid.js)
    Escala secuencial de un tono (5 pasos): la pone el bloque heat-scale de un ancestro.
@@ -664,6 +780,11 @@
     aspect-ratio: 3 / 5;
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-sm);
+}
+
+/* Partido con la cancha girada (B arriba): el mapa se ve igual que la cancha de Scout y Swipe */
+.heat-grid--flipped {
+    transform: rotate(180deg);
 }
 
 /* Bloque: heat-scale — reparte la paleta (--heat-1…5) a un mapa y a su leyenda.

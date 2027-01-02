@@ -13,7 +13,7 @@
     'use strict';
 
     const VP = (root.VP = root.VP || {});
-    const { svgEl, drawCourtFor } = VP.courtSvg;
+    const { svgEl, drawCourtFor, drawSides } = VP.courtSvg;
     const { BOARD } = VP.board;
 
     /** Unidades SVG por metro (core/board.js). */
@@ -23,7 +23,7 @@
      * @param {Object} options
      * @param {(cell:Object, col:number, row:number) => string} options.describe Texto de una celda.
      * @param {(text:string) => void} [options.onSelect] Al tocar una celda.
-     * @returns {{ svg: SVGSVGElement, render: (grid:Object, geometry?:Object) => void }}
+     * @returns {{ svg: SVGSVGElement, render: (grid:Object, geometry?:Object) => void, setFlipped: (flipped:boolean) => void }}
      */
     function create({ describe, onSelect }) {
         const svg = svgEl('svg', { viewBox: `0 0 ${BOARD.width} ${BOARD.height}`, role: 'img' }, 'heat-grid');
@@ -38,7 +38,8 @@
             if (same) return;
             geometry = next;
             svg.replaceChildren();
-            drawCourtFor(svg, geometry, cellsLayer);
+            // El borde de cada equipo va encima de las celdas y debajo de las líneas
+            drawCourtFor(svg, geometry, cellsLayer, drawSides(geometry));
             svg.append(selection);
         }
         setGeometry(BOARD);
@@ -87,7 +88,16 @@
             );
         }
 
-        return { svg, render };
+        /**
+         * Partido con la cancha girada (⇅): el mapa se ve con B arriba, como en Scout y Swipe.
+         * Se gira el SVG entero (no tiene textos); las celdas siguen siendo las de A arriba.
+         * @param {boolean} flipped
+         */
+        function setFlipped(flipped) {
+            svg.classList.toggle('heat-grid--flipped', Boolean(flipped));
+        }
+
+        return { svg, render, setFlipped };
     }
 
     VP.heatGrid = Object.freeze({ create });
